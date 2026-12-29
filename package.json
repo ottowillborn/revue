@@ -1,5 +1,5 @@
 {
-  "name": "postmortem",
+  "name": "revue",
   "version": "0.1.0",
   "description": "Local-first chess game review with in-browser Stockfish",
   "scripts": {
@@ -36,5 +36,8 @@
     "vite": "^8.4.6",
     "vitest": "^5.1.2"
   },
-  "private": true
+  "private": true,
+  "engines": {
+    "node": ">=20.19"
+  }
 }

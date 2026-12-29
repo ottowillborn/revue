@@ -1,8 +1,8 @@
-// Postmortem service worker (generated at build time from scripts/sw.template.js).
+// ReVue service worker (generated at build time from scripts/sw.template.js).
 // Precaches the whole app, the opening book and the Stockfish engine so a
 // loaded copy keeps working offline. No network calls are made at runtime
 // beyond fetching the app's own files.
-const CACHE = 'postmortem-__VERSION__';
+const CACHE = 'revue-__VERSION__';
 const ASSETS = __ASSETS__;
 
 self.addEventListener('install', (event) => {
@@ -18,7 +18,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('postmortem-') && k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('revue-') && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });

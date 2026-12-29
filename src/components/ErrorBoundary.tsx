@@ -13,7 +13,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode; onReset: () 
   }
 
   componentDidCatch(error: Error) {
-    console.error('Postmortem crashed:', error);
+    console.error('ReVue crashed:', error);
   }
 
   render() {

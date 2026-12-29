@@ -15,7 +15,7 @@ export function OfflineBadge() {
   }, []);
   if (online) return null;
   return (
-    <span className="rounded-full border border-ink-700 px-2 py-0.5 text-xs text-ink-300" title="Postmortem runs fully offline">
+    <span className="rounded-full border border-ink-700 px-2 py-0.5 text-xs text-ink-300" title="ReVue runs fully offline">
       Offline
     </span>
   );

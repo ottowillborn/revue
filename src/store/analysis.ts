@@ -5,7 +5,7 @@ import { getPool } from '../engine/instance';
 import { DEFAULT_ENGINE_SETTINGS, type EngineSettings, type PositionEval } from '../engine/types';
 import { onGameLoaded, useGame } from './game';
 
-const SETTINGS_KEY = 'postmortem.engine';
+const SETTINGS_KEY = 'revue.engine';
 
 function loadSettings(): EngineSettings {
   try {

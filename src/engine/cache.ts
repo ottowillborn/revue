@@ -1,7 +1,7 @@
 import type { EngineSettings, PositionEval } from './types';
 import { ENGINE_ID } from './types';
 
-const DB_NAME = 'postmortem';
+const DB_NAME = 'revue';
 const STORE = 'reviews';
 const VERSION = 1;
 

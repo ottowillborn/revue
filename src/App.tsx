@@ -15,9 +15,9 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <div className="flex min-h-screen flex-col">
         <header className="flex items-center justify-between border-b border-ink-800 px-4 py-2.5">
-          <button type="button" onClick={closeGame} className="flex items-center gap-2" aria-label="Postmortem: new game">
+          <button type="button" onClick={closeGame} className="flex items-center gap-2" aria-label="ReVue: new game">
             <img src="/favicon.svg" alt="" className="h-6 w-6" />
-            <span className="font-semibold tracking-tight">Postmortem</span>
+            <span className="font-semibold tracking-tight">ReVue</span>
           </button>
           <div className="flex items-center gap-1">
             <OfflineBadge />

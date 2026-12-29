@@ -21,7 +21,7 @@ function listFiles(dir: string): string[] {
 function offlineServiceWorker(): Plugin {
   let outDir = 'dist';
   return {
-    name: 'postmortem-offline-sw',
+    name: 'revue-offline-sw',
     apply: 'build',
     configResolved(c) {
       outDir = c.build.outDir;
@@ -31,7 +31,7 @@ function offlineServiceWorker(): Plugin {
         .map((f) => relative(outDir, f).split(sep).join('/'))
         .filter((f) => f !== 'sw.js' && !f.endsWith('.map'))
         .sort();
-      const template = readFileSync(join(__dirname, 'scripts', 'sw.template.js'), 'utf8');
+      const template = readFileSync(join(import.meta.dirname, 'scripts', 'sw.template.js'), 'utf8');
       const hash = createHash('sha256').update(template);
       for (const f of files) hash.update(f).update(readFileSync(join(outDir, f)));
       const version = hash.digest('hex').slice(0, 12);

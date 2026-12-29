@@ -11,7 +11,7 @@ export interface LabelMeta {
   prominent: boolean;
 }
 
-// Postmortem's own palette and glyphs.
+// ReVue's own palette and glyphs.
 export const LABEL_META: Record<Label, LabelMeta> = {
   brilliant: {
     name: 'Brilliant',

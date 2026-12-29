@@ -1,4 +1,4 @@
-# Postmortem
+# ReVue
 
 A local-first chess game reviewer. Paste or drop a PGN; Stockfish 19 analyzes it
 in your browser; step through an animated, interactive review, retry your
