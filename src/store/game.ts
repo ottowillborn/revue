@@ -17,6 +17,8 @@ interface GameState {
 
   importText: (text: string) => void;
   pickGame: (summary: GameSummary) => void;
+  /** Opens an already-parsed game (e.g. from the Chess.com list). */
+  openGame: (game: Game, orientation?: Orientation) => void;
   closeGame: () => void;
   goto: (i: number, animate?: boolean) => void;
   step: (delta: number, animate?: boolean) => void;
@@ -54,6 +56,10 @@ export const useGame = create<GameState>((set, get) => ({
     }
   },
 
+  openGame(game, orientation = 'white') {
+    loadGame(game, orientation);
+  },
+
   closeGame() {
     set({ game: null, picker: null, index: 0, importError: null });
   },
@@ -74,14 +80,14 @@ export const useGame = create<GameState>((set, get) => ({
   },
 }));
 
-function loadGame(game: Game) {
+function loadGame(game: Game, orientation: Orientation = 'white') {
   useGame.setState({
     game,
     picker: null,
     importError: null,
     index: 0,
     animate: true,
-    orientation: 'white',
+    orientation,
   });
   for (const fn of gameListeners) fn(game);
 }

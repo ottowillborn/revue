@@ -1,9 +1,10 @@
 # ReVue
 
-A local-first chess game reviewer. Paste or drop a PGN; Stockfish 19 analyzes it
-in your browser; step through an animated, interactive review, retry your
-mistakes, and explore side lines. No backend, no accounts, no network calls at
-runtime. Once loaded, the production build works offline, engine included.
+A local-first chess game reviewer. Search a Chess.com username or paste a PGN;
+Stockfish 19 analyzes it in your browser; step through an animated, interactive
+review, retry your mistakes, and explore side lines. No backend and no accounts.
+The only runtime network call is Chess.com's public API, and only when you
+search. Once loaded, the production build works offline, engine included.
 
 Not affiliated with Chess.com or Lichess.
 
@@ -24,6 +25,15 @@ the WASM by name). No other Stockfish build is shipped.
 
 ## Using it
 
+- **Chess.com:** enter a username to list that player's 20 most recent
+  standard games (from the public API's newest monthly archives; variants are
+  skipped). Each game gets a quick background pass (`depth 12 movetime 250`,
+  MultiPV 1), one game at a time, newest first, so its accuracy (you ·
+  opponent) fills in on the list. Click a game for the full review at your
+  engine settings; the board starts from your side. The queue pauses while a
+  game is open and resumes when you come back. Quick results are cached like
+  full ones, so a revisited list fills in at once. The username is remembered
+  in `localStorage`.
 - **Import:** paste, drop a `.pgn`, open a file, or load the sample game
   (Morphy's Opera game). Clock comments (`[%clk]`), variations, NAGs, custom
   start positions (`[FEN]`) and multi-game files (pick one) are supported.
@@ -70,6 +80,7 @@ Without them the Release workflow still tags and releases, and its deploy job fa
 src/
   lib/            pure TypeScript, no React
     pgn.ts          PGN tokenizer/parser (main line + clocks), multi-game split
+    chesscom.ts     Chess.com public API: archives → recent standard games
     review/         win%, accuracy, SEE, labels, opening book, explanations
   engine/
     uci.ts          typed UCI wrapper (handshake, one search per engine, stop→bestmove)
@@ -78,7 +89,8 @@ src/
     analyze.ts      cache → terminal positions → pool, streaming, run IDs
     live.ts         one superseding engine for explore/retry
     cache.ts        IndexedDB, keyed by engine + settings + start FEN + moves
-  store/          zustand: game, analysis, derived review, ui (side lines), retry
+  store/          zustand: game, analysis, derived review, ui (side lines), retry,
+                  recent (Chess.com list + background quick-accuracy queue)
   components/     React UI; Chessboard.tsx is a thin chessground wrapper
   data/openings.json   built from lichess-org/chess-openings (CC0)
 ```

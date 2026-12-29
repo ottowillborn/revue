@@ -1,7 +1,7 @@
 // ReVue service worker (generated at build time from scripts/sw.template.js).
 // Precaches the whole app, the opening book and the Stockfish engine so a
-// loaded copy keeps working offline. No network calls are made at runtime
-// beyond fetching the app's own files.
+// loaded copy keeps working offline. Beyond the app's own files, the only
+// runtime network call is the Chess.com public API (cross-origin, not cached).
 const CACHE = 'revue-__VERSION__';
 const ASSETS = __ASSETS__;
 

@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useGame } from '../store/game';
 import { SAMPLE_PGN } from '../lib/sample';
 import { SPRING } from './motion';
+import { RecentGames } from './RecentGames';
 
 const MAX_BYTES = 5 * 1024 * 1024;
 
@@ -40,8 +41,18 @@ export function ImportView() {
     <div className="mx-auto w-full max-w-2xl px-4 py-8 sm:py-14">
       <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Every game leaves evidence.</h1>
       <p className="mt-2 text-ink-300">
-        Paste or drop a PGN. Stockfish runs right here in your browser, and nothing leaves this device.
+        Find a Chess.com player’s recent games, or paste a PGN. Stockfish runs right here in your browser.
       </p>
+
+      <div className="mt-6">
+        <RecentGames />
+      </div>
+
+      <div className="mt-8 flex items-center gap-3 text-xs uppercase tracking-wider text-ink-400">
+        <span className="h-px flex-1 bg-ink-800" />
+        or paste a PGN
+        <span className="h-px flex-1 bg-ink-800" />
+      </div>
 
       <div
         onDragOver={(e) => {
@@ -50,7 +61,7 @@ export function ImportView() {
         }}
         onDragLeave={() => setDragging(false)}
         onDrop={onDrop}
-        className={`relative mt-6 rounded-xl border transition-colors ${
+        className={`relative mt-4 rounded-xl border transition-colors ${
           dragging ? 'border-ember bg-ink-800' : 'border-ink-700 bg-ink-900'
         }`}
       >
