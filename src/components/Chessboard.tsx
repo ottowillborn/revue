@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Chessground } from '@lichess-org/chessground';
 import type { Api } from '@lichess-org/chessground/api';
 import type { Config } from '@lichess-org/chessground/config';
-import type { DrawShape } from '@lichess-org/chessground/draw';
+import type { DrawBrushes, DrawShape } from '@lichess-org/chessground/draw';
 import type { Color, Dests, Key } from '@lichess-org/chessground/types';
 
 export interface ChessboardProps {
@@ -46,7 +46,16 @@ export function Chessboard(props: ChessboardProps) {
       animation: { enabled: !reduce, duration: ANIM_MS },
       highlight: { lastMove: true, check: true },
       draggable: { showGhost: true },
-      drawable: { enabled: true, visible: true },
+      drawable: {
+        enabled: true,
+        visible: true,
+        // Merged into chessground's defaults.
+        brushes: {
+          pmBest: { key: 'pmBest', color: '#3cc9a8', opacity: 0.85, lineWidth: 11 },
+          pmLine: { key: 'pmLine', color: '#5cc2f2', opacity: 0.8, lineWidth: 10 },
+          pmHint: { key: 'pmHint', color: '#f2a65a', opacity: 0.9, lineWidth: 10 },
+        } as unknown as DrawBrushes,
+      },
       movable: {
         free: false,
         showDests: true,

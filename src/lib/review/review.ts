@@ -96,8 +96,16 @@ export function reviewMove(game: Game, i: number, before: PositionEval, after: P
   };
 }
 
+/** Per-ply cache so streaming updates only recompute moves whose evaluations changed. */
+export type ReviewMemo = Map<number, { before: PositionEval; after: PositionEval; inBook: boolean; review: MoveReview }>;
+
 /** Builds the review from whatever evaluations exist so far (streaming-safe). */
-export function buildReview(game: Game, evals: readonly (PositionEval | undefined)[], book: OpeningBook): Review {
+export function buildReview(
+  game: Game,
+  evals: readonly (PositionEval | undefined)[],
+  book: OpeningBook,
+  memo?: ReviewMemo,
+): Review {
   const n = game.plies.length;
   const whiteWins = Array.from({ length: n + 1 }, (_, i) => (evals[i] ? winPercent(scoreToCp(evals[i]!.score)) : undefined));
 
@@ -121,7 +129,12 @@ export function buildReview(game: Game, evals: readonly (PositionEval | undefine
   const moves: (MoveReview | undefined)[] = game.plies.map((_, i) => {
     const before = evals[i];
     const after = evals[i + 1];
-    return before && after ? reviewMove(game, i, before, after, bookFlags[i]!) : undefined;
+    if (!before || !after) return undefined;
+    const hit = memo?.get(i);
+    if (hit && hit.before === before && hit.after === after && hit.inBook === bookFlags[i]) return hit.review;
+    const review = reviewMove(game, i, before, after, bookFlags[i]!);
+    memo?.set(i, { before, after, inBook: bookFlags[i]!, review });
+    return review;
   });
 
   const counts = { w: emptyCounts(), b: emptyCounts() };

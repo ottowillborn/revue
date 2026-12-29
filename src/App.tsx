@@ -1,6 +1,7 @@
 import { MotionConfig } from 'motion/react';
 import { useGame } from './store/game';
 import './store/analysis';
+import './store/review';
 import { ImportView } from './components/ImportView';
 import { ReviewScreen } from './components/ReviewScreen';
 

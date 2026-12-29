@@ -1,0 +1,110 @@
+import { useMemo } from 'react';
+import type { DrawShape } from '@lichess-org/chessground/draw';
+import type { Dests, Key } from '@lichess-org/chessground/types';
+import { useGame } from '../store/game';
+import { useAnalysis } from '../store/analysis';
+import { useDisplayed } from '../hooks/useDisplayed';
+import { useLiveEval } from '../hooks/useLiveEval';
+import { inCheck, turnOf } from '../lib/chessutil';
+import { scoreToCp, formatScore } from '../engine/score';
+import { winPercent } from '../lib/review/win';
+import { Chessboard } from './Chessboard';
+import { EvalBar } from './EvalBar';
+import { PlayerBar } from './PlayerBar';
+import { badgeSvg } from './labels';
+import type { PositionEval } from '../engine/types';
+
+interface Props {
+  /** Override what the board shows (retry mode). */
+  override?: {
+    fen: string;
+    lastMove?: [string, string];
+    shapes: DrawShape[];
+    dests?: Dests;
+    movableColor?: 'white' | 'black';
+    onMove?: (orig: Key, dest: Key) => void;
+    highlights?: Map<Key, string>;
+    ev?: PositionEval | null;
+    evPending?: boolean;
+  };
+  /** Legal moves for exploring from the displayed position. */
+  dests?: Dests;
+  onMove?: (orig: Key, dest: Key) => void;
+}
+
+export function BoardArea({ override, dests, onMove }: Props) {
+  const game = useGame((s) => s.game)!;
+  const orientation = useGame((s) => s.orientation);
+  const animate = useGame((s) => s.animate);
+  const evals = useAnalysis((s) => s.evals);
+  const d = useDisplayed();
+  const live = useLiveEval(!override && d.inLine ? d.fen : null);
+
+  const fen = override?.fen ?? d.fen;
+  const lastMove = override ? override.lastMove : d.lastMove;
+  const ev: PositionEval | null | undefined = override
+    ? override.ev
+    : d.inLine
+      ? live.ev
+      : d.gameIndex !== null
+        ? evals[d.gameIndex]
+        : null;
+  const pending = override ? override.evPending : d.inLine && !live.final;
+
+  const shapes = useMemo<DrawShape[]>(() => {
+    if (override) return override.shapes;
+    const out: DrawShape[] = [];
+    if (d.inLine) {
+      const best = live.ev?.lines[0]?.pv[0];
+      if (best) out.push({ orig: best.slice(0, 2) as Key, dest: best.slice(2, 4) as Key, brush: 'pmLine' });
+      return out;
+    }
+    if (d.move && d.ply) {
+      if (!d.move.playedBest && d.move.best) {
+        const u = d.move.best.uci;
+        out.push({ orig: u.slice(0, 2) as Key, dest: u.slice(2, 4) as Key, brush: 'pmBest' });
+      }
+      out.push({ orig: d.ply.to as Key, customSvg: { html: badgeSvg(d.move.label) } });
+    }
+    return out;
+    // live.ev identity changes per depth; only the best move matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [override, d.inLine, d.move, d.ply, live.ev?.lines[0]?.pv[0]]);
+
+  const lm = useMemo(() => (lastMove ? (lastMove as Key[]) : undefined), [lastMove?.[0], lastMove?.[1]]);
+  const check = useMemo(() => inCheck(fen), [fen]);
+  const whiteWin = ev ? winPercent(scoreToCp(ev.score)) : null;
+  const top = orientation === 'white' ? 'b' : 'w';
+  const bottom = orientation === 'white' ? 'w' : 'b';
+  const turn = turnOf(fen) === 'white' ? 'w' : 'b';
+  const clockIndex = d.gameIndex ?? useGame.getState().index;
+
+  return (
+    <div className="w-full">
+      <div className="pl-5 sm:pl-7">
+        <PlayerBar game={game} side={top} index={clockIndex} toMove={turn === top} />
+      </div>
+      <div className="flex gap-1.5 sm:gap-2">
+        <EvalBar whiteWin={whiteWin} text={ev ? formatScore(ev.score) : null} orientation={orientation} pending={pending} />
+        <div className="board-square min-w-0 flex-1 overflow-hidden rounded-[3px] shadow-[0_6px_30px_rgba(0,0,0,0.45)]">
+          <Chessboard
+            fen={fen}
+            orientation={orientation}
+            turnColor={turnOf(fen)}
+            lastMove={lm}
+            check={check}
+            animate={animate}
+            shapes={shapes}
+            dests={override ? override.dests : dests}
+            movableColor={override ? override.movableColor : 'both'}
+            onMove={override ? override.onMove : onMove}
+            highlights={override?.highlights}
+          />
+        </div>
+      </div>
+      <div className="pl-5 sm:pl-7">
+        <PlayerBar game={game} side={bottom} index={clockIndex} toMove={turn === bottom} />
+      </div>
+    </div>
+  );
+}

@@ -75,3 +75,28 @@ cg-board {
     animation-duration: 0.01ms !important;
   }
 }
+
+/* Board badges: chessground re-creates the element when the badge changes,
+   so the pop-in replays per move and never queues. Spring curve sampled
+   into linear(); transform + opacity only. */
+.cg-wrap .pm-badge {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pm-pop 220ms
+    linear(0, 0.056, 0.192, 0.369, 0.554, 0.725, 0.87, 0.981, 1.058, 1.104, 1.124, 1.125, 1.112, 1.092, 1.069, 1.046, 1)
+    both;
+}
+@keyframes pm-pop {
+  from {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+/* Hint square in retry mode. */
+cg-board square.pm-hint {
+  background: radial-gradient(circle, rgba(242, 166, 90, 0.55) 0%, rgba(242, 166, 90, 0.25) 60%, transparent 72%);
+}
