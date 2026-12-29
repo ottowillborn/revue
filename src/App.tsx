@@ -7,6 +7,7 @@ import { ReviewScreen } from './components/ReviewScreen';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Settings } from './components/Settings';
 import { OfflineBadge } from './components/OfflineBadge';
+import { Icon } from './components/icons';
 
 export default function App() {
   const game = useGame((s) => s.game);
@@ -15,18 +16,25 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <div className="flex min-h-screen flex-col">
         <header className="flex items-center justify-between border-b border-ink-800 px-4 py-2.5">
-          <button type="button" onClick={closeGame} className="flex items-center gap-2" aria-label="ReVue: new game">
-            <img src="/favicon.svg" alt="" className="h-6 w-6" />
-            <span className="font-semibold tracking-tight">ReVue</span>
-          </button>
+          <div className="flex items-center gap-1">
+            {game && (
+              <button
+                type="button"
+                onClick={closeGame}
+                className="-ml-2 flex items-center gap-0.5 rounded-md py-1.5 pl-1 pr-2.5 text-sm text-ink-300 hover:bg-ink-800 hover:text-ink-100"
+              >
+                <Icon name="back" className="h-4 w-4" />
+                Back
+              </button>
+            )}
+            <button type="button" onClick={closeGame} className="flex items-center gap-2" aria-label="ReVue: home">
+              <img src="/favicon.svg" alt="" className="h-6 w-6" />
+              <span className="font-semibold tracking-tight">ReVue</span>
+            </button>
+          </div>
           <div className="flex items-center gap-1">
             <OfflineBadge />
             <Settings />
-            {game && (
-              <button type="button" onClick={closeGame} className="rounded-md px-3 py-1.5 text-sm text-ink-300 hover:bg-ink-800 hover:text-ink-100">
-                New game
-              </button>
-            )}
           </div>
         </header>
         <main className="flex-1">
