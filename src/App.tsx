@@ -32,8 +32,11 @@ export default function App() {
         <main className="flex-1">
           <ErrorBoundary onReset={closeGame}>{game ? <ReviewScreen key={game.key} /> : <ImportView />}</ErrorBoundary>
         </main>
-        <footer className="px-4 py-3 text-center text-xs text-ink-400">
-          Not affiliated with Chess.com or Lichess. · GPL-3.0 · Engine: Stockfish 19 (lite)
+        <footer className="flex flex-col-reverse gap-1 px-4 py-3 text-xs text-ink-400 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:items-center">
+          <span className="font-mono tabular" title={`ReVue ${__APP_VERSION__}`}>
+            v{__APP_VERSION__}
+          </span>
+          <span className="text-center">Not affiliated with Chess.com or Lichess. · GPL-3.0 · Engine: Stockfish 19 (lite)</span>
         </footer>
       </div>
     </MotionConfig>

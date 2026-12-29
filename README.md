@@ -45,12 +45,16 @@ the WASM by name). No other Stockfish build is shipped.
 
 ## Deploy
 
-`.github/workflows/ci.yml` runs typecheck, tests and the build on every push
-and pull request. When that passes on `main`, a second job deploys to Vercel
-production with the Vercel CLI (`vercel pull` → `vercel build --prod` →
-`vercel deploy --prebuilt --prod`). Vercel's own git deploys are off
-(`git.deploymentEnabled: false` in `vercel.json`), so a failing commit never
-ships.
+- **CI** (`.github/workflows/ci.yml`) runs typecheck, tests and the build on
+  every push and pull request. It never deploys.
+- **Release** (`.github/workflows/release.yml`) is the only way to production.
+  Go to Actions → Release → Run workflow on `main` and choose `patch`, `minor`
+  or `major`. It re-runs the checks, runs `npm version` (a commit plus a `vX.Y.Z`
+  tag), pushes both, publishes a GitHub release with generated notes, and then
+  deploys that tag to Vercel production with the Vercel CLI. The version is
+  shown in the lower-left corner of the app.
+- Vercel's own git deploys are off (`git.deploymentEnabled: false` in
+  `vercel.json`).
 
 One-time setup, in the GitHub repo under Settings → Secrets and variables → Actions:
 
@@ -58,7 +62,7 @@ One-time setup, in the GitHub repo under Settings → Secrets and variables → 
 - variables `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID`: from the Vercel project's
   settings (or `.vercel/project.json` after `vercel link`)
 
-Until the variables exist, the deploy job is skipped.
+Without them the Release workflow still tags and releases, and its deploy job fails naming what is missing.
 
 ## How it works
 

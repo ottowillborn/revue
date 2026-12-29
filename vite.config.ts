@@ -44,8 +44,12 @@ function offlineServiceWorker(): Plugin {
   };
 }
 
+const pkg = JSON.parse(readFileSync(join(import.meta.dirname, 'package.json'), 'utf8')) as { version: string };
+
 export default defineConfig({
   plugins: [react(), tailwindcss(), offlineServiceWorker()],
+  // The release workflow bumps package.json, so the deployed build shows its own version.
+  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   // The engine lives in public/engine/ and is loaded with `new Worker()` from
   // its public URL, so Vite never processes it.
   build: {
