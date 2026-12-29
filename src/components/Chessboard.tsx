@@ -1,0 +1,99 @@
+import { useEffect, useRef } from 'react';
+import { Chessground } from '@lichess-org/chessground';
+import type { Api } from '@lichess-org/chessground/api';
+import type { Config } from '@lichess-org/chessground/config';
+import type { DrawShape } from '@lichess-org/chessground/draw';
+import type { Color, Dests, Key } from '@lichess-org/chessground/types';
+
+export interface ChessboardProps {
+  fen: string;
+  orientation: Color;
+  turnColor: Color;
+  lastMove?: Key[];
+  check?: boolean;
+  /** Legal destinations; omit to make the board view-only for moves. */
+  dests?: Dests;
+  /** Side allowed to move; ignored without dests. */
+  movableColor?: Color | 'both';
+  shapes?: DrawShape[];
+  /** False while keys auto-repeat: jump instead of queueing animations. */
+  animate: boolean;
+  onMove?: (orig: Key, dest: Key) => void;
+  /** Square highlight classes (used for hints). */
+  highlights?: Map<Key, string>;
+}
+
+const ANIM_MS = 180;
+
+/**
+ * Thin wrapper over chessground. The instance is created once and only
+ * updated through `api.set()`; it is never remounted on a move.
+ */
+export function Chessboard(props: ChessboardProps) {
+  const el = useRef<HTMLDivElement>(null);
+  const api = useRef<Api | null>(null);
+  // Latest callback without re-running effects.
+  const onMove = useRef(props.onMove);
+  onMove.current = props.onMove;
+
+  useEffect(() => {
+    if (!el.current) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    api.current = Chessground(el.current, {
+      fen: props.fen,
+      orientation: props.orientation,
+      coordinates: true,
+      animation: { enabled: !reduce, duration: ANIM_MS },
+      highlight: { lastMove: true, check: true },
+      draggable: { showGhost: true },
+      drawable: { enabled: true, visible: true },
+      movable: {
+        free: false,
+        showDests: true,
+        events: { after: (o, d) => onMove.current?.(o, d) },
+      },
+      premovable: { enabled: false },
+    });
+    return () => {
+      api.current?.destroy();
+      api.current = null;
+    };
+    // Created once on purpose.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const cg = api.current;
+    if (!cg) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const config: Config = {
+      fen: props.fen,
+      orientation: props.orientation,
+      turnColor: props.turnColor,
+      lastMove: props.lastMove,
+      check: props.check ?? false,
+      animation: { enabled: props.animate && !reduce, duration: ANIM_MS },
+      movable: props.dests
+        ? { color: props.movableColor ?? props.turnColor, dests: props.dests }
+        : { color: undefined, dests: new Map() },
+      highlight: { custom: props.highlights ?? new Map() },
+    };
+    // Interrupt any running animation so a burst of updates never queues.
+    if (!props.animate) cg.state.animation.current = undefined;
+    cg.set(config);
+    cg.setAutoShapes(props.shapes ?? []);
+  }, [
+    props.fen,
+    props.orientation,
+    props.turnColor,
+    props.lastMove,
+    props.check,
+    props.dests,
+    props.movableColor,
+    props.shapes,
+    props.animate,
+    props.highlights,
+  ]);
+
+  return <div ref={el} className="cg-wrap" />;
+}

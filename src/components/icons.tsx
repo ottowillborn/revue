@@ -1,0 +1,31 @@
+const PATHS: Record<string, string> = {
+  first: 'M6 5v14M18 6l-8 6 8 6z',
+  prev: 'M16 6l-8 6 8 6z',
+  next: 'M8 6l8 6-8 6z',
+  last: 'M18 5v14M6 6l8 6-8 6z',
+  flip: 'M7 4v14m0 0l-3-3m3 3l3-3M17 20V6m0 0l-3 3m3-3l3 3',
+  close: 'M6 6l12 12M18 6L6 18',
+  bulb: 'M9 18h6M10 21h4M12 3a6 6 0 00-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0012 3z',
+  eye: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zm10 3a3 3 0 100-6 3 3 0 000 6z',
+  skip: 'M5 6l7 6-7 6zM13 6l7 6-7 6z',
+  undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3',
+  play: 'M8 5l11 7-11 7z',
+  target: 'M12 21a9 9 0 100-18 9 9 0 000 18zm0-5a4 4 0 100-8 4 4 0 000 8z',
+  back: 'M15 18l-6-6 6-6',
+};
+
+export function Icon({ name, className = 'h-5 w-5' }: { name: keyof typeof PATHS | string; className?: string }) {
+  const fill = ['first', 'prev', 'next', 'last', 'play', 'skip'].includes(name);
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <path
+        d={PATHS[name] ?? ''}
+        fill={fill ? 'currentColor' : 'none'}
+        stroke="currentColor"
+        strokeWidth={fill ? 1 : 2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
