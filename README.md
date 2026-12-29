@@ -43,6 +43,23 @@ the WASM by name). No other Stockfish build is shipped.
 - **Engine settings** (header): depth, time per move, MultiPV. Defaults are
   `go depth 16 movetime 1500`, MultiPV 2. Changing them re-analyzes.
 
+## Deploy
+
+`.github/workflows/ci.yml` runs typecheck, tests and the build on every push
+and pull request. When that passes on `main`, a second job deploys to Vercel
+production with the Vercel CLI (`vercel pull` → `vercel build --prod` →
+`vercel deploy --prebuilt --prod`). Vercel's own git deploys are off
+(`git.deploymentEnabled: false` in `vercel.json`), so a failing commit never
+ships.
+
+One-time setup, in the GitHub repo under Settings → Secrets and variables → Actions:
+
+- secret `VERCEL_TOKEN`: a token from vercel.com/account/tokens
+- variables `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID`: from the Vercel project's
+  settings (or `.vercel/project.json` after `vercel link`)
+
+Until the variables exist, the deploy job is skipped.
+
 ## How it works
 
 ```
