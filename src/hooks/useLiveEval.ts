@@ -1,26 +1,40 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
+import { create } from 'zustand';
 import { getLiveEngine } from '../engine/instance';
 import type { PositionEval } from '../engine/types';
 import { useAnalysis } from '../store/analysis';
 
 export interface LiveEval {
+  fen: string | null;
   ev: PositionEval | null;
   final: boolean;
 }
 
-/** Streams a live evaluation for `fen` (null = idle). Superseded requests are dropped. */
-export function useLiveEval(fen: string | null): LiveEval {
+/** The one live evaluation (explore positions). Read it anywhere with useLiveResult. */
+const useLiveStore = create<LiveEval>(() => ({ fen: null, ev: null, final: false }));
+
+/** Latest live result for `fen`, or nothing if it belongs to another position. */
+export function useLiveResult(fen: string | null): { ev: PositionEval | null; final: boolean } {
+  const s = useLiveStore();
+  return fen && s.fen === fen ? { ev: s.ev, final: s.final } : { ev: null, final: false };
+}
+
+/**
+ * Drives the live engine for `fen` (null = idle). Call from one place only
+ * (the board); superseded requests are dropped by the engine wrapper.
+ */
+export function useLiveEval(fen: string | null): { ev: PositionEval | null; final: boolean } {
   const settings = useAnalysis((s) => s.settings);
-  const [state, setState] = useState<LiveEval & { fen: string | null }>({ ev: null, final: false, fen: null });
 
   useEffect(() => {
     if (!fen) return;
     let alive = true;
+    useLiveStore.setState({ fen, ev: null, final: false });
     void getLiveEngine().analyze(
       fen,
       { depth: Math.max(settings.depth, 18), movetimeMs: Math.max(settings.movetimeMs, 2500), multiPv: 2 },
       (ev, final) => {
-        if (alive) setState({ ev, final, fen });
+        if (alive) useLiveStore.setState({ fen, ev, final });
       },
     );
     return () => {
@@ -29,9 +43,11 @@ export function useLiveEval(fen: string | null): LiveEval {
   }, [fen, settings.depth, settings.movetimeMs]);
 
   useEffect(() => {
-    if (!fen) getLiveEngine().cancel();
+    if (!fen) {
+      getLiveEngine().cancel();
+      useLiveStore.setState({ fen: null, ev: null, final: false });
+    }
   }, [fen]);
 
-  // Never show an evaluation that belongs to a different position.
-  return state.fen === fen ? { ev: state.ev, final: state.final } : { ev: null, final: false };
+  return useLiveResult(fen);
 }

@@ -13,6 +13,8 @@ export interface Displayed {
   ply?: Ply;
   move?: MoveReview;
   inLine: boolean;
+  /** Showing a graph-hover preview rather than the current position. */
+  previewing: boolean;
 }
 
 /** What the board is showing: a side line, a graph preview, or the game position. */
@@ -31,6 +33,7 @@ export function useDisplayed(): Displayed {
       lastMove: mv ? [mv.uci.slice(0, 2), mv.uci.slice(2, 4)] : base ? [base.from, base.to] : undefined,
       gameIndex: null,
       inLine: true,
+      previewing: false,
     };
   }
   const i = preview ?? index;
@@ -42,5 +45,6 @@ export function useDisplayed(): Displayed {
     ply,
     move: i > 0 ? review?.moves[i - 1] : undefined,
     inLine: false,
+    previewing: preview !== null && preview !== index,
   };
 }

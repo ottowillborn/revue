@@ -3,7 +3,9 @@ import { AnimatePresence, motion } from 'motion/react';
 import { useGame } from '../store/game';
 import { useAnalysis } from '../store/analysis';
 import { useReview } from '../store/review';
-import { useUi, type Sideline } from '../store/ui';
+import { lineFen, useUi, type Sideline } from '../store/ui';
+import { useLiveResult } from '../hooks/useLiveEval';
+import { formatScore } from '../engine/score';
 import { useDisplayed } from '../hooks/useDisplayed';
 import { defaultExplainer, type Explanation } from '../lib/review/explain';
 import { uciLineToSan } from '../lib/chessutil';
@@ -206,7 +208,28 @@ function LineView({ line: snapshot }: { line: Sideline }) {
         })}
         {line.moves.length === 0 && <span className="text-xs text-ink-400">Drag a piece to try a move.</span>}
       </div>
-      <p className="mt-2 text-xs text-ink-400">← → to step · Esc to return</p>
+      <LiveReadout fen={lineFen(line)} />
+      <p className="mt-2 text-xs text-ink-400">Drag any piece to branch · ← → to step · Esc to return</p>
     </div>
+  );
+}
+
+/** Live engine verdict for the side-line position. */
+function LiveReadout({ fen }: { fen: string }) {
+  const { ev, final } = useLiveResult(fen);
+  if (!ev) return <p className="mt-2 text-xs text-ink-400">Engine thinking…</p>;
+  if (ev.terminal) {
+    return <p className="mt-2 text-sm">{ev.terminal === 'checkmate' ? 'Checkmate.' : 'Draw.'}</p>;
+  }
+  const best = ev.lines[0] ? uciLineToSan(fen, ev.lines[0].pv.slice(0, 5)) : [];
+  return (
+    <p className="mt-2 text-sm text-ink-300">
+      <span className="font-mono font-semibold text-ink-100">{formatScore(ev.score)}</span>
+      <span className="ml-2 text-xs text-ink-400 tabular">
+        depth {ev.depth}
+        {final ? '' : '…'}
+      </span>
+      {best.length > 0 && <span className="ml-2 font-mono text-xs text-ink-400">{best.map((m) => m.san).join(' ')}</span>}
+    </p>
   );
 }

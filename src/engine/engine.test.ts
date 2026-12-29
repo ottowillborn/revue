@@ -165,3 +165,26 @@ describe('EnginePool + analyzeGame', () => {
     await saveReview('x', []);
   });
 });
+
+describe('LiveEngine', () => {
+  it('a newer request supersedes the older one; the old one never reports a final result', async () => {
+    const { LiveEngine } = await import('./live');
+    const live = new LiveEngine(() => new FakeTransport(undefined, 50));
+    const params = { depth: 16, movetimeMs: 1500, multiPv: 2 };
+    const finals: string[] = [];
+    const first = live.analyze(MORPHY_RECORDING.positions[0]!.fen, params, (ev, final) => final && finals.push(ev.fen));
+    const second = live.analyze(QB8_FEN, params, (ev, final) => final && finals.push(ev.fen));
+    expect(await first).toBeNull();
+    expect((await second)?.lines[0]!.pv[0]).toBe('b3b8');
+    expect(finals).toEqual([QB8_FEN]);
+    live.terminate();
+  });
+  it('terminal positions resolve without searching', async () => {
+    const { LiveEngine } = await import('./live');
+    const live = new LiveEngine(() => {
+      throw new Error('must not start an engine');
+    });
+    const ev = await live.analyze('3Rkb1r/p4ppp/8/4p1B1/4P3/8/PPP2PPP/1nK5 b k - 1 17', { depth: 1, movetimeMs: 1, multiPv: 1 }, () => {});
+    expect(ev?.terminal).toBe('checkmate');
+  });
+});
