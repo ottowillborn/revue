@@ -15,7 +15,7 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="flex min-h-screen flex-col">
-        <header className="flex items-center justify-between border-b border-ink-800 px-4 py-2.5">
+        <header className="sticky top-0 z-40 flex items-center justify-between border-b border-ink-800 bg-ink-950/90 px-4 py-2.5 backdrop-blur">
           <div className="flex items-center gap-1">
             {game && (
               <button
@@ -40,12 +40,16 @@ export default function App() {
         <main className="flex-1">
           <ErrorBoundary onReset={closeGame}>{game ? <ReviewScreen key={game.key} /> : <ImportView />}</ErrorBoundary>
         </main>
-        <footer className="flex flex-col-reverse gap-1 px-4 py-3 text-xs text-ink-400 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:items-center">
-          <span className="font-mono tabular" title={`ReVue ${__APP_VERSION__}`}>
-            v{__APP_VERSION__}
-          </span>
+        <footer className="flex flex-col gap-1 px-4 py-3 pb-8 sm:pb-3 text-xs text-ink-400 sm:grid sm:grid-cols-[1fr_auto_1fr] sm:items-center">
+          <span aria-hidden="true" />
           <span className="text-center">Not affiliated with Chess.com or Lichess. · GPL-3.0 · Engine: Stockfish 19 (lite)</span>
         </footer>
+        {/* Always on screen, lower-left. */}
+        <span
+          className="pointer-events-none fixed bottom-2 left-2 z-40 rounded bg-ink-950/80 px-1.5 py-0.5 font-mono text-[11px] text-ink-400 tabular"
+        >
+          v{__APP_VERSION__}
+        </span>
       </div>
     </MotionConfig>
   );
