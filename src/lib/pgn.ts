@@ -59,7 +59,8 @@ export function summarizeGames(text: string): GameSummary[] {
       index,
       white: h.White ?? '?',
       black: h.Black ?? '?',
-      result: h.Result ?? '*',
+      // Fall back to the movetext's termination marker when there is no Result tag.
+      result: h.Result ?? /(1-0|0-1|1\/2-1\/2|\*)\s*$/.exec(g.trim())?.[1] ?? '*',
       event: h.Event,
       date: h.Date,
       text: g,

@@ -188,3 +188,32 @@ describe('LiveEngine', () => {
     expect(ev?.terminal).toBe('checkmate');
   });
 });
+
+describe('engine failures', () => {
+  it('a worker load error rejects the handshake instead of hanging', async () => {
+    let fail: (e: Error) => void = () => {};
+    const t = {
+      send: () => {},
+      onLine: () => {},
+      onError: (cb: (e: Error) => void) => (fail = cb),
+      terminate: () => {},
+    };
+    const e = new UciEngine(t);
+    const p = e.init();
+    fail(new Error('wasm 404'));
+    await expect(p).rejects.toThrow('wasm 404');
+    expect(e.isDead).toBe(true);
+  });
+  it('a silent engine times out', async () => {
+    const e = new UciEngine({ send: () => {}, onLine: () => {}, terminate: () => {} }, 20);
+    await expect(e.init()).rejects.toThrow(/did not answer/);
+  });
+  it('analyzeGame reports an engine failure through onError', async () => {
+    const game = parsePgn('1. e4 e5 *');
+    const pool = new EnginePool(() => ({ send: () => {}, onLine: () => {}, onError: (cb) => queueMicrotask(() => cb(new Error('boom'))), terminate: () => {} }), 1);
+    const err = await new Promise<unknown>((resolve) =>
+      analyzeGame(pool, game, DEFAULT_ENGINE_SETTINGS, { onEval: () => {}, onDone: () => resolve(null), onError: resolve }, { load: async () => null, save: async () => {} }),
+    );
+    expect(String(err)).toContain('boom');
+  });
+});

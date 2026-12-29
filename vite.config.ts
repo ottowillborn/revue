@@ -1,12 +1,57 @@
 /// <reference types="vitest/config" />
-import { defineConfig } from 'vite';
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
+function listFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const p = join(dir, name);
+    return statSync(p).isDirectory() ? listFiles(p) : [p];
+  });
+}
+
+/**
+ * Writes dist/sw.js after the build: precaches every emitted file (including
+ * public/engine/*, which Vite copies verbatim) so the app and engine work
+ * offline once loaded. The cache name is a hash of the contents.
+ */
+function offlineServiceWorker(): Plugin {
+  let outDir = 'dist';
+  return {
+    name: 'postmortem-offline-sw',
+    apply: 'build',
+    configResolved(c) {
+      outDir = c.build.outDir;
+    },
+    closeBundle() {
+      const files = listFiles(outDir)
+        .map((f) => relative(outDir, f).split(sep).join('/'))
+        .filter((f) => f !== 'sw.js' && !f.endsWith('.map'))
+        .sort();
+      const template = readFileSync(join(__dirname, 'scripts', 'sw.template.js'), 'utf8');
+      const hash = createHash('sha256').update(template);
+      for (const f of files) hash.update(f).update(readFileSync(join(outDir, f)));
+      const version = hash.digest('hex').slice(0, 12);
+      const sw = template
+        .replace('__VERSION__', version)
+        .replace('__ASSETS__', JSON.stringify(['./', ...files.map((f) => `./${f}`)], null, 2));
+      writeFileSync(join(outDir, 'sw.js'), sw);
+      this.info(`service worker: precaching ${files.length} files (v${version})`);
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), offlineServiceWorker()],
   // The engine lives in public/engine/ and is loaded with `new Worker()` from
   // its public URL, so Vite never processes it.
+  build: {
+    // The opening book is one ~750 kB (≈97 kB gzipped) lazy JSON chunk on purpose.
+    chunkSizeWarningLimit: 800,
+  },
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],

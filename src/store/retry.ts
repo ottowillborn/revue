@@ -33,6 +33,8 @@ interface RetryState {
   /** Attempts made on the current ply. */
   tries: number;
   checkId: number;
+  /** Set when the live engine could not check an attempt. */
+  error: string | null;
 
   start: (side?: Side) => void;
   setSide: (side: Side) => void;
@@ -63,6 +65,7 @@ export const useRetry = create<RetryState>((set, get) => ({
   clean: [],
   tries: 0,
   checkId: 0,
+  error: null,
 
   start(side) {
     const s = side ?? get().side;
@@ -80,6 +83,7 @@ export const useRetry = create<RetryState>((set, get) => ({
       clean: [],
       tries: 0,
       checkId: get().checkId + 1,
+      error: null,
     });
     if (queue.length) useGame.getState().goto(queue[0]! - 1);
   },
@@ -119,7 +123,7 @@ export const useRetry = create<RetryState>((set, get) => ({
       return;
     }
 
-    set({ checkId, tries, status: 'checking', attempt: { ...mv, loss: null, ev: null } });
+    set({ checkId, tries, status: 'checking', attempt: { ...mv, loss: null, ev: null }, error: null });
     const settings = useAnalysis.getState().settings;
     const winBefore = winFor(beforeEval.score, ply.color);
     void getLiveEngine().analyze(mv.after, { depth: settings.depth, movetimeMs: settings.movetimeMs, multiPv: 1 }, (ev, final) => {
@@ -136,6 +140,11 @@ export const useRetry = create<RetryState>((set, get) => ({
         attempt: { ...mv, loss, ev },
         clean: ok ? cleanAfter(cur, plyNo, tries) : cur.clean,
       });
+    }).then((ev) => {
+      // No result (engine failure): let the user try again instead of hanging.
+      if (!ev && get().checkId === checkId && get().status === 'checking') {
+        set({ status: 'thinking', attempt: null, error: 'The engine could not check that move. Try again.' });
+      }
     });
   },
 
@@ -158,15 +167,15 @@ export const useRetry = create<RetryState>((set, get) => ({
     getLiveEngine().cancel();
     const pos = st.pos + 1;
     if (pos >= st.queue.length) {
-      set({ pos, status: 'done', attempt: null, hint: false, tries: 0, checkId: st.checkId + 1 });
+      set({ pos, status: 'done', attempt: null, hint: false, tries: 0, checkId: st.checkId + 1, error: null });
       return;
     }
-    set({ pos, status: 'thinking', attempt: null, hint: false, tries: 0, checkId: st.checkId + 1 });
+    set({ pos, status: 'thinking', attempt: null, hint: false, tries: 0, checkId: st.checkId + 1, error: null });
     useGame.getState().goto(st.queue[pos]! - 1);
   },
 
   retryCurrent() {
-    set({ status: 'thinking', attempt: null, checkId: get().checkId + 1 });
+    set({ status: 'thinking', attempt: null, error: null, checkId: get().checkId + 1 });
   },
 }));
 

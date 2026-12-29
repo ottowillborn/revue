@@ -4,20 +4,30 @@ import type { InfoLine } from './types';
 export interface EngineTransport {
   send(cmd: string): void;
   onLine(cb: (line: string) => void): void;
+  /** Fatal transport failure (e.g. the worker script or WASM failed to load). */
+  onError?(cb: (err: Error) => void): void;
   terminate(): void;
 }
 
 export function workerTransport(url: string): EngineTransport {
   const worker = new Worker(url);
   let cb: (line: string) => void = () => {};
+  let errCb: (err: Error) => void = () => {};
   worker.onmessage = (e: MessageEvent) => {
     const data = typeof e.data === 'string' ? e.data : String(e.data);
     for (const line of data.split('\n')) if (line) cb(line);
+  };
+  worker.onerror = (e: ErrorEvent) => {
+    e.preventDefault();
+    errCb(new Error(e.message || 'The engine failed to load.'));
   };
   return {
     send: (cmd) => worker.postMessage(cmd),
     onLine: (fn) => {
       cb = fn;
+    },
+    onError: (fn) => {
+      errCb = fn;
     },
     terminate: () => worker.terminate(),
   };
@@ -111,16 +121,35 @@ export class UciEngine {
   private dead = false;
   private multiPv = 1;
 
-  constructor(private readonly transport: EngineTransport) {
+  constructor(
+    private readonly transport: EngineTransport,
+    /** How long to wait for `uciok`/`readyok` before giving up. */
+    private readonly handshakeTimeoutMs = 20_000,
+  ) {
     transport.onLine((line) => this.handle(line));
+    transport.onError?.((err) => this.fail(err));
+  }
+
+  /** Rejects everything pending; the engine is unusable afterwards. */
+  private fail(err: Error) {
+    this.dead = true;
+    this.waiting?.d.reject(err);
+    this.waiting = null;
+    this.search?.d.reject(err);
+    this.search = null;
   }
 
   get busy(): boolean {
     return this.search !== null;
   }
 
+  get isDead(): boolean {
+    return this.dead;
+  }
+
   /** Sends `uci`, applies options, then waits for `readyok`. Idempotent. */
   init(options: Record<string, string | number> = {}): Promise<void> {
+    if (this.dead) return Promise.reject(new Error('engine terminated'));
     if (!this.ready) {
       this.ready = (async () => {
         await this.command('uci', 'uciok');
@@ -171,8 +200,16 @@ export class UciEngine {
   }
 
   private command(cmd: string, token: string): Promise<void> {
+    if (this.dead) return Promise.reject(new Error('engine terminated'));
     const d = new Deferred<void>();
     this.waiting = { token, d };
+    const timer = setTimeout(() => {
+      if (this.waiting?.d === d) this.fail(new Error(`The engine did not answer "${cmd}" in time.`));
+    }, this.handshakeTimeoutMs);
+    d.promise.then(
+      () => clearTimeout(timer),
+      () => clearTimeout(timer),
+    );
     this.transport.send(cmd);
     return d.promise;
   }

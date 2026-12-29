@@ -1,0 +1,115 @@
+# Postmortem
+
+A local-first chess game reviewer. Paste or drop a PGN; Stockfish 19 analyzes it
+in your browser; step through an animated, interactive review, retry your
+mistakes, and explore side lines. No backend, no accounts, no network calls at
+runtime. Once loaded, the production build works offline, engine included.
+
+Not affiliated with Chess.com or Lichess.
+
+## Run it
+
+```sh
+npm install
+npm run dev        # http://localhost:5173
+npm test           # unit tests (+ one test against the real engine)
+npm run typecheck
+npm run build      # typecheck + production build in dist/
+npm run preview    # serve dist/ (service worker active)
+```
+
+`predev`/`prebuild` copy `stockfish-19-lite-single.js` and `.wasm` from
+`node_modules/stockfish/bin/` to `public/engine/` (names unchanged: the JS finds
+the WASM by name). No other Stockfish build is shipped.
+
+## Using it
+
+- **Import:** paste, drop a `.pgn`, open a file, or load the sample game
+  (Morphy's Opera game). Clock comments (`[%clk]`), variations, NAGs, custom
+  start positions (`[FEN]`) and multi-game files (pick one) are supported.
+  Bad input gets an error naming the problem, e.g. the first illegal move.
+- **Review:** the board is usable immediately; the graph and labels fill in as
+  positions finish. The eval bar, badges on the destination square, best-move
+  arrow, graph (hover to preview, click to jump), labelled move list, **Debrief**
+  panel (explanation and a playable engine line) and **Findings** (accuracy,
+  label counts, opening).
+- **Retry mistakes:** choose a side; for each of its inaccuracies, mistakes and
+  blunders you get the position before the move. Your move is checked live and
+  accepted if it loses less than 5 win-percentage points. Hint (highlights the
+  piece), Show answer, Next mistake.
+- **Explore:** drag any legal move to branch a side line with a live
+  evaluation. **Back to game** (or Esc) returns.
+- **Keys:** ← → step · Home/End · F flip · Space next key moment · Esc leave line/retry.
+- **Engine settings** (header): depth, time per move, MultiPV. Defaults are
+  `go depth 16 movetime 1500`, MultiPV 2. Changing them re-analyzes.
+
+## How it works
+
+```
+src/
+  lib/            pure TypeScript, no React
+    pgn.ts          PGN tokenizer/parser (main line + clocks), multi-game split
+    review/         win%, accuracy, SEE, labels, opening book, explanations
+  engine/
+    uci.ts          typed UCI wrapper (handshake, one search per engine, stop→bestmove)
+    score.ts        the single side-to-move → White POV conversion
+    pool.ts         clamp(hardwareConcurrency − 1, 1, 4) single-threaded workers
+    analyze.ts      cache → terminal positions → pool, streaming, run IDs
+    live.ts         one superseding engine for explore/retry
+    cache.ts        IndexedDB, keyed by engine + settings + start FEN + moves
+  store/          zustand: game, analysis, derived review, ui (side lines), retry
+  components/     React UI; Chessboard.tsx is a thin chessground wrapper
+  data/openings.json   built from lichess-org/chess-openings (CC0)
+```
+
+- **Engine.** Workers load `/engine/stockfish-19-lite-single.js` directly
+  (`new Worker`, not bundled). The single-threaded build needs no COOP/COEP.
+  Each run has an ID; cancelling sends `stop`, waits for `bestmove`, and drops
+  stale results. Loading a new game mid-analysis cancels the old run.
+  `lowerbound`/`upperbound` info lines are ignored. Checkmate, stalemate and
+  dead positions are assigned without searching.
+- **Scores.** cp is clamped to ±1000 and mate counts as ±1000.
+  `win = 100 / (1 + e^(−0.00368208·cp))`. `loss = max(0, winBefore − winAfter)`
+  for the mover, and 0 when the engine's first choice was played.
+  `moveAccuracy = clamp(103.1668·e^(−0.04354·loss) − 3.1669, 0, 100)`. Game
+  accuracy is the mean of the volatility-weighted mean and the harmonic mean
+  of move accuracies.
+- **Labels** (thresholds in `src/lib/review/config.ts`, checked in order):
+  Book → Forced → Brilliant → Great → Best → Excellent (<2) / Good (<5) /
+  Inaccuracy (<10) / Mistake (<15) / Blunder. A Brilliant move needs loss < 2,
+  a real sacrifice (SEE says the opponent can win ≥ 2 points, net of what the
+  move captured), win% after ≥ 50, and a second-best line below 90%. A Great
+  move is the engine's first choice with the second-best ≥ 10 win% worse, and
+  not a simple recapture.
+- **Explanations** come from templates that state only facts checked in code:
+  missed mate, allowed mate, hanging piece (SEE), material lost along the engine
+  line (measured at a quiet point), fork, and missed better move, with the
+  engine line and win% as a fallback. They sit behind the `Explainer` interface
+  (`src/lib/review/explain.ts`), so an LLM-backed version can be added later.
+- **Board.** chessground is created once and updated with `api.set()`.
+  Auto-repeated keys disable piece animation, so holding an arrow key never
+  queues animations.
+- **Offline.** At build time a small Vite plugin writes `dist/sw.js`, which
+  precaches every emitted file, including the engine and the opening book.
+
+## Tests
+
+`npm test` runs the unit suites. They cover PGN edge cases, UCI parsing,
+White-POV normalization for both colours and mates, terminal positions, the
+pool and cancellation, the cache, formulas, label boundaries, SEE and
+explanations. Engine-dependent tests replay `src/test/fixtures/morphy-uci.json`,
+raw UCI output recorded with:
+
+```sh
+node scripts/record-engine.mjs game.pgn src/test/fixtures/morphy-uci.json 16 1500
+```
+
+`src/engine/real-engine.test.ts` is the one test that runs the real engine in
+Node: it checks the Qb8+ position (mate in 2 with b3b8).
+
+To rebuild the opening book: `npm run build:book` (downloads the TSVs once).
+
+## Licence
+
+GPL-3.0-or-later (see `LICENSE`), as required by Stockfish and chessground.
+The opening names come from lichess-org/chess-openings (CC0).

@@ -27,7 +27,7 @@ export function useKeyboard(handlers: KeyHandlers) {
       const name = map[e.key];
       const fn = name && ref.current[name];
       if (!fn) return;
-      // Don't hijack Space on focused buttons... except we own it for key moments.
+      // Space is ours (key moments), even on a focused button.
       e.preventDefault();
       if (name === 'flip' && e.repeat) return;
       fn(e.repeat);

@@ -34,6 +34,7 @@ export class EnginePool {
   ) {}
 
   private async ensure(multiPv: number): Promise<UciEngine[]> {
+    this.engines = this.engines.filter((e) => !e.isDead);
     while (this.engines.length < this.size) this.engines.push(new UciEngine(this.factory()));
     await Promise.all(this.engines.map((e) => e.init({ MultiPV: multiPv, Hash: 16 })));
     await Promise.all(this.engines.map((e) => e.setMultiPv(multiPv)));

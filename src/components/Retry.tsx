@@ -194,7 +194,11 @@ function StatusLine() {
   const a = r.attempt;
   switch (r.status) {
     case 'thinking':
-      return <p className="mt-2 text-sm text-ink-300">Find a better move for {who}. Drag a piece on the board.</p>;
+      return r.error ? (
+        <p className="mt-2 text-sm text-rose-300">{r.error}</p>
+      ) : (
+        <p className="mt-2 text-sm text-ink-300">Find a better move for {who}. Drag a piece on the board.</p>
+      );
     case 'checking':
       return (
         <p className="mt-2 text-sm text-ink-300">

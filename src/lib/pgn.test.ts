@@ -60,4 +60,9 @@ describe('multi-game files', () => {
     expect(s.map((g) => `${g.white}-${g.black} ${g.result}`)).toEqual(['A-B 1-0', 'C-D 0-1']);
     expect(parsePgn(s[1]!.text).plies[0]!.san).toBe('d4');
   });
+  it('takes the result from the movetext when there is no Result tag', () => {
+    const s = summarizeGames('[White "A"]\n\n1. e4 e5 1-0\n\n[White "C"]\n\n1. d4 d5 1/2-1/2\n');
+    expect(s.map((g) => g.result)).toEqual(['1-0', '1/2-1/2']);
+    expect(parsePgn(s[0]!.text).result).toBe('1-0');
+  });
 });

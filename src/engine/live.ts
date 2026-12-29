@@ -20,7 +20,7 @@ export class LiveEngine {
   constructor(private readonly factory: () => EngineTransport) {}
 
   private get e(): UciEngine {
-    if (!this.engine) this.engine = new UciEngine(this.factory());
+    if (!this.engine || this.engine.isDead) this.engine = new UciEngine(this.factory());
     return this.engine;
   }
 
