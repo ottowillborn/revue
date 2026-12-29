@@ -63,8 +63,11 @@ the WASM by name). No other Stockfish build is shipped.
   tag), pushes both, publishes a GitHub release with generated notes, and then
   deploys that tag to Vercel production with the Vercel CLI. The version is
   shown in the lower-left corner of the app.
-- Vercel's own git deploys are off (`git.deploymentEnabled: false` in
-  `vercel.json`).
+- **Previews:** Vercel's git integration builds a preview deployment for every
+  push to a branch other than `main`, at its own URL. `main` is excluded
+  (`git.deploymentEnabled: { "main": false }` in `vercel.json`), so production
+  still only ships through the Release workflow. This requires the Vercel
+  project to be connected to the GitHub repo (Project → Settings → Git).
 
 One-time setup, in the GitHub repo under Settings → Secrets and variables → Actions:
 
