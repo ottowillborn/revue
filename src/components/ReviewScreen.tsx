@@ -7,6 +7,7 @@ import { Chessboard } from './Chessboard';
 import { useKeyboard } from '../hooks/useKeyboard';
 import { MoveList } from './MoveList';
 import { NavBar } from './NavBar';
+import { useAnalysis } from '../store/analysis';
 
 export function ReviewScreen() {
   const game = useGame((s) => s.game)!;
@@ -43,7 +44,21 @@ export function ReviewScreen() {
         </div>
         <NavBar />
       </div>
-      <MoveList />
+      <div>
+        <AnalysisStatus />
+        <MoveList />
+      </div>
     </div>
+  );
+}
+
+function AnalysisStatus() {
+  const done = useAnalysis((s) => s.done);
+  const total = useAnalysis((s) => s.total);
+  const status = useAnalysis((s) => s.status);
+  return (
+    <p className="mb-2 text-sm text-ink-300" data-testid="analysis-status">
+      {status === 'running' ? `Analyzing ${done}/${total}` : status === 'done' ? 'Analysis complete' : status}
+    </p>
   );
 }
