@@ -1,3 +1,4 @@
+import { Chess } from 'chess.js';
 import type { Side } from '../types';
 import { VALUE, attackersOf, parseBoard, sqIndex, type Board } from './board';
 
@@ -50,6 +51,28 @@ export function bestCaptureGain(board: Board, side: Side): Exposure | null {
     if (!p || p.color === side || p.type === 'k') continue;
     const gain = seeSquare(board, i, side);
     if (gain > 0 && (!best || gain > best.gain)) best = { square: i, gain };
+  }
+  return best;
+}
+
+/**
+ * The most material the side to move in `fen` can win, starting with a move
+ * that is actually legal: answering a check, respecting pins, and with the
+ * king only taking undefended pieces. After that first capture the exchange
+ * on the square is played out with SEE, so the other side may recapture.
+ * 0 when no capture wins anything.
+ */
+export function bestLegalCaptureGain(fen: string): number {
+  const chess = new Chess(fen);
+  const side = chess.turn();
+  let best = 0;
+  for (const m of chess.moves({ verbose: true })) {
+    if (!m.captured) continue;
+    const after = parseBoard(m.after);
+    // What the capture took (plus any promotion gain), minus the best recapture sequence.
+    const gained = VALUE[m.captured] + (m.promotion ? VALUE[m.promotion] - VALUE.p : 0);
+    const net = gained - seeSquare(after, sqIndex(m.to), other(side));
+    if (net > best) best = net;
   }
   return best;
 }

@@ -3,7 +3,7 @@ import { winPercent, winFor } from './win';
 import { gameAccuracy, moveAccuracy, winLoss } from './accuracy';
 import { classify, type ClassifyInput } from './classify';
 import { LABEL_CONFIG } from './config';
-import { see, bestCaptureGain } from './see';
+import { see, bestCaptureGain, bestLegalCaptureGain } from './see';
 import { parseBoard, sqIndex } from './board';
 import { buildReview, sacrificeAmount } from './review';
 import { OpeningBook, EMPTY_BOOK, type OpeningBookData } from './book';
@@ -11,7 +11,7 @@ import { TemplateExplainer, detectFork, materialAlongLine } from './explain';
 import bookData from '../../data/openings.json';
 import { parsePgn } from '../pgn';
 import { SAMPLE_PGN } from '../sample';
-import { morphyEvals } from '../../test/recorded';
+import { CHECK_GAME_PGN, checkGameEvals, morphyEvals } from '../../test/recorded';
 import type { PositionEval } from '../../engine/types';
 
 const book = new OpeningBook(bookData as unknown as OpeningBookData);
@@ -180,6 +180,41 @@ describe('the sample game (recorded engine output)', () => {
   it('net sacrifice subtracts what the move captured', () => {
     expect(sacrificeAmount(game.plies[30]!)).toBe(9); // Qb8+ captures nothing
     expect(sacrificeAmount(game.plies[28]!)).toBeLessThan(2); // 15. Bxd7+ wins a rook for a bishop
+  });
+  it('10. Nxb5 gives a knight for two pawns: net 1, so Great rather than Brilliant', () => {
+    expect(sacrificeAmount(game.plies[18]!)).toBe(1);
+  });
+});
+
+describe('sacrifices only count legal captures', () => {
+  it('a piece the opponent cannot take while answering check is not sacrificed', () => {
+    // White Qe5+ with the knight on b6 loose to the queen on g6: Black must answer the check.
+    const fen = '1r2kbnr/1p6/pN4q1/3BQb1p/3p4/3P2PP/PPP2P2/R4RK1 b k - 0 21';
+    expect(bestCaptureGain(parseBoard(fen), 'b')?.gain).toBe(3); // pseudo-legal: Qxb6
+    expect(bestLegalCaptureGain(fen)).toBe(0);
+  });
+  it('a pinned piece cannot capture', () => {
+    // The black knight on e6 is pinned to its king by the rook on e1; the bishop on d4 is loose.
+    const fen = '4k3/8/4n3/8/3B4/8/8/K3R3 b - - 0 1';
+    expect(bestCaptureGain(parseBoard(fen), 'b')?.gain).toBe(3);
+    expect(bestLegalCaptureGain(fen)).toBe(0);
+  });
+  it('a capture the other side can answer is netted by SEE', () => {
+    // Black can take the d5 pawn with the knight, but the c4 pawn recaptures: worth nothing.
+    expect(bestLegalCaptureGain('4k3/8/5n2/3P4/2P5/8/8/4K3 b - - 0 1')).toBe(0);
+    // Remove the defender and the pawn is simply won.
+    expect(bestLegalCaptureGain('4k3/8/5n2/3P4/8/8/8/4K3 b - - 0 1')).toBe(1);
+  });
+  it('the user game: 21. Qxe5+ is not Brilliant; 20. Nxe5 is Great', () => {
+    const g = parsePgn(CHECK_GAME_PGN);
+    const r = buildReview(g, checkGameEvals(), EMPTY_BOOK);
+    const at = (san: string) => r.moves.find((m) => m?.color === 'w' && m.san === san)!;
+    expect(g.plies[40]!.san).toBe('Qxe5+');
+    expect(at('Qxe5+').sacrifice).toBeLessThan(LABEL_CONFIG.brilliantMinSacrifice);
+    expect(at('Qxe5+').label).not.toBe('brilliant');
+    expect(at('Nxe5').label).toBe('great');
+    expect(at('Nxe5').sacrifice).toBe(1);
+    expect(r.counts.w.brilliant).toBe(0);
   });
 });
 

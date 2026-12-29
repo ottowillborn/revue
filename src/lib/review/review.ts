@@ -3,8 +3,8 @@ import type { Game, Ply, Side } from '../types';
 import type { PositionEval } from '../../engine/types';
 import { scoreToCp } from '../../engine/score';
 import { uciLineToSan } from '../chessutil';
-import { VALUE, parseBoard } from './board';
-import { bestCaptureGain } from './see';
+import { VALUE } from './board';
+import { bestLegalCaptureGain } from './see';
 import { classify } from './classify';
 import { LABELS, KEY_LABELS, type Label } from './config';
 import { gameAccuracy, moveAccuracy, winLoss } from './accuracy';
@@ -48,15 +48,18 @@ export interface Review {
   keyMoments: number[];
 }
 
-const opposite = (s: Side): Side => (s === 'w' ? 'b' : 'w');
 
 export function emptyCounts(): LabelCounts {
   return Object.fromEntries(LABELS.map((l) => [l, 0])) as LabelCounts;
 }
 
-/** Net material the opponent can win by SEE after `ply`, minus what the move itself captured. */
+/**
+ * Net material the opponent can win after `ply` with a legal capture (so a
+ * checking move only counts what can be taken while answering the check),
+ * minus what the move itself captured.
+ */
 export function sacrificeAmount(ply: Ply): number {
-  const gain = bestCaptureGain(parseBoard(ply.after), opposite(ply.color))?.gain ?? 0;
+  const gain = bestLegalCaptureGain(ply.after);
   const captured = ply.captured ? VALUE[ply.captured] : 0;
   return gain - captured;
 }
