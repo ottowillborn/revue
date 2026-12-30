@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { DrawShape } from '@lichess-org/chessground/draw';
 import type { Key } from '@lichess-org/chessground/types';
 import { useLearn } from '../../store/learn';
+import { useReplay, type Frame } from '../../hooks/useReplay';
 import { useAdvanceKey } from '../../hooks/useAdvanceKey';
 import { inCheck, legalDests, playFromTo, turnOf } from '../../lib/chessutil';
 import { isOtherLine, lineId, lineSteps, type BookLine } from '../../lib/learn/lines';
@@ -9,6 +10,7 @@ import { Chessboard } from '../Chessboard';
 import { LABEL_META, LabelIcon } from '../labels';
 import { dueText } from '../../lib/train/schedule';
 import { NextUp } from '../train/NextUp';
+import { StepButtons } from '../train/StepButtons';
 import { CARD, PRIMARY, SECONDARY } from '../train/shared';
 import { numbered } from './text';
 
@@ -89,6 +91,9 @@ function PlayLine({ line, isNew, last }: { line: BookLine; isNew: boolean; last:
 
   const advance = mode === 'watch' ? recall : next;
   useAdvanceKey(advance, done);
+  const frames = useMemo<Frame[]>(() => [{ fen: steps[0]!.before }, ...steps.map((s) => ({ fen: s.after, lastMove: squares(s.uci) }))], [steps]);
+  const replay = useReplay(frames, done, fen);
+  const shown = replay.frame?.fen ?? fen;
 
   const dests = useMemo(() => (mine && !wrong ? legalDests(fen) : undefined), [mine, wrong, fen]);
   const showArrow = mine && !wrong && (mode === 'watch' || hint);
@@ -97,7 +102,7 @@ function PlayLine({ line, isNew, last }: { line: BookLine; isNew: boolean; last:
     const [orig, dest] = squares(step.uci);
     return [{ orig, dest, brush: 'pmBest' }];
   }, [showArrow, step]);
-  const check = useMemo(() => inCheck(fen), [fen]);
+  const check = useMemo(() => inCheck(shown), [shown]);
 
   const title = done
     ? mode === 'watch'
@@ -123,10 +128,10 @@ function PlayLine({ line, isNew, last }: { line: BookLine; isNew: boolean; last:
       <div className="mx-auto w-full max-w-[max(280px,calc(100svh-230px))] lg:mx-0 lg:max-w-[min(600px,calc(100svh-150px))] lg:flex-1">
         <div className="board-square overflow-hidden rounded-[3px] shadow-[0_6px_30px_rgba(0,0,0,0.45)]">
           <Chessboard
-            fen={fen}
+            fen={shown}
             orientation={color}
-            turnColor={turnOf(fen)}
-            lastMove={lastUci ? squares(lastUci) : undefined}
+            turnColor={turnOf(shown)}
+            lastMove={replay.frame ? replay.frame.lastMove : lastUci ? squares(lastUci) : undefined}
             check={check}
             dests={dests}
             movableColor={color}
@@ -160,13 +165,16 @@ function PlayLine({ line, isNew, last }: { line: BookLine; isNew: boolean; last:
           <p className="invisible" aria-hidden>
             {numbered(line.moves)}
           </p>
-          <p aria-label="Moves so far">{numbered(line.moves.slice(0, ply))}</p>
+          <p aria-label="Moves so far">{numbered(line.moves.slice(0, done ? replay.at : ply))}</p>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           {done ? (
-            <button key={mode} type="button" onClick={advance} className={PRIMARY} autoFocus>
-              {mode === 'watch' ? 'Start' : last ? 'Finish' : 'Next line'}
-            </button>
+            <>
+              <button key={mode} type="button" onClick={advance} className={PRIMARY} autoFocus>
+                {mode === 'watch' ? 'Start' : last ? 'Finish' : 'Next line'}
+              </button>
+              <StepButtons replay={replay} />
+            </>
           ) : mode === 'watch' ? (
             <button type="button" onClick={recall} className={SECONDARY}>
               Skip to memory

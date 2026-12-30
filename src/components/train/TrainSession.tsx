@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DrawShape } from '@lichess-org/chessground/draw';
 import type { Key } from '@lichess-org/chessground/types';
 import { useTrain } from '../../store/train';
+import { useReplay, type Frame } from '../../hooks/useReplay';
 import { useAdvanceKey } from '../../hooks/useAdvanceKey';
 import { inCheck, legalDests, playFromTo, uciLineToSan } from '../../lib/chessutil';
 import { isAccepted } from '../../lib/train/extract';
@@ -9,6 +10,7 @@ import { dueItems, dueText } from '../../lib/train/schedule';
 import type { TrainItem, TrainMove } from '../../lib/train/types';
 import { Chessboard } from '../Chessboard';
 import { LABEL_META, LabelIcon, badgeSvg } from '../labels';
+import { StepButtons, StepHint } from './StepButtons';
 import { NextUp } from './NextUp';
 import { CARD, PRIMARY, SECONDARY, gameLine, moveNo } from './shared';
 
@@ -34,6 +36,8 @@ function Solve({ item, last, onNext }: { item: TrainItem; last: boolean; onNext:
   const [arrow, setArrow] = useState<TrainMove | null>(null);
   const [tried, setTried] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  /** The accepted move, once found. */
+  const [found, setFound] = useState<string | null>(null);
   const timers = useRef<number[]>([]);
 
   const clear = () => {
@@ -86,6 +90,7 @@ function Solve({ item, last, onNext }: { item: TrainItem; last: boolean; onNext:
     if (isAccepted(item, mv.uci)) {
       if (!failed) answer(true);
       setPhase('solved');
+      setFound(mv.uci);
       setTried(mv.san);
       setBadge({ sq: dest, svg: badgeSvg(opening && item.reason === 'left-book' && mv.uci !== item.best.uci ? 'book' : 'best') });
       if (mv.uci === item.line[0]?.uci) followUp(mv.after, item.line.slice(1, 3));
@@ -126,14 +131,31 @@ function Solve({ item, last, onNext }: { item: TrainItem; last: boolean; onNext:
   const finished = phase === 'solved' || phase === 'revealed';
   useAdvanceKey(onNext, finished);
 
+  // The moves up to the puzzle (openings), then the answer and its line.
+  const { frames, answerAt } = useMemo(() => {
+    const frame = (s: { after: string; uci: string }): Frame => ({ fen: s.after, lastMove: [s.uci.slice(0, 2) as Key, s.uci.slice(2, 4) as Key] });
+    const before: Frame[] =
+      item.startFen && item.setup?.length
+        ? [{ fen: item.startFen }, ...uciLineToSan(item.startFen, item.setup.map((m) => m.uci)).map(frame)]
+        : [{ fen: item.fen, lastMove: startMove }];
+    const first = found ?? item.best.uci;
+    const line = item.line[0]?.uci === first ? item.line.map((m) => m.uci) : [first];
+    return { frames: [...before, ...uciLineToSan(item.fen, line).map(frame)], answerAt: before.length };
+  }, [item, startMove, found]);
+  const replay = useReplay(frames, finished, fen, () => {
+    clear();
+    setArrow(null);
+  });
+  const shown = replay.frame?.fen ?? fen;
+
   const dests = useMemo(() => (phase === 'solve' || phase === 'wrong' ? legalDests(item.fen) : undefined), [phase, item.fen]);
   const shapes = useMemo<DrawShape[]>(() => {
     const out: DrawShape[] = [];
     if (arrow) out.push({ orig: arrow.uci.slice(0, 2) as Key, dest: arrow.uci.slice(2, 4) as Key, brush: 'pmBest' });
-    if (badge && fen !== item.fen) out.push({ orig: badge.sq, customSvg: { html: badge.svg } });
+    if (badge && (replay.frame ? replay.at === answerAt : fen !== item.fen)) out.push({ orig: badge.sq, customSvg: { html: badge.svg } });
     return out;
-  }, [arrow, badge, fen, item.fen]);
-  const check = useMemo(() => inCheck(fen), [fen]);
+  }, [arrow, badge, fen, item.fen, replay.frame, replay.at, answerAt]);
+  const check = useMemo(() => inCheck(shown), [shown]);
 
   const prompt =
     phase === 'intro'
@@ -149,10 +171,10 @@ function Solve({ item, last, onNext }: { item: TrainItem; last: boolean; onNext:
       <div className="mx-auto w-full max-w-[max(280px,calc(100svh-230px))] lg:mx-0 lg:max-w-[min(600px,calc(100svh-150px))] lg:flex-1">
         <div className="board-square overflow-hidden rounded-[3px] shadow-[0_6px_30px_rgba(0,0,0,0.45)]">
           <Chessboard
-            fen={fen}
+            fen={shown}
             orientation={orient(item)}
-            turnColor={turnColor(fen)}
-            lastMove={lastMove}
+            turnColor={turnColor(shown)}
+            lastMove={replay.frame ? replay.frame.lastMove : lastMove}
             check={check}
             dests={dests}
             movableColor={orient(item)}
@@ -231,12 +253,15 @@ function Solve({ item, last, onNext }: { item: TrainItem; last: boolean; onNext:
             </button>
           )}
           {finished && (
-            <button type="button" onClick={onNext} className={PRIMARY} autoFocus>
-              {last ? 'Finish' : 'Next'}
-            </button>
+            <>
+              <button type="button" onClick={onNext} className={PRIMARY} autoFocus>
+                {last ? 'Finish' : 'Next'}
+              </button>
+              <StepButtons replay={replay} />
+            </>
           )}
         </div>
-        {finished && <p className="mt-2 hidden text-xs text-ink-400 pointer-fine:block">Enter or Space for next</p>}
+        {finished && <StepHint />}
       </div>
     </div>
   );

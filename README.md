@@ -118,6 +118,8 @@ the WASM by name). No other Stockfish build is shipped.
   on games played since your last visits that you haven't opened, accuracy
   tinted when it is 3+ points above or below your average, the number due on
   the Train icon, and a day streak for training (kept in this browser).
+- **Step through a finished puzzle:** ‹ › or ← → go back and forward through its
+  moves (Train, opening lines and the ladder).
 - **Move sounds:** synthesized in the browser; Settings turns them off.
 - **Offline:** the last fetched list and every game you open or paste are kept
   in `localStorage`. Without a connection (or when Chess.com doesn't answer)

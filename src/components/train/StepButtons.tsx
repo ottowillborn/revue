@@ -1,0 +1,22 @@
+import type { Replay } from '../../hooks/useReplay';
+import { Icon } from '../icons';
+
+/** Back and forward through a finished puzzle's moves. */
+export function StepButtons({ replay }: { replay: Replay }) {
+  const btn =
+    'grid h-9 w-11 place-items-center rounded-lg border border-ink-700 text-ink-100 hover:bg-ink-800 disabled:opacity-30 pointer-coarse:h-11';
+  return (
+    <div className="ml-auto flex gap-1">
+      <button type="button" className={btn} onClick={() => replay.step(-1)} disabled={replay.at === 0} aria-label="Previous move" title="Previous move (←)">
+        <Icon name="prev" className="h-4 w-4" />
+      </button>
+      <button type="button" className={btn} onClick={() => replay.step(1)} disabled={replay.at === replay.last} aria-label="Next move" title="Next move (→)">
+        <Icon name="next" className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
+
+export function StepHint() {
+  return <p className="mt-2 hidden text-xs text-ink-400 pointer-fine:block">← → to step · Enter or Space for next</p>;
+}

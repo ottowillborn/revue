@@ -4,6 +4,7 @@ import type { DrawShape } from '@lichess-org/chessground/draw';
 import type { Key } from '@lichess-org/chessground/types';
 import { useAccount } from '../../store/account';
 import { useLadder } from '../../store/ladder';
+import { useReplay, type Frame } from '../../hooks/useReplay';
 import { useAdvanceKey } from '../../hooks/useAdvanceKey';
 import { inCheck, legalDests, playFromTo, turnOf, uciLineToSan } from '../../lib/chessutil';
 import { loadClock, saveClock } from '../../lib/ladder/local';
@@ -11,6 +12,7 @@ import { COMPLETION_POINTS, MISTAKE_MS, clockText, playerMoves, speedBonus, type
 import type { LadderPuzzle } from '../../lib/ladder/types';
 import { Chessboard } from '../Chessboard';
 import { LabelIcon, badgeSvg } from '../labels';
+import { StepButtons, StepHint } from '../train/StepButtons';
 import { CARD, PRIMARY, SECONDARY } from '../train/shared';
 import { Pips, Unsaved } from './LadderPage';
 
@@ -144,9 +146,20 @@ export function LadderPlay({ puzzle, rungs }: { puzzle: LadderPuzzle; rungs: Run
 
   useAdvanceKey(play, finished);
 
+  // The opponent's first move onwards; a different mate than the listed one ends it instead.
+  const other = phase === 'solved' && !steps.some((s) => s.after === fen);
+  const frames = useMemo<Frame[]>(() => {
+    const all: Frame[] = [{ fen: puzzle.fen }, ...steps.map((s) => ({ fen: s.after, lastMove: squares(s.uci) }))];
+    return other ? [...all.slice(0, step + 1), { fen, lastMove }] : all;
+  }, [puzzle, steps, other, step, fen, lastMove]);
+  const replay = useReplay(frames, finished, fen, clear);
+  const shown = replay.frame?.fen ?? fen;
+
   const dests = useMemo(() => (phase === 'solve' ? legalDests(fen) : undefined), [phase, fen]);
-  const shapes = useMemo<DrawShape[]>(() => (badge ? [{ orig: badge.sq, customSvg: { html: badge.svg } }] : []), [badge]);
-  const check = useMemo(() => inCheck(fen), [fen]);
+  const shapes = useMemo<DrawShape[]>(() => (badge && (!replay.frame || replay.at === replay.last) ? [{ orig: badge.sq, customSvg: { html: badge.svg } }] : []),
+    [badge, replay.frame, replay.at, replay.last],
+  );
+  const check = useMemo(() => inCheck(shown), [shown]);
 
   const index = rungs.findIndex((r) => r.puzzles.some((p) => p.id === puzzle.id));
   const rung = rungs[index]!;
@@ -183,10 +196,10 @@ export function LadderPlay({ puzzle, rungs }: { puzzle: LadderPuzzle; rungs: Run
         <div className="mx-auto w-full max-w-[max(280px,calc(100svh-230px))] lg:mx-0 lg:max-w-[min(600px,calc(100svh-150px))] lg:flex-1">
           <div className="board-square overflow-hidden rounded-[3px] shadow-[0_6px_30px_rgba(0,0,0,0.45)]">
             <Chessboard
-              fen={fen}
+              fen={shown}
               orientation={color}
-              turnColor={turnOf(fen)}
-              lastMove={lastMove}
+              turnColor={turnOf(shown)}
+              lastMove={replay.frame ? replay.frame.lastMove : lastMove}
               check={check}
               dests={dests}
               movableColor={color}
@@ -265,16 +278,19 @@ export function LadderPlay({ puzzle, rungs }: { puzzle: LadderPuzzle; rungs: Run
 
           <div className="mt-4 flex flex-wrap gap-2">
             {finished ? (
-              <button type="button" onClick={play} className={PRIMARY} autoFocus>
-                {top ? 'Finish' : rungDone ? `Rung ${rung.number + 1}` : 'Next'}
-              </button>
+              <>
+                <button type="button" onClick={play} className={PRIMARY} autoFocus>
+                  {top ? 'Finish' : rungDone ? `Rung ${rung.number + 1}` : 'Next'}
+                </button>
+                <StepButtons replay={replay} />
+              </>
             ) : (
               <button type="button" onClick={reveal} disabled={phase === 'setup'} className={SECONDARY}>
                 Show solution (no points)
               </button>
             )}
           </div>
-          {finished && <p className="mt-2 hidden text-xs text-ink-400 pointer-fine:block">Enter or Space for next</p>}
+          {finished && <StepHint />}
           {pending > 0 && error && <Unsaved count={pending} onRetry={() => void flush()} />}
         </div>
       </div>
