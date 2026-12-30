@@ -13,6 +13,7 @@ import { Dashboard } from './components/Dashboard';
 import { Landing } from './components/Landing';
 import { useAccount, type View } from './store/account';
 import './store/train';
+import { useLearn } from './store/learn';
 import { TrainPage } from './components/train/TrainPage';
 import { LadderPage } from './components/ladder/LadderPage';
 
@@ -24,7 +25,10 @@ function NavLink({ to, label, icon }: { to: View; label: string; icon: string })
   return (
     <button
       type="button"
-      onClick={() => setView(to)}
+      onClick={() => {
+        useLearn.getState().close();
+        setView(to);
+      }}
       aria-label={label}
       title={label}
       aria-current={current && !inGame ? 'page' : undefined}
@@ -44,8 +48,14 @@ export default function App() {
   const accounts = useAccount((s) => s.enabled);
   const status = useAccount((s) => s.status);
   const goHome = () => setView('home');
-  // Back leaves the open game for the page it was opened from.
-  const back = () => (game ? closeGame() : setView('home'));
+  // Back leaves the open game, or the opening being learned, for the page it was opened from.
+  const back = () => {
+    const learn = useLearn.getState();
+    if (game) closeGame();
+    else if (learn.session) learn.end();
+    else if (learn.opening && learn.from === 'train') learn.close();
+    else setView('home');
+  };
   const page = view === 'train' ? (
     <TrainPage />
   ) : view === 'ladder' && status === 'signedIn' ? (

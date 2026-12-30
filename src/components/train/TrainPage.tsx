@@ -5,11 +5,14 @@ import { dueItems, dueText, SESSION_SIZE } from '../../lib/train/schedule';
 import type { TrainItem, TrainKind } from '../../lib/train/types';
 import { LabelIcon } from '../labels';
 import { TrainSession } from './TrainSession';
+import { useLearn } from '../../store/learn';
+import { LearnPicker } from '../learn/LearnPicker';
+import { OpeningPage } from '../learn/OpeningPage';
 import { CARD, PRIMARY, SECONDARY, gameLine, moveNo } from './shared';
 
 const KIND_TEXT: Record<TrainKind, { title: string; blurb: string }> = {
   puzzle: { title: 'Puzzles', blurb: 'Find the move you missed: your mistakes, misses and blunders.' },
-  opening: { title: 'Openings', blurb: 'Replay your opening and find the move where you went wrong.' },
+  opening: { title: 'Opening slips', blurb: 'Replay your opening and find the move where you went wrong.' },
 };
 
 function nextDue(items: TrainItem[], now: number): string | null {
@@ -86,7 +89,10 @@ export function TrainPage() {
   );
   const due = useMemo(() => dueItems(own, Date.now()).length, [own]);
 
+  const opening = useLearn((s) => s.opening);
+
   if (session) return <TrainSession />;
+  if (opening) return <OpeningPage items={own} />;
 
   const findGames = () => setView(accounts && signedIn ? 'home' : accounts ? 'analyze' : 'home');
 
@@ -105,24 +111,28 @@ export function TrainPage() {
       </p>
 
       {loaded && own.length === 0 ? (
-        <div className={`${CARD} mt-5 max-w-xl`}>
-          <h2 className="text-base font-medium">No puzzles yet</h2>
-          <p className="mt-1 text-sm text-ink-400">
-            Puzzles appear as games are analyzed. List a player’s Chess.com games and each one that finishes its
-            background pass turns that player’s mistakes, misses and blunders into puzzles, and their opening slip into a
-            drill. They’re kept in this browser and come back on a schedule: tomorrow if you miss one, then 1, 3, 7 and 21
-            days as you get it right.
-          </p>
-          <button type="button" onClick={findGames} className={`${PRIMARY} mt-3`}>
-            Find games
-          </button>
-        </div>
+        <>
+          <div className={`${CARD} mt-5 max-w-xl`}>
+            <h2 className="text-base font-medium">No puzzles yet</h2>
+            <p className="mt-1 text-sm text-ink-400">
+              Puzzles appear as games are analyzed. List a player’s Chess.com games and each one that finishes its
+              background pass turns that player’s mistakes, misses and blunders into puzzles, and their opening slip into a
+              drill. They’re kept in this browser and come back on a schedule: tomorrow if you miss one, then 1, 3, 7 and 21
+              days as you get it right.
+            </p>
+            <button type="button" onClick={findGames} className={`${PRIMARY} mt-3`}>
+              Find games
+            </button>
+          </div>
+          <LearnPicker items={own} />
+        </>
       ) : (
         <>
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
             <KindCard kind="puzzle" items={own} primary />
             <KindCard kind="opening" items={own} primary={false} />
           </div>
+          <LearnPicker items={own} />
           {recent.length > 0 && (
             <section className="mt-6" aria-label="Recent puzzles">
               <h2 className="text-sm font-medium text-ink-300">Recent</h2>

@@ -30,6 +30,8 @@ import { filterStats } from '../lib/gameFilter';
 import { GameFilters } from './GameFilters';
 import { useTrain, useTrainPlayer } from '../store/train';
 import { drillsByOpening, openingKey } from '../lib/train/openings';
+import { findOpening } from '../lib/learn/lines';
+import { useLearn } from '../store/learn';
 import { Icon } from './icons';
 import { TrainCard } from './train/TrainCard';
 import { LadderCard } from './ladder/LadderCard';
@@ -318,6 +320,10 @@ function Openings({ rows }: { rows: ReturnType<typeof openingTable> }) {
   const start = useTrain((s) => s.start);
   const setView = useAccount((s) => s.setView);
   const player = useTrainPlayer();
+  const openings = useLearn((s) => s.openings);
+  const open = useLearn((s) => s.open);
+  const load = useLearn((s) => s.load);
+  useEffect(() => void load(), [load]);
   const drills = useMemo(() => drillsByOpening(items.filter((i) => i.username === player), Date.now()), [items, player]);
   const shown = all ? rows : rows.slice(0, 8);
   return (
@@ -347,6 +353,7 @@ function Openings({ rows }: { rows: ReturnType<typeof openingTable> }) {
           <tbody>
             {shown.map((r) => {
               const ids = drills.get(openingKey(r.color, r.family));
+              const book = findOpening(openings, r.family);
               return (
                 <tr key={`${r.color}${r.family}`} className="border-t border-ink-800">
                   <td className="max-w-[6.5rem] truncate py-1.5 pr-2 sm:max-w-[14rem]" title={r.family}>
@@ -363,21 +370,22 @@ function Openings({ rows }: { rows: ReturnType<typeof openingTable> }) {
                   <td className="max-[359px]:hidden py-1.5 pl-2 sm:pl-3 text-right font-mono tabular">{Math.round(((r.wins + r.draws / 2) / r.games) * 100)}%</td>
                   <td className="py-1.5 pl-2 sm:pl-3 text-right font-mono tabular">{fmt(r.accuracy)}</td>
                   <td className="py-0.5 pl-2 sm:pl-3">
-                    {ids ? (
-                      <button
-                        type="button"
-                        onClick={() => start('opening', ids) && setView('train')}
-                        aria-label={`Train the ${r.family} as ${r.color === 'w' ? 'White' : 'Black'}: ${ids.length} ${ids.length === 1 ? 'position' : 'positions'}`}
-                        title="Replay it to where you went wrong"
-                        className="ml-auto flex items-center justify-center gap-1 rounded-md px-1.5 py-1 text-ember hover:bg-ink-800 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-                      >
-                        <Icon name="target" className="h-4 w-4" />
-                        <span className="font-mono text-xs tabular">{ids.length}</span>
-                      </button>
-                    ) : (
-                      <span className="block px-1.5 text-right text-ink-600">—</span>
-                    )}
-                  </td>
+                    {(book || ids) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (book) open(r.family, r.color);
+                        else start('opening', ids);
+                        setView('train');
+                      }}
+                      aria-label={`Train the ${r.family} as ${r.color === 'w' ? 'White' : 'Black'}`}
+                      title={book ? 'Learn its lines' : 'Replay it to where you went wrong'}
+                      className="ml-auto flex items-center justify-center rounded-md px-1.5 py-1 text-ember hover:bg-ink-800 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                    >
+                      <Icon name="target" className="h-4 w-4" />
+                    </button>
+                  )}
+                </td>
                 </tr>
               );
             })}
@@ -390,7 +398,7 @@ function Openings({ rows }: { rows: ReturnType<typeof openingTable> }) {
         </button>
       )}
       <p className="mt-2 text-xs text-ink-400">
-        Train replays an opening to where you went wrong, then asks for a better move. It covers games analyzed in this browser.
+        Train teaches an opening’s main lines, then has you play them from memory.
       </p>
     </section>
   );

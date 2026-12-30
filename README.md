@@ -81,10 +81,16 @@ the WASM by name). No other Stockfish build is shipped.
   the listed player's mistakes, misses and blunders into puzzles, and their
   first slip in the opening (leaving the book, or losing a mistake's worth in
   the first 12 moves) into a drill. Find the best (or book) move, or show the
-  solution; the line then plays on. The dashboard's Openings table starts the
-  drills of one opening. Leitner spaced repetition: wrong comes back
+  solution; the line then plays on. Leitner spaced repetition: wrong comes back
   tomorrow, right in 1, 3, 7, then 21 days; sessions of up to 10 due items.
   Kept in this browser's IndexedDB (`revue-train`), with or without an account.
+- **Learn an opening:** under Train, or from the dashboard's Openings table.
+  Pick any of the named openings and a side; each new line is shown move by
+  move, then you play it from memory while the app answers. Lines come back on
+  the same schedule as the puzzles. The most played lines come first, and lines
+  that leave your side clearly worse are left out. Progress is kept in this
+  browser. The lines (`src/data/lines.json`) come from lichess-org/chess-openings
+  and play counts from the Lichess database, built by `scripts/build-lines.mjs`.
 - **Ladder (signed in only):** 250 puzzles from the Lichess database, not from
   anyone's games, in 25 rungs of 10 from easy to hard. Solving one earns 100
   points plus up to 100 for speed: the full bonus within 5 seconds per move to

@@ -310,7 +310,7 @@ export function TrainSession() {
     <div className="enter-fade mx-auto w-full max-w-5xl px-4 py-4 sm:py-6">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-xl font-semibold tracking-tight">{session.kind === 'puzzle' ? 'Puzzles' : 'Openings'}</h1>
+          <h1 className="text-xl font-semibold tracking-tight">{session.kind === 'puzzle' ? 'Puzzles' : 'Opening slips'}</h1>
           <p className="text-xs text-ink-400">
             <span className="font-mono tabular" aria-label="Progress">
               {Math.min(session.index + 1, session.ids.length)} / {session.ids.length}
