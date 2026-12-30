@@ -3,6 +3,18 @@
 @import '@lichess-org/chessground/assets/chessground.brown.css';
 @import '@lichess-org/chessground/assets/chessground.cburnett.css';
 
+/* Two-column review layout: desktop, and phones held sideways. */
+@custom-variant wide {
+  @media (min-width: 1024px) {
+    @slot;
+  }
+  @media (min-width: 640px) and (orientation: landscape) and (max-height: 500px) {
+    @slot;
+  }
+}
+/* Short screens (phone landscape): tighter chrome around the board. */
+@custom-variant short (@media (max-height: 500px));
+
 @theme {
   --color-ink-950: #0b0d10;
   --color-ink-900: #111418;
@@ -99,4 +111,21 @@ cg-board {
 /* Hint square in retry mode. */
 cg-board square.pm-hint {
   background: radial-gradient(circle, rgba(242, 166, 90, 0.55) 0%, rgba(242, 166, 90, 0.25) 60%, transparent 72%);
+}
+
+/* Touch screens: no double-tap zoom on controls, and no iOS auto-zoom on focus (needs >= 16px). */
+button,
+a,
+summary,
+[role='button'],
+[role='tab'],
+[role='radio'] {
+  touch-action: manipulation;
+}
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
 }

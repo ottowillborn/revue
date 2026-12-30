@@ -15,9 +15,9 @@ export function NavBar() {
   const atStart = line ? false : index === 0;
   const atEnd = line ? line.cursor === line.moves.length : index === n;
   const btn =
-    'grid h-10 flex-1 place-items-center rounded-md text-ink-300 transition-colors hover:bg-ink-800 hover:text-ink-100 disabled:opacity-30 disabled:hover:bg-transparent';
+    'grid h-10 flex-1 place-items-center pointer-coarse:h-11 short:h-9 rounded-md text-ink-300 transition-colors hover:bg-ink-800 hover:text-ink-100 disabled:opacity-30 disabled:hover:bg-transparent';
   return (
-    <div className="mt-2 flex items-center gap-1" role="toolbar" aria-label="Move navigation">
+    <div className="mt-2 flex items-center gap-1 short:mt-1" role="toolbar" aria-label="Move navigation">
       <button type="button" className={btn} onClick={() => (ui().exitLine(), goto(0))} disabled={atStart} aria-label="First move" title="First (Home)">
         <Icon name="first" />
       </button>

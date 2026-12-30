@@ -24,7 +24,7 @@ export function PlayerBar({ game, side, index, toMove }: { game: Game; side: Sid
   const elo = game.headers[side === 'w' ? 'WhiteElo' : 'BlackElo'];
   const clock = clockAt(game, side, index);
   return (
-    <div className="flex h-9 items-center justify-between gap-2 px-1 text-sm">
+    <div className="flex h-9 items-center short:h-7 justify-between gap-2 px-1 text-sm">
       <div className="flex min-w-0 items-center gap-2">
         <span
           className={`h-3 w-3 shrink-0 rounded-[3px] border ${side === 'w' ? 'border-ink-300 bg-[#e9e6df]' : 'border-ink-600 bg-[#2a2f36]'}`}

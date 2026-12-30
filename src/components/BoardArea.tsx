@@ -81,7 +81,7 @@ export function BoardArea({ override, dests, onMove }: Props) {
 
   return (
     <div className="w-full">
-      <div className="pl-5 sm:pl-7">
+      <div className="pl-[26px] sm:pl-7">
         <PlayerBar game={game} side={top} index={clockIndex} toMove={turn === top} />
       </div>
       <div className="flex gap-1.5 sm:gap-2">
@@ -102,7 +102,7 @@ export function BoardArea({ override, dests, onMove }: Props) {
           />
         </div>
       </div>
-      <div className="pl-5 sm:pl-7">
+      <div className="pl-[26px] sm:pl-7">
         <PlayerBar game={game} side={bottom} index={clockIndex} toMove={turn === bottom} />
       </div>
     </div>

@@ -32,7 +32,7 @@ function AccuracyCell({ entry }: { entry: RecentEntry }) {
   const them = me === 'w' ? 'b' : 'w';
   if (entry.status === 'done' && entry.accuracy) {
     return (
-      <span className="flex items-baseline gap-1.5 text-sm" title="Your accuracy · opponent’s accuracy (quick pass)">
+      <span className="flex items-baseline gap-1 text-sm sm:gap-1.5" title="Your accuracy · opponent’s accuracy (quick pass)">
         <Accuracy value={entry.accuracy[me]} />
         <span className="text-ink-600">·</span>
         <Accuracy value={entry.accuracy[them]} dim />
@@ -48,7 +48,7 @@ function AccuracyCell({ entry }: { entry: RecentEntry }) {
   }
   const pct = entry.total ? (entry.done / entry.total) * 100 : 0;
   return (
-    <span className="flex w-20 flex-col items-end gap-1" aria-label={entry.status === 'running' ? `analyzing ${Math.round(pct)}%` : 'queued'}>
+    <span className="flex w-16 flex-col items-end gap-1 sm:w-20" aria-label={entry.status === 'running' ? `analyzing ${Math.round(pct)}%` : 'queued'}>
       <span className="text-[11px] text-ink-400">{entry.status === 'running' ? 'analyzing' : 'queued'}</span>
       <span className="h-1 w-full overflow-hidden rounded-full bg-ink-800">
         <span className="block h-full bg-ember transition-[width] duration-200" style={{ width: `${pct}%` }} />
@@ -67,10 +67,14 @@ function Row({ entry, onOpen }: { entry: RecentEntry; onOpen: () => void }) {
         type="button"
         disabled={!entry.game}
         onClick={onOpen}
-        className="grid w-full grid-cols-[auto_1fr_auto] items-center gap-3 px-4 py-2.5 text-left hover:bg-ink-800 disabled:cursor-not-allowed disabled:opacity-60"
+        className="grid w-full grid-cols-[auto_1fr_auto] items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-4 text-left hover:bg-ink-800 disabled:cursor-not-allowed disabled:opacity-60"
       >
-        <span className={`w-12 rounded px-1.5 py-0.5 text-center text-xs font-medium ${OUTCOME_STYLE[info.outcome]}`}>
-          {OUTCOME_TEXT[info.outcome]}
+        <span
+          className={`w-7 rounded px-1 py-0.5 text-center text-xs font-medium sm:w-12 sm:px-1.5 ${OUTCOME_STYLE[info.outcome]}`}
+          aria-label={OUTCOME_TEXT[info.outcome]}
+        >
+          <span className="sm:hidden">{OUTCOME_TEXT[info.outcome][0]}</span>
+          <span className="hidden sm:inline">{OUTCOME_TEXT[info.outcome]}</span>
         </span>
         <span className="min-w-0">
           <span className="flex items-center gap-1.5 truncate">
@@ -85,7 +89,8 @@ function Row({ entry, onOpen }: { entry: RecentEntry; onOpen: () => void }) {
           </span>
           <span className="mt-0.5 block truncate text-xs text-ink-400">
             <span className="capitalize">{info.timeClass}</span>
-            {info.rated ? '' : ' · unrated'} · {formatDate(info.endTime)} · you {mine.rating}
+            {info.rated ? '' : ' · unrated'} · {formatDate(info.endTime)}
+            <span className="hidden sm:inline"> · you {mine.rating}</span>
           </span>
         </span>
         <AccuracyCell entry={entry} />
@@ -160,7 +165,7 @@ export function RecentGames() {
             <p className="text-sm text-ink-400">No recent standard games for {listedFor}.</p>
           ) : (
             <>
-              <div className="flex items-baseline justify-between gap-2">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
                 <h2 className="text-sm font-medium text-ink-300">Recent games · {listedFor}</h2>
                 <span className="text-xs text-ink-400 tabular">
                   {analyzed < analyzable ? `quick analysis ${analyzed}/${analyzable}` : 'accuracy: you · opponent'}

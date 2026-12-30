@@ -36,7 +36,7 @@ export function Settings() {
     };
   }, [open]);
 
-  const field = 'w-20 rounded-md border border-ink-700 bg-ink-950 px-2 py-1 text-right font-mono text-sm tabular';
+  const field = 'w-20 rounded-md border border-ink-700 bg-ink-950 px-2 py-1 text-right font-mono text-sm tabular pointer-coarse:py-2';
   const changed =
     draft.depth !== settings.depth || draft.movetimeMs !== settings.movetimeMs || draft.multiPv !== settings.multiPv;
 
@@ -46,7 +46,7 @@ export function Settings() {
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="rounded-md px-3 py-1.5 text-sm text-ink-300 hover:bg-ink-800 hover:text-ink-100"
+        className="rounded-md px-3 py-1.5 text-sm text-ink-300 hover:bg-ink-800 hover:text-ink-100 pointer-coarse:min-h-11"
       >
         Engine
       </button>
@@ -115,7 +115,7 @@ export function Settings() {
               <div className="flex items-center justify-between gap-2 pt-1">
                 <button
                   type="button"
-                  className="text-xs text-ink-400 underline-offset-4 hover:text-ink-100 hover:underline"
+                  className="text-xs text-ink-400 underline-offset-4 hover:text-ink-100 hover:underline pointer-coarse:py-3"
                   onClick={() => setDraft(DEFAULT_ENGINE_SETTINGS)}
                 >
                   Defaults
@@ -132,7 +132,7 @@ export function Settings() {
             <div className="mt-3 border-t border-ink-800 pt-3">
               <button
                 type="button"
-                className="text-xs text-ink-400 underline-offset-4 hover:text-ink-100 hover:underline"
+                className="text-xs text-ink-400 underline-offset-4 hover:text-ink-100 hover:underline pointer-coarse:py-3"
                 onClick={() => void clearReviews().then(() => setCleared(true))}
               >
                 {cleared ? 'Saved reviews cleared' : 'Clear saved reviews'}

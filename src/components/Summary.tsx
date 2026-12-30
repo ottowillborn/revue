@@ -66,7 +66,7 @@ export function Summary() {
       </div>
       {counts && (
         <details className="group mt-2" open={wide}>
-          <summary className="cursor-pointer list-none text-xs text-ink-400 hover:text-ink-300">
+          <summary className="cursor-pointer list-none text-xs text-ink-400 hover:text-ink-300 pointer-coarse:py-3">
             <span className="group-open:hidden">Show move breakdown</span>
             <span className="hidden group-open:inline">Move breakdown</span>
           </summary>

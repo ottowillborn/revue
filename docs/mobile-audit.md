@@ -61,3 +61,27 @@ with the engine line behind a tap.
 6. Raise tap targets to at least 44 px on touch (move cells, links, chips).
 7. Use the two-column layout from `md` (768 px) up.
 8. Add `touch-action: manipulation` to buttons; widen the eval bar or hide its number on phones.
+
+## Status: fixed (2026-12-30)
+
+All twelve issues are fixed on `claude/stoic-dijkstra-gtkgsn`. Re-running the same audit afterwards:
+no sideways scroll at any size, no tap target under 32 px and no input under 16 px on touch
+screens, and the whole board plus its controls fit on screen everywhere.
+
+| # | Fix |
+|---|-----|
+| 1 | The board is capped by the viewport height at every size. Phones held sideways get the two-column layout, with the board pinned while the side column scrolls, a slimmer header and player bars, and full-width nav buttons. The whole board and controls now fit in 342 px. |
+| 2 | Phone order is now board → nav → Debrief → eval graph → Findings → Review / Retry → moves (both orientations). Debrief starts at 479 px on an iPhone SE and is fully visible on an iPhone 13. In Retry mode the Retry panel sits under the board. Desktop order is unchanged. |
+| 3 | The version moved into the sticky header, next to the logo. |
+| 4 | Inputs are 16 px on touch screens. |
+| 5 | Rows show W / L / D instead of the word, drop "you 1500" and use tighter spacing on small screens. The heading wraps cleanly. |
+| 6 | Touch screens get at least 40–44 px targets on move cells, links, chips, tabs, header buttons and nav buttons. |
+| 7 | Tablet portrait keeps one column (two columns at 768 px would shrink the board to about 360 px) but caps the board so the Debrief is fully on screen: it now ends at 952 px of 1024. |
+| 8 | The eval bar is wider on phones, so the number fits. |
+| 9 | The Retry tab reads "Retry (0 · 0)" below 360 px wide and never wraps. |
+| 10 | Buttons, links and tabs use `touch-action: manipulation`. |
+| 11 | The move list no longer scrolls inside the page on phones; it only does on desktop. |
+| 12 | The header is slimmer on short screens. |
+
+On phones the Debrief also got more compact: the engine line's move chips are hidden and
+**Play line** steps through it on the board.

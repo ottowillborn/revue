@@ -17,7 +17,7 @@ export function EvalBar({ whiteWin, text, orientation, pending }: Props) {
   const whiteAhead = w >= 50;
   return (
     <div
-      className="relative w-3.5 shrink-0 overflow-hidden rounded-sm bg-[#2a2f36] sm:w-5"
+      className="relative w-5 shrink-0 overflow-hidden rounded-sm bg-[#2a2f36] sm:w-5"
       role="meter"
       aria-label="Evaluation"
       aria-valuemin={0}
@@ -35,7 +35,7 @@ export function EvalBar({ whiteWin, text, orientation, pending }: Props) {
       <div className="absolute inset-x-0 top-1/2 h-px bg-ember/60" aria-hidden="true" />
       {text && (
         <span
-          className={`absolute inset-x-0 text-center font-mono text-[9px] font-semibold leading-none sm:text-[10px] ${
+          className={`absolute inset-x-0 text-center font-mono text-[8px] font-semibold leading-none tracking-tighter sm:text-[10px] sm:tracking-normal ${
             whiteAhead ? 'text-[#2a2f36]' : 'text-[#e9e6df]'
           } ${whiteAhead === whiteBottom ? 'bottom-1' : 'top-1'}`}
           style={{ writingMode: 'horizontal-tb' }}

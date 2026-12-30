@@ -79,7 +79,7 @@ export function RetryPanel() {
   const ply = plyNo ? game.plies[plyNo - 1] : undefined;
   const move = plyNo ? review?.moves[plyNo - 1] : undefined;
   const sideName = (s: 'w' | 'b') => (s === 'w' ? game.white : game.black);
-  const btn = 'flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors disabled:opacity-40';
+  const btn = 'flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm pointer-coarse:py-2.5 font-medium transition-colors disabled:opacity-40';
 
   return (
     <section className="rounded-xl bg-ink-900 p-3.5" aria-label="Retry mistakes" aria-live="polite">
@@ -93,7 +93,7 @@ export function RetryPanel() {
               role="radio"
               aria-checked={r.side === s}
               onClick={() => r.setSide(s)}
-              className={`max-w-[9rem] truncate rounded-md px-2 py-1 ${r.side === s ? 'bg-ink-700 text-ink-100' : 'text-ink-400 hover:text-ink-100'}`}
+              className={`max-w-[9rem] truncate rounded-md px-2 py-1 pointer-coarse:py-2.5 ${r.side === s ? 'bg-ink-700 text-ink-100' : 'text-ink-400 hover:text-ink-100'}`}
             >
               {s === 'w' ? 'White' : 'Black'}: {sideName(s)}
             </button>
@@ -178,7 +178,7 @@ export function RetryPanel() {
         </motion.div>
       </AnimatePresence>
 
-      <button type="button" onClick={r.exit} className="mt-3 text-xs text-ink-400 underline-offset-4 hover:text-ink-100 hover:underline">
+      <button type="button" onClick={r.exit} className="mt-3 text-xs text-ink-400 underline-offset-4 hover:text-ink-100 hover:underline pointer-coarse:py-3">
         Back to the review (Esc)
       </button>
     </section>

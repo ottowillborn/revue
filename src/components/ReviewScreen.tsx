@@ -51,6 +51,9 @@ function exploreMove(orig: Key, dest: Key) {
   );
 }
 
+const BOARD_CAP =
+  'max-w-[min(100%,calc(100dvh-9.5rem))] short:max-w-[min(100%,calc(100dvh-8.5rem))] md:portrait:max-w-[min(100%,calc(100dvh-22rem))]';
+
 export function ReviewScreen() {
   const game = useGame((s) => s.game)!;
   const retry = useRetry((s) => s.active);
@@ -99,21 +102,37 @@ export function ReviewScreen() {
   });
 
   return (
-    <div className="mx-auto grid w-full max-w-[1180px] gap-3 px-2 py-3 sm:px-4 lg:grid-cols-[minmax(0,1fr)_minmax(320px,390px)] lg:gap-5">
-      <section aria-label="Board" className="mx-auto w-full lg:max-w-[min(100%,calc(100dvh-9.5rem))]">
-        {retry ? <RetryBoard /> : <BoardArea dests={dests} onMove={exploreMove} />}
-        {!retry && <NavBar />}
+    <div className="mx-auto grid w-full max-w-[1180px] gap-3 px-2 py-3 sm:px-4 wide:grid-cols-[minmax(0,1fr)_minmax(280px,390px)] wide:gap-5">
+      <section aria-label="Board" className="w-full wide:sticky wide:top-14 wide:self-start">
+        {/* Capped by the viewport height so the whole board and its controls always fit on screen. */}
+        <div className={`mx-auto w-full ${BOARD_CAP}`}>
+          {retry ? <RetryBoard /> : <BoardArea dests={dests} onMove={exploreMove} />}
+        </div>
+        {/* On short screens the nav uses the column's full width, so its buttons stay big enough to tap. */}
+        {!retry && (
+          <div className={`mx-auto w-full ${BOARD_CAP} short:max-w-none`}>
+            <NavBar />
+          </div>
+        )}
       </section>
       <aside className="flex min-w-0 flex-col gap-3">
-        <ModeSwitch />
+        {/* Desktop: mode switch on top. Phones (either orientation): it's used once or twice a game, so it goes low. */}
+        <div className="order-4 lg:order-first">
+          <ModeSwitch />
+        </div>
         {retry ? (
           <>
-            <RetryPanel />
-            <MoveList />
+            <div className="order-1">
+              <RetryPanel />
+            </div>
+            <div className="order-5">
+              <MoveList />
+            </div>
           </>
         ) : (
           <>
-            {/* Mobile: the coach sits right under the board; desktop: findings first. */}
+            {/* Phones: the Debrief sits right under the board (it changes with every move);
+                desktop: findings first. */}
             <div className="order-3 lg:order-1">
               <Summary />
             </div>
@@ -123,7 +142,7 @@ export function ReviewScreen() {
             <div className="order-1 lg:order-3">
               <CoachPanel />
             </div>
-            <div className="order-4">
+            <div className="order-5 lg:order-4">
               <MoveList />
             </div>
           </>

@@ -62,7 +62,7 @@ export function CoachPanel() {
   const key = line ? 'line' : `ply-${i}-${move ? 'r' : 'p'}`;
 
   return (
-    <section className="relative min-h-[8.5rem] overflow-hidden rounded-xl bg-ink-900 p-3.5" aria-live="polite" aria-label="Debrief">
+    <section className="relative min-h-[6.5rem] overflow-hidden wide:min-h-[8.5rem] rounded-xl bg-ink-900 p-3.5" aria-live="polite" aria-label="Debrief">
       <AnimatePresence mode="popLayout" initial={false}>
         <motion.div
           key={key}
@@ -142,7 +142,7 @@ function PlayableLine({ fromFen, baseIndex, moves, title }: { fromFen: string; b
         <button
           type="button"
           onClick={() => open(1)}
-          className="mr-1 flex items-center gap-1 rounded-md bg-ink-700 px-2 py-1 text-xs font-medium text-ink-100 hover:bg-ink-600"
+          className="mr-1 flex items-center gap-1 rounded-md bg-ink-700 px-2 py-1 text-xs pointer-coarse:px-3 pointer-coarse:py-2 font-medium text-ink-100 hover:bg-ink-600"
           title="Step through this line on the board"
         >
           <Icon name="play" className="h-3 w-3" /> Play line
@@ -156,7 +156,7 @@ function PlayableLine({ fromFen, baseIndex, moves, title }: { fromFen: string; b
               key={k}
               type="button"
               onClick={() => open(k + 1)}
-              className="rounded px-1.5 py-0.5 font-mono text-xs text-ink-300 hover:bg-ink-800 hover:text-ink-100"
+              className="hidden rounded px-1.5 py-0.5 font-mono text-xs text-ink-300 hover:bg-ink-800 hover:text-ink-100 wide:inline-block"
             >
               {label}
             </button>
@@ -185,7 +185,7 @@ function LineView({ line: snapshot }: { line: Sideline }) {
         <button
           type="button"
           onClick={exitLine}
-          className="flex items-center gap-1 rounded-md bg-ember px-2.5 py-1 text-xs font-semibold text-ink-950 hover:opacity-90"
+          className="flex items-center gap-1 rounded-md bg-ember px-2.5 py-1 text-xs pointer-coarse:py-2 font-semibold text-ink-950 hover:opacity-90"
         >
           <Icon name="back" className="h-3.5 w-3.5" /> Back to game
         </button>
@@ -200,7 +200,7 @@ function LineView({ line: snapshot }: { line: Sideline }) {
               key={k}
               type="button"
               onClick={() => setCursor(k + 1)}
-              className={`rounded px-1.5 py-0.5 font-mono text-xs ${k + 1 === line.cursor ? 'bg-ink-600 text-ink-100' : 'text-ink-300 hover:bg-ink-800'}`}
+              className={`rounded px-1.5 py-0.5 font-mono text-xs pointer-coarse:px-2.5 pointer-coarse:py-2 ${k + 1 === line.cursor ? 'bg-ink-600 text-ink-100' : 'text-ink-300 hover:bg-ink-800'}`}
             >
               {label}
             </button>
