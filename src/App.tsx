@@ -11,10 +11,30 @@ import { Icon } from './components/icons';
 import { AccountMenu } from './components/Account';
 import { Dashboard } from './components/Dashboard';
 import { Landing } from './components/Landing';
-import { useAccount } from './store/account';
+import { useAccount, type View } from './store/account';
 import './store/train';
 import { TrainPage } from './components/train/TrainPage';
 import { LadderPage } from './components/ladder/LadderPage';
+
+/** Header link: icon and label, or just the icon on phones and narrow windows. */
+function NavLink({ to, label, icon }: { to: View; label: string; icon: string }) {
+  const current = useAccount((s) => s.view === to);
+  const inGame = useGame((s) => s.game !== null);
+  const setView = useAccount((s) => s.setView);
+  return (
+    <button
+      type="button"
+      onClick={() => setView(to)}
+      aria-label={label}
+      title={label}
+      aria-current={current && !inGame ? 'page' : undefined}
+      className="nav-link flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5 text-sm text-ink-300 hover:bg-ink-800 hover:text-ink-100 aria-[current=page]:text-ink-100 pointer-coarse:min-h-11 pointer-coarse:min-w-11 md:px-3"
+    >
+      <Icon name={icon} className="h-5 w-5 md:h-4 md:w-4" />
+      <span className="hidden md:inline">{label}</span>
+    </button>
+  );
+}
 
 export default function App() {
   const game = useGame((s) => s.game);
@@ -65,34 +85,9 @@ export default function App() {
           </div>
           <div className="flex items-center sm:gap-1">
             <OfflineBadge />
-            {accounts && (
-              <button
-                type="button"
-                onClick={() => setView('analyze')}
-                aria-current={!game && view === 'analyze' ? 'page' : undefined}
-                className="nav-link whitespace-nowrap rounded-md px-1.5 py-1.5 text-sm text-ink-300 hover:bg-ink-800 hover:text-ink-100 aria-[current=page]:text-ink-100 pointer-coarse:min-h-11 sm:px-3"
-              >
-                Analyze
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setView('train')}
-              aria-current={!game && view === 'train' ? 'page' : undefined}
-              className="nav-link whitespace-nowrap rounded-md px-1.5 py-1.5 text-sm text-ink-300 hover:bg-ink-800 hover:text-ink-100 aria-[current=page]:text-ink-100 pointer-coarse:min-h-11 sm:px-3"
-            >
-              Train
-            </button>
-            {status === 'signedIn' && (
-              <button
-                type="button"
-                onClick={() => setView('ladder')}
-                aria-current={!game && view === 'ladder' ? 'page' : undefined}
-                className="nav-link whitespace-nowrap rounded-md px-1.5 py-1.5 text-sm text-ink-300 hover:bg-ink-800 hover:text-ink-100 aria-[current=page]:text-ink-100 pointer-coarse:min-h-11 sm:px-3"
-              >
-                Ladder
-              </button>
-            )}
+            {accounts && <NavLink to="analyze" label="Analyze" icon="search" />}
+            <NavLink to="train" label="Train" icon="target" />
+            {status === 'signedIn' && <NavLink to="ladder" label="Ladder" icon="ladder" />}
             <AccountMenu />
             <Settings />
           </div>

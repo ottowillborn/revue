@@ -117,10 +117,11 @@ export function Settings() {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-label="Settings"
-        className="flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5 text-sm text-ink-300 hover:bg-ink-800 hover:text-ink-100 pointer-coarse:min-h-11 sm:px-3"
+        title="Settings"
+        className="flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5 text-sm text-ink-300 hover:bg-ink-800 hover:text-ink-100 pointer-coarse:min-h-11 pointer-coarse:min-w-11 md:px-3"
       >
-        <Icon name="sliders" className="h-4 w-4 sm:hidden" />
-        <span className="hidden sm:inline">Settings</span>
+        <Icon name="sliders" className="h-5 w-5 md:h-4 md:w-4" />
+        <span className="hidden md:inline">Settings</span>
       </button>
       <AnimatePresence>
         {open && (

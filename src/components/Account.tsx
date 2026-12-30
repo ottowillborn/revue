@@ -135,7 +135,7 @@ export function AccountMenu() {
   if (!enabled || status === 'loading') return null;
   const signedIn = status === 'signedIn';
   const goesHome = signedIn && (!atHome || inGame);
-  const btn = 'whitespace-nowrap rounded-md px-2 py-1.5 sm:px-3 text-sm text-ink-300 hover:bg-ink-800 hover:text-ink-100 pointer-coarse:min-h-11';
+  const btn = 'whitespace-nowrap rounded-md px-2 py-1.5 md:px-3 text-sm text-ink-300 hover:bg-ink-800 hover:text-ink-100 pointer-coarse:min-h-11 pointer-coarse:min-w-11';
 
   return (
     <div className="relative" ref={panel}>
@@ -143,18 +143,12 @@ export function AccountMenu() {
         type="button"
         onClick={() => (goesHome ? setView('home') : setOpen((o) => !o))}
         aria-expanded={goesHome ? undefined : open}
-        aria-label={goesHome ? 'Your games' : signedIn ? 'Account' : undefined}
-        title={goesHome ? 'Your games' : undefined}
-        className={`${btn} flex items-center gap-1.5`}
+        aria-label={goesHome ? 'Your games' : signedIn ? 'Account' : 'Sign in'}
+        title={goesHome ? 'Your games' : signedIn ? 'Account' : 'Sign in'}
+        className={`${btn} flex items-center justify-center gap-1.5`}
       >
-        {signedIn ? (
-          <>
-            <Icon name="user" className="h-4 w-4" />
-            <span className="hidden max-w-[9rem] truncate sm:inline">{chesscom ?? 'Account'}</span>
-          </>
-        ) : (
-          'Sign in'
-        )}
+        <Icon name="user" className="h-5 w-5 md:h-4 md:w-4" />
+        <span className="hidden max-w-[9rem] truncate md:inline">{signedIn ? (chesscom ?? 'Account') : 'Sign in'}</span>
       </button>
       <AnimatePresence>
         {open && (
