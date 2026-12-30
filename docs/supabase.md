@@ -10,21 +10,39 @@ project configured the app works as before and the account UI stays hidden.
    and run it. It creates `profiles` and `game_stats` with row level security,
    so each user can read and write only their own rows.
 
-## 2. Auth settings
+## 2. Google sign-in
 
-**Authentication → Sign In / Providers → Email**: enabled, with "Confirm
-email" on (the magic link is the confirmation).
+Sign-in is Google only (Supabase's built-in email sender allows just a few
+emails an hour, so magic links aren't practical without your own SMTP).
 
-**Authentication → URL Configuration**:
+**Supabase**: Authentication → Sign In / Providers → **Google**. Turn it on and
+copy the **Callback URL** it shows, e.g.
+`https://<project-ref>.supabase.co/auth/v1/callback`. Leave the page open.
+
+**Google Cloud Console** (console.cloud.google.com):
+
+1. Create a project (or pick one).
+2. **Google Auth Platform → Branding** (older consoles: APIs & Services →
+   OAuth consent screen): app name "ReVue", your support email. Audience:
+   **External**. Scopes: the defaults (`email`, `profile`, `openid`) only.
+3. **Audience**: while the app is in *Testing*, only listed test users can
+   sign in: add your Google account. **Publish app** to let anyone in (no
+   Google review is needed for those basic scopes).
+4. **Clients → Create client** (older: Credentials → Create credentials →
+   OAuth client ID): type **Web application**.
+   - Authorized JavaScript origins: `https://revue-kappa.vercel.app`
+   - Authorized redirect URIs: the Supabase **Callback URL** from above.
+5. Copy the **Client ID** and **Client secret** into Supabase's Google
+   provider page and **Save**. The secret stays in Supabase, never in this repo.
+
+**Supabase → Authentication → URL Configuration** (where Supabase may send
+the browser back to after Google):
 
 - Site URL: `https://revue-kappa.vercel.app`
 - Redirect URLs, add:
   - `https://revue-kappa.vercel.app/**`
   - `https://*-otto-5823.vercel.app/**` (Vercel previews)
   - `http://localhost:5173/**` (local dev)
-
-The built-in email sender is rate-limited (a few emails an hour) and meant for
-testing. For real use, set up custom SMTP under **Authentication → Emails**.
 
 ## 3. Keys
 

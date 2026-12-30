@@ -7,7 +7,7 @@ import { useRecent } from './recent';
 import { useGame } from './game';
 
 /**
- * Accounts (Supabase auth, email magic link) and the player's saved stats.
+ * Accounts (Supabase auth, Google sign-in) and the player's saved stats.
  *
  * Signing in with a linked Chess.com username syncs: the landing page lists
  * that player's recent games, the background quick pass analyzes them, and
@@ -34,7 +34,7 @@ interface AccountState {
   error: string | null;
   view: View;
 
-  sendMagicLink: (email: string) => Promise<void>;
+  signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
   link: (username: string) => Promise<void>;
   unlink: () => Promise<void>;
@@ -66,9 +66,10 @@ export const useAccount = create<AccountState>((set, get) => ({
   error: null,
   view: 'home',
 
-  async sendMagicLink(email) {
-    const redirect = typeof location === 'undefined' ? undefined : location.origin + location.pathname;
-    const { error } = await db().auth.signInWithOtp({ email: email.trim(), options: { emailRedirectTo: redirect } });
+  async signInWithGoogle() {
+    // Leaves the page for Google; Supabase sends the browser back here signed in.
+    const redirectTo = typeof location === 'undefined' ? undefined : location.origin + location.pathname;
+    const { error } = await db().auth.signInWithOAuth({ provider: 'google', options: { redirectTo } });
     if (error) throw new Error(error.message);
   },
 

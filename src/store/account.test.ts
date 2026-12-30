@@ -37,7 +37,7 @@ function fakeClient() {
         listener = cb;
         return { data: { subscription: { unsubscribe() {} } } };
       },
-      signInWithOtp: async () => ({ error: null }),
+      signInWithOAuth: async () => ({ data: {}, error: null }),
       signOut: async () => {
         listener?.('SIGNED_OUT', null);
         return { error: null };
