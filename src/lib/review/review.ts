@@ -10,6 +10,7 @@ import { LABELS, KEY_LABELS, type Label } from './config';
 import { gameAccuracy, moveAccuracy, winLoss } from './accuracy';
 import { pointsFor, winFor, winPercent } from './win';
 import type { Opening, OpeningBook } from './book';
+import { findKeyMoments, type KeyMoment } from './moments';
 
 export interface MoveReview {
   ply: number;
@@ -48,6 +49,8 @@ export interface Review {
   complete: boolean;
   /** Ply numbers of key moments in order. */
   keyMoments: number[];
+  /** The 3–5 plies where the game turned (empty until every move is reviewed). */
+  moments: KeyMoment[];
 }
 
 
@@ -193,5 +196,6 @@ export function buildReview(
     : { w: null, b: null };
 
   const keyMoments = moves.filter((m): m is MoveReview => !!m && KEY_LABELS.has(m.label)).map((m) => m.ply);
-  return { moves, whiteWins, accuracy, counts, opening, complete, keyMoments };
+  const moments = complete ? findKeyMoments(moves) : [];
+  return { moves, whiteWins, accuracy, counts, opening, complete, keyMoments, moments };
 }

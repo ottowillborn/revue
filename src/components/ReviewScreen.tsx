@@ -14,6 +14,8 @@ import { NavBar } from './NavBar';
 import { EvalGraph } from './EvalGraph';
 import { CoachPanel } from './CoachPanel';
 import { Summary } from './Summary';
+import { KeyMoments } from './KeyMoments';
+import { jumpMoment } from '../store/keyMoments';
 import { RetryBoard, RetryPanel } from './Retry';
 import { ModeSwitch } from './ModeSwitch';
 
@@ -95,6 +97,12 @@ export function ReviewScreen() {
       }
       nextKeyMoment();
     },
+    momentNext: () => {
+      if (!useRetry.getState().active) jumpMoment(1);
+    },
+    momentPrev: () => {
+      if (!useRetry.getState().active) jumpMoment(-1);
+    },
     escape: () => {
       if (useRetry.getState().active) useRetry.getState().exit();
       else ui().exitLine();
@@ -136,13 +144,16 @@ export function ReviewScreen() {
             <div className="order-3 lg:order-1">
               <Summary />
             </div>
+            <div className="order-3 empty:hidden lg:order-4">
+              <KeyMoments />
+            </div>
             <div className="order-2 lg:order-2">
               <EvalGraph />
             </div>
             <div className="order-1 lg:order-3">
               <CoachPanel />
             </div>
-            <div className="order-5 lg:order-4">
+            <div className="order-5 lg:order-5">
               <MoveList />
             </div>
           </>

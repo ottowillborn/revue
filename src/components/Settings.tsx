@@ -11,6 +11,8 @@ import { Icon } from './icons';
 export function Settings() {
   const settings = useAnalysis((s) => s.settings);
   const setSettings = useAnalysis((s) => s.setSettings);
+  const backgroundReview = useAnalysis((s) => s.backgroundReview);
+  const setBackgroundReview = useAnalysis((s) => s.setBackgroundReview);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(settings);
   const [cleared, setCleared] = useState(false);
@@ -132,6 +134,18 @@ export function Settings() {
                 </button>
               </div>
             </form>
+            <label className="mt-3 flex min-h-11 items-center justify-between gap-3 border-t border-ink-800 pt-3 text-sm">
+              <span>
+                Review listed games in the background
+                <span className="block text-xs text-ink-400">Opened games then show their review at once.</span>
+              </span>
+              <input
+                type="checkbox"
+                checked={backgroundReview}
+                onChange={(e) => setBackgroundReview(e.target.checked)}
+                className="h-5 w-5 shrink-0 accent-ember"
+              />
+            </label>
             <div className="mt-3 border-t border-ink-800 pt-3">
               <button
                 type="button"

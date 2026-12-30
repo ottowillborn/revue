@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-export type KeyHandlers = Partial<Record<'left' | 'right' | 'home' | 'end' | 'flip' | 'space' | 'escape', (repeat: boolean) => void>>;
+export type KeyHandlers = Partial<Record<'left' | 'right' | 'home' | 'end' | 'flip' | 'space' | 'escape' | 'momentNext' | 'momentPrev', (repeat: boolean) => void>>;
 
 /**
  * Global review shortcuts. Ignored while typing in a field. `repeat` is true
@@ -23,6 +23,8 @@ export function useKeyboard(handlers: KeyHandlers) {
         F: 'flip',
         ' ': 'space',
         Escape: 'escape',
+        k: 'momentNext',
+        K: 'momentPrev',
       };
       const name = map[e.key];
       const fn = name && ref.current[name];

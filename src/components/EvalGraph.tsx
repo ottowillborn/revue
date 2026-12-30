@@ -121,6 +121,23 @@ export function EvalGraph() {
               />
             );
           })}
+          {/* Key moments (where the game turned): a ring around their dot. */}
+          {review?.moments.map((km) => {
+            const w = wins[km.ply];
+            if (w === undefined) return null;
+            return (
+              <circle
+                key={`km-${km.ply}`}
+                cx={x(km.ply)}
+                cy={y(w)}
+                r={km.ply === index ? 8 : 6.5}
+                fill="none"
+                stroke={LABEL_META[km.label].color}
+                strokeWidth="1.5"
+                pointerEvents="none"
+              />
+            );
+          })}
           <motion.line
             y1="0"
             y2={H}
