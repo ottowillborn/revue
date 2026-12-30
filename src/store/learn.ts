@@ -93,6 +93,18 @@ export const useLearn = create<LearnState>((set, get) => ({
   end: () => set({ session: null }),
 }));
 
+// Always the current player's progress: what's due shows outside the opening's page too.
+let progressOf: string | null | undefined;
+function followPlayer() {
+  const p = player();
+  if (p === progressOf) return;
+  progressOf = p;
+  useLearn.setState({ progress: loadProgress(p) });
+}
+followPlayer();
+useAccount.subscribe(followPlayer);
+useRecent.subscribe(followPlayer);
+
 // Leaving Train closes the opening, so coming back starts at the overview.
 useAccount.subscribe((s, p) => {
   if (s.view !== p.view && s.view !== 'train') useLearn.getState().close();

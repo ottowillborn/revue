@@ -7,6 +7,7 @@ import { DEFAULT_ENGINE_SETTINGS } from '../engine/types';
 import { SPRING } from './motion';
 import { Icon } from './icons';
 import { BOARD_THEMES } from '../lib/boardTheme';
+import { playSound } from '../lib/sound';
 import { usePrefs } from '../store/prefs';
 import { useInstall } from '../store/install';
 import { useAccount } from '../store/account';
@@ -82,6 +83,8 @@ export function Settings() {
   const setSettings = useAnalysis((s) => s.setSettings);
   const backgroundReview = useAnalysis((s) => s.backgroundReview);
   const setBackgroundReview = useAnalysis((s) => s.setBackgroundReview);
+  const sound = usePrefs((s) => s.sound);
+  const setSound = usePrefs((s) => s.setSound);
   const signedIn = useAccount((s) => s.status === 'signedIn');
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(settings);
@@ -138,6 +141,18 @@ export function Settings() {
             className="scrollbar-thin absolute right-0 z-30 origin-top-right mt-1 max-h-[calc(100dvh-4rem)] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-xl border border-ink-700 bg-ink-900 p-4 shadow-2xl"
           >
             <BoardThemePicker />
+            <label className="mt-3 flex min-h-11 items-center justify-between gap-3 border-t border-ink-800 pt-3 text-sm">
+              Move sounds
+              <input
+                type="checkbox"
+                checked={sound}
+                onChange={(e) => {
+                  setSound(e.target.checked);
+                  if (e.target.checked) playSound('move');
+                }}
+                className="h-5 w-5 shrink-0 accent-ember"
+              />
+            </label>
             <p className="mt-3 border-t border-ink-800 pt-3 text-xs text-ink-400">Engine</p>
             <p className="mt-1 text-xs text-ink-400">
               Stockfish 19 lite · {defaultPoolSize()} worker{defaultPoolSize() > 1 ? 's' : ''} · runs locally

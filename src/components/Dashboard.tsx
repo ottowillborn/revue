@@ -11,6 +11,7 @@ import {
   errorProfile,
   headline,
   openingTable,
+  ratingChanges,
   patterns,
   phaseAccuracy,
   ratingSeries,
@@ -417,17 +418,6 @@ function SyncStatus({ chesscom }: { chesscom: string }) {
 
 // ---------------------------------------------------------------------------
 
-/** Latest rating per time class, from the newest game of each. */
-function ratings(stats: readonly { timeClass: string; rating: number | null; playedAt: string }[]) {
-  const latest = new Map<string, { rating: number; at: string }>();
-  for (const s of stats) {
-    if (s.rating == null) continue;
-    const cur = latest.get(s.timeClass);
-    if (!cur || s.playedAt > cur.at) latest.set(s.timeClass, { rating: s.rating, at: s.playedAt });
-  }
-  return [...latest.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-}
-
 /** Home for a signed-in player: link step, then their games and stats. */
 export function Dashboard() {
   const chesscom = useAccount((s) => s.chesscom);
@@ -467,7 +457,7 @@ export function Dashboard() {
             playedAt: new Date(e.info.endTime * 1000).toISOString(),
           }))
         : [];
-    return ratings([...stats, ...listed]);
+    return ratingChanges([...stats, ...listed], Date.now());
   }, [stats, entries, listedFor, chesscom]);
   const games = listedFor === chesscom ? <RecentList title="Your recent games" own note={false} timeClasses={timeClasses} /> : null;
 
@@ -494,12 +484,22 @@ export function Dashboard() {
     <div className="enter mx-auto w-full max-w-4xl px-4 py-6 sm:py-8">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">{chesscom}</h1>
-        <p className="mt-0.5 text-sm text-ink-400">
+        <p className="mt-0.5 min-h-10 text-sm text-ink-400 sm:min-h-5">
           Chess.com
-          {rated.map(([tc, r]) => (
-            <span key={tc}>
+          {rated.map((r) => (
+            <span key={r.timeClass} className="whitespace-nowrap">
               {' · '}
-              <span className="capitalize">{tc}</span> <span className="font-mono text-ink-200 tabular">{r.rating}</span>
+              <span className="capitalize">{r.timeClass}</span> <span className="font-mono text-ink-200 tabular">{r.rating}</span>
+              {r.change !== 0 && (
+                <span
+                  className={`ml-1 font-mono text-xs tabular ${r.change > 0 ? 'text-emerald-300' : 'text-rose-300'}`}
+                  title={`${r.change > 0 ? 'Up' : 'Down'} ${Math.abs(r.change)} since ${new Date(r.since).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`}
+                >
+                  <span aria-hidden>{r.change > 0 ? '↑' : '↓'}</span>
+                  <span className="sr-only">{r.change > 0 ? 'up ' : 'down '}</span>
+                  {Math.abs(r.change)}
+                </span>
+              )}
             </span>
           ))}
         </p>

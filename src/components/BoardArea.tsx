@@ -94,6 +94,7 @@ export function BoardArea({ override, dests, onMove }: Props) {
             lastMove={lm}
             check={check}
             animate={animate}
+            silent={!override && d.previewing}
             shapes={shapes}
             dests={override ? override.dests : dests}
             movableColor={override ? override.movableColor : 'both'}

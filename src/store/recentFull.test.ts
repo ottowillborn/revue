@@ -5,7 +5,7 @@ import { FakeTransport } from '../test/fakeEngine';
 import { SAMPLE_PGN } from '../lib/sample';
 import type { RecentGame } from '../lib/chesscom';
 import { loadReview, reviewCacheKey } from '../engine/cache';
-import { nextJob, recentDeps, toEntry, useRecent, type RecentEntry } from './recent';
+import { nextJob, recentDeps, setListView, toEntry, useRecent, type RecentEntry } from './recent';
 import { useGame } from './game';
 import { useUi } from './ui';
 import { useAnalysis } from './analysis';
@@ -52,12 +52,26 @@ const entry = (id: string) => useRecent.getState().entries.find((e) => e.info.id
 
 describe('nextJob', () => {
   const mk = (id: string, p: Partial<RecentEntry>) => ({ ...toEntry(recent(id, 1, SHORT.b)), ...p });
-  it('quick passes first, then full reviews newest first, and only when allowed', () => {
-    const list = [mk('a', { status: 'done', full: 'done' }), mk('b', { status: 'done' }), mk('c', { status: 'done' }), mk('d', { status: 'queued' })];
-    expect(nextJob(list, true)).toMatchObject({ kind: 'quick', entry: { info: { id: 'd' } } });
+  const view = (order: string, visible = '', needAll = false) => ({ order: [...order], visible: [...visible], needAll });
+  const job = (...args: Parameters<typeof nextJob>) => {
+    const j = nextJob(...args);
+    return j && `${j.kind}:${j.entry.info.id}`;
+  };
+  it('quick passes for the games on screen, then full reviews from the top down', () => {
+    const list = [mk('a', { status: 'done', full: 'done' }), mk('b', { status: 'done' }), mk('c', { status: 'queued' }), mk('d', { status: 'queued' })];
+    expect(job(list, true, view('abcd', 'abc'))).toBe('quick:c');
+    list[2] = mk('c', { status: 'done' });
+    // d is off screen: it waits for the full reviews to get to it.
+    expect(job(list, true, view('abcd', 'abc'))).toBe('full:b');
+    expect(job(list, true, view('abcd', 'cd'))).toBe('quick:d');
+    expect(job(list, true, view('dcba'))).toBe('quick:d');
+    expect(job(list, true, view('cb'))).toBe('full:c');
+    // Sorting or filtering by accuracy needs them all.
+    expect(job(list, true, view('abcd', 'abc', true))).toBe('quick:d');
+    // Without full reviews the quick passes still all run.
+    expect(job(list, false, view('abcd', 'abc'))).toBe('quick:d');
     list[3] = mk('d', { status: 'done' });
-    expect(nextJob(list, true)).toMatchObject({ kind: 'full', entry: { info: { id: 'b' } } });
-    expect(nextJob(list, false)).toBeNull();
+    expect(job(list, false, view('abcd'))).toBeNull();
     // Unreadable games and failed reviews are skipped.
     expect(nextJob([mk('x', { status: 'error' }), mk('y', { status: 'done', full: 'error' })], true)).toBeNull();
   });
@@ -69,7 +83,8 @@ describe('background full review', () => {
     return () => pool;
   })();
 
-  it('runs after every quick pass, newest first, and caches under the user’s settings', async () => {
+  it('runs after the quick passes on screen, from the top, and caches under the user’s settings', async () => {
+    setListView({ order: ['c', 'a', 'b'], visible: ['c', 'a', 'b'], needAll: false });
     recentDeps.fetch = async () => [recent('a', 3, SAMPLE_PGN), recent('b', 2, SHORT.b)];
     await useRecent.getState().search('duke');
     // Interrupt a's full review with a newly listed game: its quick pass goes first.

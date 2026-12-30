@@ -1,7 +1,7 @@
 import type { Side } from '../types';
 import { isDue } from '../train/schedule';
 import type { Schedule } from '../train/types';
-import { lineId, type BookLine } from './lines';
+import { lineId, linesFor, type BookLine, type BookOpening } from './lines';
 
 /** Which lines a player has learned, by lineId, in this browser. Same boxes and intervals as the puzzles. */
 export type Progress = Record<string, Schedule>;
@@ -26,6 +26,26 @@ export function saveProgress(player: string | null, progress: Progress) {
   } catch {
     // Storage full or blocked: this visit still works from memory.
   }
+}
+
+export interface DueOpening {
+  opening: BookOpening;
+  side: Side;
+  due: number;
+}
+/** Openings with learned lines due, each line counted once, under the most specific opening that has it. */
+export function dueOpenings(openings: readonly BookOpening[], progress: Progress, now: number): DueOpening[] {
+  const left = new Set(Object.keys(progress).filter((id) => isDue(progress[id]!, now)));
+  const out: DueOpening[] = [];
+  if (!left.size) return out;
+  for (const opening of [...openings].sort((a, b) => b.root.length - a.root.length)) {
+    for (const side of ['w', 'b'] as const) {
+      const ids = linesFor(opening, side).map((l) => lineId(side, l)).filter((id) => left.has(id));
+      if (ids.length) out.push({ opening, side, due: ids.length });
+      for (const id of ids) left.delete(id);
+    }
+  }
+  return out.sort((a, b) => b.due - a.due);
 }
 
 /** Learned lines due again, then new ones in order; with neither, whatever is due soonest. */

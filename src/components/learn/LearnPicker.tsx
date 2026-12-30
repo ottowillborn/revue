@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLearn } from '../../store/learn';
 import { findOpening, popularOpenings, searchOpenings, type BookOpening } from '../../lib/learn/lines';
+import { dueOpenings } from '../../lib/learn/progress';
 import type { TrainItem } from '../../lib/train/types';
 import { CARD, SECONDARY } from '../train/shared';
 
@@ -10,7 +11,8 @@ const MAX_RESULTS = 20;
 
 /** Train's "learn an opening" card: search, or pick a popular one. Openings you slipped in come first. */
 export function LearnPicker({ items }: { items: readonly TrainItem[] }) {
-  const { openings, status, load, open } = useLearn();
+  const { openings, status, progress, load, open } = useLearn();
+  const due = useMemo(() => dueOpenings(openings, progress, Date.now()), [openings, progress]);
   const [query, setQuery] = useState('');
   useEffect(() => void load(), [load]);
 
@@ -26,6 +28,22 @@ export function LearnPicker({ items }: { items: readonly TrainItem[] }) {
         Learn an opening
       </h2>
       <p className="mt-1 text-sm text-ink-400">See its main lines, then play them from memory while the app answers.</p>
+      {due.length > 0 && (
+        <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Lines due">
+          <span className="text-sm text-ink-300">Due</span>
+          {due.map((d) => (
+            <button
+              key={`${d.side}${d.opening.name}`}
+              type="button"
+              onClick={() => open(d.opening.name, d.side)}
+              className="rounded-lg border border-ember/50 px-3 py-1.5 text-sm text-ink-100 hover:bg-ink-800 pointer-coarse:min-h-11"
+            >
+              {d.opening.name} <span className="text-ink-400">as {d.side === 'w' ? 'White' : 'Black'}</span>{' '}
+              <span className="font-mono text-ember tabular">{d.due}</span>
+            </button>
+          ))}
+        </div>
+      )}
       {status === 'error' ? (
         <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-ink-300">
           Couldn’t load the openings.

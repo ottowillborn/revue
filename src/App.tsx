@@ -12,13 +12,15 @@ import { AccountMenu } from './components/Account';
 import { Dashboard } from './components/Dashboard';
 import { Landing } from './components/Landing';
 import { useAccount, type View } from './store/account';
-import './store/train';
+import { useTrain } from './store/train';
+import { useLadder } from './store/ladder';
+import { useDue } from './hooks/useDue';
 import { useLearn } from './store/learn';
 import { TrainPage } from './components/train/TrainPage';
 import { LadderPage } from './components/ladder/LadderPage';
 
 /** Header link: icon and label, or just the icon on phones and narrow windows. */
-function NavLink({ to, label, icon }: { to: View; label: string; icon: string }) {
+function NavLink({ to, label, icon, due = 0 }: { to: View; label: string; icon: string; due?: number }) {
   const current = useAccount((s) => s.view === to);
   const inGame = useGame((s) => s.game !== null);
   const setView = useAccount((s) => s.setView);
@@ -29,15 +31,30 @@ function NavLink({ to, label, icon }: { to: View; label: string; icon: string })
         useLearn.getState().close();
         setView(to);
       }}
-      aria-label={label}
-      title={label}
+      aria-label={due ? `${label}, ${due} due` : label}
+      title={due ? `${label}: ${due} due` : label}
       aria-current={current && !inGame ? 'page' : undefined}
       className="nav-link flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5 text-sm text-ink-300 hover:bg-ink-800 hover:text-ink-100 aria-[current=page]:text-ink-100 pointer-coarse:min-h-11 pointer-coarse:min-w-11 md:px-3"
     >
-      <Icon name={icon} className="h-5 w-5 md:h-4 md:w-4" />
+      <span className="relative">
+        <Icon name={icon} className="h-5 w-5 md:h-4 md:w-4" />
+        {/* Over the icon's corner, so the header doesn't move when it appears. */}
+        {due > 0 && (
+          <span
+            aria-hidden
+            className="absolute -top-1.5 left-3 min-w-3.5 rounded-full bg-ember px-1 text-center text-[9px] font-semibold leading-3.5 text-ink-950 tabular md:left-auto md:right-2.5"
+          >
+            {due > 99 ? '99+' : due}
+          </span>
+        )}
+      </span>
       <span className="hidden md:inline">{label}</span>
     </button>
   );
+}
+
+function TrainLink() {
+  return <NavLink to="train" label="Train" icon="target" due={useDue().today} />;
 }
 
 export default function App() {
@@ -53,6 +70,8 @@ export default function App() {
     const learn = useLearn.getState();
     if (game) closeGame();
     else if (learn.session) learn.end();
+    else if (view === 'train' && useTrain.getState().session) useTrain.getState().end();
+    else if (view === 'ladder' && useLadder.getState().playing) useLadder.getState().stop();
     else if (learn.opening && learn.from === 'train') learn.close();
     else setView('home');
   };
@@ -96,7 +115,7 @@ export default function App() {
           <div className="flex items-center sm:gap-1">
             <OfflineBadge />
             {accounts && <NavLink to="analyze" label="Analyze" icon="search" />}
-            <NavLink to="train" label="Train" icon="target" />
+            <TrainLink />
             {status === 'signedIn' && <NavLink to="ladder" label="Ladder" icon="ladder" />}
             <AccountMenu />
             <Settings />

@@ -7,6 +7,8 @@ import { inCheck, legalDests, playFromTo, turnOf } from '../../lib/chessutil';
 import { isOtherLine, lineId, lineSteps, type BookLine } from '../../lib/learn/lines';
 import { Chessboard } from '../Chessboard';
 import { LABEL_META, LabelIcon } from '../labels';
+import { dueText } from '../../lib/train/schedule';
+import { NextUp } from '../train/NextUp';
 import { CARD, PRIMARY, SECONDARY } from '../train/shared';
 import { numbered } from './text';
 
@@ -183,6 +185,8 @@ function PlayLine({ line, isNew, last }: { line: BookLine; isNew: boolean; last:
 function Summary() {
   const session = useLearn((s) => s.session)!;
   const end = useLearn((s) => s.end);
+  const progress = useLearn((s) => s.progress);
+  const side = useLearn((s) => s.side);
   useAdvanceKey(end, true);
   return (
     <div className={`${CARD} enter mt-3 max-w-xl`}>
@@ -191,16 +195,20 @@ function Summary() {
         <span className="font-mono text-ink-100 tabular">
           {session.results.filter(Boolean).length} / {session.lines.length}
         </span>{' '}
-        without a mistake. Missed lines come back tomorrow; the rest in 1, 3, 7, then 21 days.
+        without a mistake.
       </p>
       <ul className="mt-3 space-y-1.5">
         {session.lines.map((l, k) => (
           <li key={l.moves.join(' ')} className="flex items-center gap-2 text-sm">
             <LabelIcon label={session.results[k] ? 'best' : 'blunder'} size={16} title={session.results[k] ? 'Right' : 'Missed'} />
-            <span className="min-w-0 text-ink-100">{l.name || 'Main moves'}</span>
+            <span className="min-w-0 flex-1 text-ink-100">{l.name || 'Main moves'}</span>
+            {progress[lineId(side, l)] && (
+              <span className="shrink-0 text-xs text-ink-300">{dueText(progress[lineId(side, l)]!, Date.now())}</span>
+            )}
           </li>
         ))}
       </ul>
+      <NextUp />
       <button type="button" onClick={end} className={`${PRIMARY} mt-4`} autoFocus>
         Back to the opening
       </button>

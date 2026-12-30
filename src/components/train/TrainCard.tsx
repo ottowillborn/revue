@@ -1,17 +1,16 @@
 import { useMemo } from 'react';
 import { useAccount } from '../../store/account';
 import { useTrain, useTrainPlayer } from '../../store/train';
-import { dueItems } from '../../lib/train/schedule';
+import { useDue } from '../../hooks/useDue';
+import { StreakText } from './StreakText';
 
 /** Dashboard link to Train with the number of items due today. */
 export function TrainCard() {
   const items = useTrain((s) => s.items);
   const setView = useAccount((s) => s.setView);
   const player = useTrainPlayer();
-  const { due, total } = useMemo(() => {
-    const own = items.filter((i) => i.username === player);
-    return { due: dueItems(own, Date.now()).length, total: own.length };
-  }, [items, player]);
+  const total = useMemo(() => items.filter((i) => i.username === player).length, [items, player]);
+  const due = useDue().today;
   return (
     <button
       type="button"
@@ -24,8 +23,9 @@ export function TrainCard() {
           {total ? 'Puzzles from your mistakes and an opening drill' : 'Puzzles appear here as your games are analyzed'}
         </span>
       </span>
-      <span className="shrink-0 text-sm text-ink-300">
+      <span className="shrink-0 text-right text-sm text-ink-300">
         <span className="font-mono text-ink-100 tabular">{due}</span> due
+        <StreakText className="block text-xs text-ink-400" />
       </span>
     </button>
   );

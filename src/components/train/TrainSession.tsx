@@ -5,10 +5,11 @@ import { useTrain } from '../../store/train';
 import { useAdvanceKey } from '../../hooks/useAdvanceKey';
 import { inCheck, legalDests, playFromTo, uciLineToSan } from '../../lib/chessutil';
 import { isAccepted } from '../../lib/train/extract';
-import { dueItems } from '../../lib/train/schedule';
+import { dueItems, dueText } from '../../lib/train/schedule';
 import type { TrainItem, TrainMove } from '../../lib/train/types';
 import { Chessboard } from '../Chessboard';
 import { LABEL_META, LabelIcon, badgeSvg } from '../labels';
+import { NextUp } from './NextUp';
 import { CARD, PRIMARY, SECONDARY, gameLine, moveNo } from './shared';
 
 type Phase = 'intro' | 'solve' | 'wrong' | 'solved' | 'revealed';
@@ -261,7 +262,7 @@ function Summary() {
         <span className="font-mono text-ink-100 tabular">
           {right} / {session.ids.length}
         </span>{' '}
-        right first time. Missed ones come back tomorrow; right ones in 1, 3, 7, then 21 days.
+        right first time.
       </p>
       <ul className="mt-3 space-y-1.5">
         {session.ids.map((id, k) => {
@@ -274,11 +275,13 @@ function Summary() {
                 {moveNo(it)}
                 {it.best.san}
               </span>
-              <span className="min-w-0 truncate text-xs text-ink-400">{gameLine(it)}</span>
+              <span className="min-w-0 flex-1 truncate text-xs text-ink-400">{gameLine(it)}</span>
+              <span className="shrink-0 text-xs text-ink-300">{dueText(it.srs, Date.now())}</span>
             </li>
           );
         })}
       </ul>
+      <NextUp />
       <div className="mt-4 flex flex-wrap gap-2">
         <button type="button" onClick={end} className={PRIMARY} autoFocus>
           Back to Train

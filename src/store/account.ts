@@ -149,6 +149,8 @@ export const useAccount = create<AccountState>((set, get) => ({
 
 async function onSession(user: AccountUser | null) {
   if (!user) {
+    // A signed-out reload keeps its page; signing out, or a page that needs an account, goes home.
+    const { status, view } = useAccount.getState();
     sent.clear();
     useTutorial.getState().reset();
     useAccount.setState({
@@ -159,7 +161,7 @@ async function onSession(user: AccountUser | null) {
       stats: [],
       statsStatus: 'idle',
       error: null,
-      view: 'home',
+      view: status === 'signedIn' || view === 'ladder' ? 'home' : view,
     });
     return;
   }
@@ -206,6 +208,8 @@ export function startSync() {
   const { chesscom, status } = useAccount.getState();
   if (status !== 'signedIn' || !chesscom) return;
   const recent = useRecent.getState();
+  // A reload on Analyze keeps the player listed there; the dashboard syncs when it opens.
+  if (useAccount.getState().view === 'analyze' && recent.listedFor && recent.listedFor !== chesscom) return;
   if (recent.listedFor === chesscom && recent.status !== 'error') {
     void saveFinished();
     return;

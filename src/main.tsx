@@ -7,10 +7,14 @@ import { restoreSavedGamesIfOffline, startAutoRefresh, useRecent } from './store
 import { useSaved } from './store/saved';
 import { initInstall } from './store/install';
 import './store/prefs';
+import './store/newGames';
+import './store/streak';
+import { initNav } from './store/nav';
 import { Tutorial } from './components/tutorial/Tutorial';
 import { AutoplayChip, ShortcutsHelp } from './components/ShortcutsHelp';
 
 initInstall();
+initNav();
 initAccount();
 startAutoRefresh();
 restoreSavedGamesIfOffline();

@@ -4,6 +4,8 @@ import type { Api } from '@lichess-org/chessground/api';
 import type { Config } from '@lichess-org/chessground/config';
 import type { DrawBrushes, DrawShape } from '@lichess-org/chessground/draw';
 import type { Color, Dests, Key } from '@lichess-org/chessground/types';
+import { playSound, soundFor } from '../lib/sound';
+import { usePrefs } from '../store/prefs';
 
 export interface ChessboardProps {
   fen: string;
@@ -21,6 +23,8 @@ export interface ChessboardProps {
   onMove?: (orig: Key, dest: Key) => void;
   /** Square highlight classes (used for hints). */
   highlights?: Map<Key, string>;
+  /** No move sounds, e.g. while previewing positions. */
+  silent?: boolean;
 }
 
 const ANIM_MS = 180;
@@ -70,6 +74,15 @@ export function Chessboard(props: ChessboardProps) {
     // Created once on purpose.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const shown = useRef({ fen: props.fen, silent: props.silent });
+  useEffect(() => {
+    const before = shown.current;
+    shown.current = { fen: props.fen, silent: props.silent };
+    if (before.fen === props.fen || before.silent || props.silent || !props.animate || !usePrefs.getState().sound) return;
+    const sound = soundFor(before.fen, props.fen, props.lastMove);
+    if (sound) playSound(sound);
+  }, [props.fen, props.silent, props.animate, props.lastMove]);
 
   useEffect(() => {
     const cg = api.current;

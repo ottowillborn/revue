@@ -181,6 +181,17 @@ button.w-full:active:enabled {
   }
 }
 
+/* The game just closed, pointed out in the list. */
+.returned {
+  animation: returned 1500ms ease-out;
+}
+@keyframes returned {
+  from,
+  30% {
+    background-color: color-mix(in srgb, var(--color-ember) 18%, transparent);
+  }
+}
+
 /* Header links: an underline grows under the current page. */
 .nav-link {
   position: relative;

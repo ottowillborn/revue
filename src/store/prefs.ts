@@ -5,6 +5,18 @@ import { loadBoardTheme, saveBoardTheme } from '../lib/boardTheme';
 interface PrefsState {
   boardTheme: string;
   setBoardTheme: (id: string) => void;
+  /** Move sounds. */
+  sound: boolean;
+  setSound: (on: boolean) => void;
+}
+
+const SOUND_KEY = 'revue.sound';
+function loadSound(): boolean {
+  try {
+    return localStorage.getItem(SOUND_KEY) !== 'off';
+  } catch {
+    return true;
+  }
 }
 
 function apply(theme: string) {
@@ -17,6 +29,15 @@ export const usePrefs = create<PrefsState>((set) => ({
     const boardTheme = saveBoardTheme(id);
     apply(boardTheme);
     set({ boardTheme });
+  },
+  sound: loadSound(),
+  setSound(sound) {
+    try {
+      localStorage.setItem(SOUND_KEY, sound ? 'on' : 'off');
+    } catch {
+      /* ignore */
+    }
+    set({ sound });
   },
 }));
 

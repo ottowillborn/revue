@@ -29,8 +29,8 @@ the WASM by name). No other Stockfish build is shipped.
 - **Chess.com:** enter a username to list that player's 20 most recent
   standard games (from the public API's newest monthly archives; variants are
   skipped). Each game gets a quick background pass (`depth 12 movetime 250`,
-  MultiPV 1), one game at a time, newest first, so its accuracy (you ·
-  opponent) fills in on the list. Click a game for the full review at your
+  MultiPV 1), one game at a time, the ones on screen first, so its accuracy
+  (you · opponent) fills in on the list. Click a game for the full review at your
   engine settings; the board starts from your side. The queue pauses while a
   game is open and resumes when you come back. Quick results are cached like
   full ones, so a revisited list fills in at once. The username is remembered
@@ -65,10 +65,11 @@ the WASM by name). No other Stockfish build is shipped.
   arrow, graph (hover to preview, click to jump), labelled move list, **Debrief**
   panel (explanation and a playable engine line) and **Findings** (accuracy,
   label counts, opening).
-- **Ready before you open it:** once every listed game has its quick pass,
-  the queue runs the full review at your engine settings (newest first, only
-  while no game is open and the tab is visible; new games' quick passes go
-  first), so a game marked *reviewed* opens instantly. Turn it off in Engine
+- **Ready before you open it:** once the games on screen have their quick pass,
+  the queue runs the full review at your engine settings from the top of the
+  list down (only while the tab is visible; games you scroll to get their quick
+  pass first), so a game marked *reviewed* opens instantly. Filtering or sorting
+  by accuracy runs every quick pass first. Turn it off in Engine
   settings. Bad moves are explained by rule-checked motifs (hanging piece,
   fork, pin, back-rank mate, material lost or missed, lost endgame), and
   **Key moments** lists the 3–5 plies where the game turned (rings on the
@@ -110,6 +111,14 @@ the WASM by name). No other Stockfish build is shipped.
   MultiPV (defaults `go depth 16 movetime 1500`, MultiPV 2; changing them
   re-analyzes), and **Install app** when the browser offers it (on iOS Safari:
   Share → Add to Home Screen).
+- **Back and reload:** the browser's or phone's Back closes a game, ends a
+  session or leaves a page, and a reload returns to the same page (and move).
+  Kept in `history.state`, not the URL.
+- **Small things on your page:** each rating's change over the last 30 days, a dot
+  on games played since your last visits that you haven't opened, accuracy
+  tinted when it is 3+ points above or below your average, the number due on
+  the Train icon, and a day streak for training (kept in this browser).
+- **Move sounds:** synthesized in the browser; Settings turns them off.
 - **Offline:** the last fetched list and every game you open or paste are kept
   in `localStorage`. Without a connection (or when Chess.com doesn't answer)
   the list shows those saved games, marked *Offline — showing saved games*;

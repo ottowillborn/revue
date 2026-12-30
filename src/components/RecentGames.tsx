@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { QUICK_SETTINGS, useRecent, type RecentEntry } from '../store/recent';
+import { QUICK_SETTINGS, setListView, useRecent, type RecentEntry } from '../store/recent';
 import { isValidUsername } from '../lib/chesscom';
 import { Icon } from './icons';
 import { SPRING } from './motion';
 import { useAccount } from '../store/account';
 import { useSaved } from '../store/saved';
 import { useGameFilter } from '../store/gameFilter';
+import { useNewGames } from '../store/newGames';
+import { isNewGame } from '../lib/newGames';
 import { filterGames } from '../lib/gameFilter';
 import { GameFilters, GameSortMenu } from './GameFilters';
 
@@ -25,22 +27,29 @@ function formatDate(endTime: number): string {
   return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) });
 }
 
-function Accuracy({ value, dim }: { value: number | null | undefined; dim?: boolean }) {
+/** Within this many points of the average counts as about average. */
+const ABOUT = 3;
+/** Fewer games than this make no average worth comparing with. */
+const MIN_AVERAGE_GAMES = 5;
+
+function Accuracy({ value, dim, average = null }: { value: number | null | undefined; dim?: boolean; average?: number | null }) {
+  const diff = value != null && average !== null ? value - average : 0;
+  const tint = dim ? 'text-ink-400' : diff >= ABOUT ? 'text-emerald-300' : diff <= -ABOUT ? 'text-rose-300' : 'text-ink-100';
   return (
-    <span className={`font-mono tabular ${dim ? 'text-ink-400' : 'text-ink-100'}`}>
+    <span className={`font-mono tabular ${tint}`}>
       {value != null ? value.toFixed(1) : '—'}
     </span>
   );
 }
 
-function AccuracyCell({ entry }: { entry: RecentEntry }) {
+function AccuracyCell({ entry, average }: { entry: RecentEntry; average: number | null }) {
   const me = entry.info.userColor;
   const them = me === 'w' ? 'b' : 'w';
   if (entry.status === 'done' && entry.accuracy) {
     return (
       <span className="flex flex-col items-end">
-        <span className="flex items-baseline gap-1 text-sm sm:gap-1.5" title="Player’s accuracy · opponent’s accuracy (quick pass)">
-          <Accuracy value={entry.accuracy[me]} />
+        <span className="flex items-baseline gap-1 text-sm sm:gap-1.5" title={`Player’s accuracy · opponent’s accuracy (quick pass)${average === null ? '' : `. Average ${average.toFixed(1)}`}`}>
+          <Accuracy value={entry.accuracy[me]} average={average} />
           <span className="text-ink-600">·</span>
           <Accuracy value={entry.accuracy[them]} dim />
         </span>
@@ -83,12 +92,24 @@ function FullReviewMark({ entry }: { entry: RecentEntry }) {
   );
 }
 
-function Row({ entry, onOpen, who }: { entry: RecentEntry; onOpen: () => void; who: string }) {
+interface RowProps {
+  entry: RecentEntry;
+  onOpen: () => void;
+  who: string;
+  /** The listed player's average accuracy, once there are enough games. */
+  average: number | null;
+  isNew: boolean;
+  /** Its review was just closed. */
+  returned: boolean;
+}
+
+function Row({ entry, onOpen, who, average, isNew, returned }: RowProps) {
   const { info } = entry;
   const opp = info.userColor === 'w' ? info.black : info.white;
   const mine = info.userColor === 'w' ? info.white : info.black;
   return (
-    <li className="border-b border-ink-800 last:border-0">
+    <li data-id={entry.info.id} data-returned={returned || undefined} className={`relative border-b border-ink-800 last:border-0 ${returned ? 'returned' : ''}`}>
+      {isNew && <span className="absolute left-[3px] top-1/2 z-10 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-ember sm:left-[5px]" title="New" aria-hidden />}
       <button
         type="button"
         disabled={!entry.game}
@@ -111,6 +132,7 @@ function Row({ entry, onOpen, who }: { entry: RecentEntry; onOpen: () => void; w
               title={`Opponent played ${info.userColor === 'w' ? 'Black' : 'White'}`}
             />
             <span className="truncate">{opp.username}</span>
+            {isNew && <span className="sr-only">, new game</span>}
             {opp.rating > 0 && <span className="shrink-0 font-mono text-xs text-ink-400 tabular">({opp.rating})</span>}
           </span>
           <span className="mt-0.5 block truncate text-xs text-ink-400">
@@ -124,14 +146,17 @@ function Row({ entry, onOpen, who }: { entry: RecentEntry; onOpen: () => void; w
             )}
           </span>
         </span>
-        <AccuracyCell entry={entry} />
+        <AccuracyCell entry={entry} average={average} />
       </button>
     </li>
   );
 }
 
-/** The listed player's games with their quick-pass accuracy; click one for the full review. */
+/** Where the list was scrolled, kept while a game is open. */
+let listScroll: { of: string | null; top: number } = { of: null, top: 0 };
+
 /**
+ * The listed player's games with their quick-pass accuracy; click one for the full review.
  * `own`: the signed-in player's list (says "you"); otherwise the listed
  * player is named. `note`: show the quick-pass footnote. `timeClasses`: more
  * time controls to filter by, besides the listed games'.
@@ -150,6 +175,48 @@ export function RecentList({ title, own = false, note = true, timeClasses = [] }
   const filter = useGameFilter((s) => s.filter);
   const sort = useGameFilter((s) => s.sort);
   const shown = useMemo(() => filterGames(entries, filter, sort, Date.now()), [entries, filter, sort]);
+  const stats = useAccount((s) => s.stats);
+  const seen = useNewGames((s) => (own ? s.seen : null));
+  const justClosed = useNewGames((s) => s.justClosed);
+  const average = useMemo(() => {
+    const listed = entries.map((e) => (e.status === 'done' ? e.accuracy?.[e.info.userColor] : null));
+    const known = (own && stats.length >= MIN_AVERAGE_GAMES ? stats.map((s) => s.accuracy) : listed).filter((a): a is number => a != null);
+    return known.length >= MIN_AVERAGE_GAMES ? known.reduce((a, b) => a + b, 0) / known.length : null;
+  }, [own, stats, entries]);
+
+  // Back from a game: the list is scrolled to where it was, with that game in view.
+  const list = useRef<HTMLUListElement>(null);
+  useLayoutEffect(() => {
+    const ul = list.current;
+    if (!ul) return;
+    ul.scrollTop = listScroll.of === listedFor ? listScroll.top : 0;
+    const row = ul.querySelector<HTMLElement>('[data-returned]');
+    if (!row) return;
+    const top = row.offsetTop;
+    if (top < ul.scrollTop || top + row.offsetHeight > ul.scrollTop + ul.clientHeight) ul.scrollTop = top - ul.clientHeight / 2;
+  }, [status, listedFor]);
+
+  // Tell the background queue what is on screen, so that is analyzed first.
+  const order = shown.map((e) => e.info.id).join(' ');
+  const needAll = filter.accuracy !== 'all' || sort.startsWith('accuracy');
+  useEffect(() => {
+    if (status !== 'ready') return;
+    const ids = order ? order.split(' ') : [];
+    const visible = new Set<string>();
+    const tell = () => setListView({ order: ids, visible: [...visible], needAll });
+    if (!list.current || typeof IntersectionObserver === 'undefined') return tell();
+    const io = new IntersectionObserver((changes) => {
+      for (const c of changes) {
+        const id = (c.target as HTMLElement).dataset.id!;
+        if (c.isIntersecting) visible.add(id);
+        else visible.delete(id);
+      }
+      tell();
+    });
+    for (const row of list.current.querySelectorAll('[data-id]')) io.observe(row);
+    return () => io.disconnect();
+  }, [status, order, needAll]);
+
   // Unanalyzed games can't match an accuracy band yet.
   const waiting = filter.accuracy !== 'all' && entries.some((e) => e.status === 'queued' || e.status === 'running');
   const analyzed = entries.filter((e) => e.status === 'done').length;
@@ -183,7 +250,7 @@ export function RecentList({ title, own = false, note = true, timeClasses = [] }
             <h2 className="text-sm font-medium text-ink-300">{title ?? `Recent games · ${listedFor}`}</h2>
             <span className="flex items-center gap-2">
               <span className="text-xs text-ink-400 tabular">
-                {analyzed < analyzable ? `quick analysis ${analyzed}/${analyzable}` : `accuracy: ${own ? 'you' : listedFor} · opponent`}
+                {analyzed < analyzable ? `analyzed ${analyzed}/${analyzable}` : `accuracy: ${own ? 'you' : listedFor} · opponent`}
               </span>
               {refreshButton}
             </span>
@@ -204,10 +271,22 @@ export function RecentList({ title, own = false, note = true, timeClasses = [] }
             </GameFilters>
           </div>
           {waiting && <p className="mt-2 text-xs text-ink-400">Games still being analyzed appear once their accuracy is known.</p>}
-          <ul className="scrollbar-thin mt-2 max-h-[28rem] overflow-y-auto rounded-xl border border-ink-700 bg-ink-900">
+          <ul
+            ref={list}
+            onScroll={(e) => (listScroll = { of: listedFor, top: e.currentTarget.scrollTop })}
+            className="scrollbar-thin relative mt-2 max-h-[28rem] overflow-y-auto rounded-xl border border-ink-700 bg-ink-900"
+          >
             {shown.length === 0 && <li className="px-4 py-6 text-center text-sm text-ink-400">No games match these filters.</li>}
             {shown.map((e) => (
-              <Row key={e.info.id} entry={e} onOpen={() => open(e.info.id)} who={own ? 'you' : (listedFor ?? '')} />
+              <Row
+                key={e.info.id}
+                entry={e}
+                onOpen={() => open(e.info.id)}
+                who={own ? 'you' : (listedFor ?? '')}
+                average={average}
+                isNew={isNewGame(seen, e.info)}
+                returned={e.info.id === justClosed}
+              />
             ))}
           </ul>
           {note && (

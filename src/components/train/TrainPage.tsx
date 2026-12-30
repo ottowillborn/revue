@@ -4,6 +4,8 @@ import { useTrain, useTrainPlayer } from '../../store/train';
 import { dueItems, dueText, SESSION_SIZE } from '../../lib/train/schedule';
 import type { TrainItem, TrainKind } from '../../lib/train/types';
 import { LabelIcon } from '../labels';
+import { useDue } from '../../hooks/useDue';
+import { StreakText } from './StreakText';
 import { TrainSession } from './TrainSession';
 import { useLearn } from '../../store/learn';
 import { LearnPicker } from '../learn/LearnPicker';
@@ -87,7 +89,7 @@ export function TrainPage() {
     () => [...own].sort((a, b) => b.meta.date.localeCompare(a.meta.date) || b.ply - a.ply).slice(0, 12),
     [own],
   );
-  const due = useMemo(() => dueItems(own, Date.now()).length, [own]);
+  const due = useDue().today;
 
   const opening = useLearn((s) => s.opening);
 
@@ -104,6 +106,7 @@ export function TrainPage() {
           <>
             From <span className="text-ink-100">{player}</span>’s games analyzed in this browser ·{' '}
             <span className="font-mono text-ink-100 tabular">{due}</span> due today
+            <StreakText className="before:content-['_·_']" />
           </>
         ) : (
           'From games analyzed in this browser.'

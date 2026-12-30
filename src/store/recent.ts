@@ -14,7 +14,7 @@ import { useUi } from './ui';
 import { useRetry } from './retry';
 import { summarizeGame, type GameStat } from '../lib/stats';
 import { localRecentGame } from '../lib/saved';
-import { saveOpened, saveSavedList, savedGamesFor, useSaved } from './saved';
+import { loadOpened, saveOpened, saveSavedList, savedGamesFor, useSaved } from './saved';
 import { gameReviewed } from '../lib/train/feed';
 
 /**
@@ -134,6 +134,15 @@ export function startAutoRefresh(): () => void {
   };
 }
 
+/** The list entry last opened: games with the same moves share a key. */
+let openedFrom: { key: string; id: string } | null = null;
+
+/** Id of the listed (or reopened) game `game` is, if any. */
+export function listedId(game: Game): string | undefined {
+  if (openedFrom?.key === game.key) return openedFrom.id;
+  return useRecent.getState().entries.find((e) => e.game?.key === game.key)?.info.id;
+}
+
 export const useRecent = create<RecentState>((set, get) => ({
   username: typeof localStorage === 'undefined' ? '' : savedUsername(),
   listedFor: null,
@@ -197,6 +206,7 @@ export const useRecent = create<RecentState>((set, get) => ({
   open(id) {
     const entry = get().entries.find((e) => e.info.id === id);
     if (!entry?.game) return;
+    openedFrom = { key: entry.game.key, id };
     useGame.getState().openGame(entry.game, entry.info.userColor === 'b' ? 'black' : 'white');
   },
 }));
@@ -241,21 +251,38 @@ export function restoreSavedGamesIfOffline() {
   if (typeof navigator !== 'undefined' && navigator.onLine === false && useRecent.getState().status === 'idle') showSavedGames();
 }
 
+/** The saved game being reopened, so it keeps its list info. */
+let reopening: RecentGame | null = null;
+
+/** Opens a listed or previously opened game by id (after a reload the list isn't there yet). */
+export function reopen(id: string) {
+  const { entries, open } = useRecent.getState();
+  if (entries.some((e) => e.info.id === id)) return open(id);
+  const info = loadOpened().find((g) => g.id === id);
+  const game = info && toEntry(info).game;
+  if (!game) return;
+  reopening = info;
+  openedFrom = { key: game.key, id };
+  useGame.getState().openGame(game, info.userColor === 'b' ? 'black' : 'white');
+  reopening = null;
+}
+
 // Every opened game is remembered: list games by their Chess.com info, others (pasted, files) as local entries.
 useGame.subscribe((s, prev) => {
   if (!s.game || s.game === prev.game) return;
-  const key = s.game.key;
-  const listed = useRecent.getState().entries.find((e) => e.game?.key === key);
-  saveOpened(listed ? listed.info : localRecentGame(s.game));
+  const id = listedId(s.game);
+  const listed = useRecent.getState().entries.find((e) => e.info.id === id);
+  saveOpened(listed?.info ?? reopening ?? localRecentGame(s.game));
 });
 
 // ---------------------------------------------------------------------------
-// Background queue: one game at a time, newest first, whenever the engine is
+// Background queue: one game at a time, whenever the engine is
 // free: no game open, or the open game's review is finished and the player
 // isn't exploring a side line or retrying (those use the live engine and
 // should get the CPU). Two passes per game:
-//  1. quick: QUICK_SETTINGS, for the list's accuracy. Always first: a newly
-//     listed game preempts any full review in progress.
+//  1. quick: QUICK_SETTINGS, for the list's accuracy. First for the games on
+//     screen (preempting any full review in progress); for the rest, when the
+//     full reviews, going down the list, get to them.
 //  2. full: the user's engine settings, so the evaluations are cached and
 //     opening the game shows its review at once. Only while the tab is
 //     visible and the setting is on.
@@ -276,13 +303,43 @@ function patch(id: string, p: Partial<RecentEntry>) {
 const visible = () => typeof document === 'undefined' || document.visibilityState === 'visible';
 const fullAllowed = () => useAnalysis.getState().backgroundReview && visible();
 
-/** The next job: any game still waiting for its quick pass, else (if allowed) the newest full review. */
-export function nextJob(entries: readonly RecentEntry[], allowFull: boolean): { entry: RecentEntry; kind: Kind } | null {
-  const quick = entries.find((e) => e.status === 'queued');
+/** What the list is showing, which decides what is analyzed first. */
+export interface ListView {
+  /** Game ids from the top, as sorted and filtered. */
+  order: readonly string[];
+  /** Ids of the rows on screen. */
+  visible: readonly string[];
+  /** Filtering or sorting by accuracy: every game's is needed. */
+  needAll: boolean;
+}
+let view: ListView = { order: [], visible: [], needAll: false };
+
+/** Called by the list as it is scrolled, sorted or filtered. */
+export function setListView(v: ListView) {
+  view = v;
+  resume();
+}
+
+/** Games whose quick pass goes before anything else. */
+const urgent = (e: RecentEntry, v: ListView) => e.status === 'queued' && (v.needAll || v.visible.includes(e.info.id));
+
+/**
+ * The next job. Quick passes for the games on screen, then from the top of the
+ * list down each game's full review (after its quick pass, if still missing).
+ * Without full reviews, just the remaining quick passes.
+ */
+export function nextJob(entries: readonly RecentEntry[], allowFull: boolean, v: ListView = view): { entry: RecentEntry; kind: Kind } | null {
+  const rank = new Map(v.order.map((id, i) => [id, i]));
+  const at = (e: RecentEntry) => rank.get(e.info.id) ?? Infinity;
+  // Stable: games the list isn't showing keep their order, after the shown ones.
+  const sorted = [...entries].sort((a, b) => (at(a) === at(b) ? 0 : at(a) - at(b)));
+  const quick = sorted.find((e) => urgent(e, v));
   if (quick) return { entry: quick, kind: 'quick' };
-  if (!allowFull) return null;
-  const full = entries.find((e) => e.status === 'done' && e.game && (e.full ?? 'pending') === 'pending');
-  return full ? { entry: full, kind: 'full' } : null;
+  for (const entry of sorted) {
+    if (entry.status === 'queued') return { entry, kind: 'quick' };
+    if (allowFull && entry.status === 'done' && entry.game && (entry.full ?? 'pending') === 'pending') return { entry, kind: 'full' };
+  }
+  return null;
 }
 
 function analyzeEntry(entry: RecentEntry, my: number): Promise<void> {
@@ -354,9 +411,9 @@ function reviewEntry(entry: RecentEntry, my: number): Promise<void> {
 /** Starts (or resumes) the queue. Safe to call repeatedly. */
 export function pump() {
   if (looping === token) {
-    // A live loop picks up new work, but a game still waiting for its quick pass
-    // shouldn't wait for a whole full review to finish first.
-    if (active?.kind !== 'full' || !useRecent.getState().entries.some((e) => e.status === 'queued')) return;
+    // A live loop picks up new work, but a game on screen still waiting for its
+    // quick pass shouldn't wait for a whole full review to finish first.
+    if (active?.kind !== 'full' || !useRecent.getState().entries.some((e) => urgent(e, view))) return;
     pause();
   }
   const my = ++token;

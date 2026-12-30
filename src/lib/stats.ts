@@ -493,6 +493,36 @@ export function ratingSeries(stats: readonly GameStat[]): { timeClass: string; p
     .sort((a, b) => b.points.length - a.points.length || a.timeClass.localeCompare(b.timeClass));
 }
 
+/** Rating changes look back this far. */
+export const RATING_CHANGE_DAYS = 30;
+
+export interface RatingChange {
+  timeClass: string;
+  rating: number;
+  /** Since `since`: the last game before the window, else the first game in it. */
+  change: number;
+  since: string;
+}
+
+/** Latest rating per time class, and how far it has moved in the last 30 days. */
+export function ratingChanges(games: readonly { timeClass: string; rating: number | null; playedAt: string }[], now: number): RatingChange[] {
+  const start = new Date(now - RATING_CHANGE_DAYS * 86_400_000).toISOString();
+  const by = new Map<string, { rating: number; at: string }[]>();
+  for (const g of games) {
+    if (g.rating == null) continue;
+    by.set(g.timeClass, [...(by.get(g.timeClass) ?? []), { rating: g.rating, at: new Date(g.playedAt).toISOString() }]);
+  }
+  return [...by.entries()]
+    .map(([timeClass, played]) => {
+      played.sort((a, b) => a.at.localeCompare(b.at));
+      const latest = played[played.length - 1]!;
+      const base = played.filter((g) => g.at < start).pop() ?? played[0]!;
+      const since = base.at < start ? start : base.at;
+      return { timeClass, rating: latest.rating, change: latest.rating - base.rating, since };
+    })
+    .sort((a, b) => a.timeClass.localeCompare(b.timeClass));
+}
+
 export interface SplitRow<K extends string> {
   key: K;
   games: number;

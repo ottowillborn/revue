@@ -15,6 +15,8 @@ export interface BookLine {
 }
 export interface BookOpening {
   name: string;
+  /** Moves that define it, e.g. "e4 c5". */
+  root: string;
   /** The side whose move makes the opening: White for the Italian, Black for the Sicilian. */
   side: Side;
   /** Most played first. */
@@ -33,6 +35,7 @@ const MIN_OWN_MOVES = 2;
 export function parseLines(data: LinesData): BookOpening[] {
   return data.families.map((f) => ({
     name: f.name,
+    root: f.root,
     side: f.root.split(' ').length % 2 ? 'w' : 'b',
     lines: f.lines.map(([name, moves, games, weak]) => ({
       name,
