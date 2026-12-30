@@ -156,11 +156,11 @@ export function AccountMenu() {
           <motion.div
             role="dialog"
             aria-label={signedIn ? 'Account' : 'Sign in'}
-            initial={{ opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
+            initial={{ opacity: 0, y: -4, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4, scale: 0.97 }}
             transition={SPRING}
-            className="absolute right-0 z-30 mt-1 w-72 rounded-xl border border-ink-700 bg-ink-900 p-4 shadow-2xl"
+            className="absolute right-0 z-30 origin-top-right mt-1 w-72 rounded-xl border border-ink-700 bg-ink-900 p-4 shadow-2xl"
           >
             {signedIn ? (
               <div className="space-y-3 text-sm">

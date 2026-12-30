@@ -127,11 +127,11 @@ export function Settings() {
           <motion.div
             role="dialog"
             aria-label="Settings"
-            initial={{ opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
+            initial={{ opacity: 0, y: -4, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4, scale: 0.97 }}
             transition={SPRING}
-            className="scrollbar-thin absolute right-0 z-30 mt-1 max-h-[calc(100dvh-4rem)] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-xl border border-ink-700 bg-ink-900 p-4 shadow-2xl"
+            className="scrollbar-thin absolute right-0 z-30 origin-top-right mt-1 max-h-[calc(100dvh-4rem)] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-xl border border-ink-700 bg-ink-900 p-4 shadow-2xl"
           >
             <BoardThemePicker />
             <p className="mt-3 border-t border-ink-800 pt-3 text-xs text-ink-400">Engine</p>

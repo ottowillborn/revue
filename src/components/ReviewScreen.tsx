@@ -108,7 +108,7 @@ export function ReviewScreen() {
   });
 
   return (
-    <div className="mx-auto grid w-full max-w-[1180px] gap-3 px-2 py-3 sm:px-4 wide:grid-cols-[minmax(0,1fr)_minmax(280px,390px)] wide:gap-5">
+    <div className="enter-fade mx-auto grid w-full max-w-[1180px] gap-3 px-2 py-3 sm:px-4 wide:grid-cols-[minmax(0,1fr)_minmax(280px,390px)] wide:gap-5">
       <section aria-label="Board" className="w-full wide:sticky wide:top-14 wide:self-start">
         {/* Capped by the viewport height so the whole board and its controls always fit on screen. */}
         <div className={`mx-auto w-full ${BOARD_CAP}`}>

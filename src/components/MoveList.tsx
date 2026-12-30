@@ -16,7 +16,8 @@ const Cell = memo(function Cell({ p, active, review, onPick }: { p?: Ply; active
       onClick={() => onPick(p.ply)}
       aria-current={active ? 'step' : undefined}
       aria-label={`${p.moveNumber}${p.color === 'w' ? '.' : '…'} ${p.san}${meta ? `, ${meta.name}` : ''}`}
-      className={`flex items-center justify-between gap-1 rounded px-2 py-1 text-left font-mono text-sm pointer-coarse:py-2.5 ${
+      // Colours switch at once: a fading highlight would trail behind a held arrow key.
+      className={`flex items-center justify-between gap-1 rounded px-2 py-1 text-left transition-[scale] font-mono text-sm pointer-coarse:py-2.5 ${
         active ? 'bg-ink-700 text-ink-100' : 'text-ink-300 hover:bg-ink-800'
       }`}
     >

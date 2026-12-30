@@ -79,7 +79,7 @@ export function RetryPanel() {
   const ply = plyNo ? game.plies[plyNo - 1] : undefined;
   const move = plyNo ? review?.moves[plyNo - 1] : undefined;
   const sideName = (s: 'w' | 'b') => (s === 'w' ? game.white : game.black);
-  const btn = 'flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm pointer-coarse:py-2.5 font-medium transition-colors disabled:opacity-40';
+  const btn = 'flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm pointer-coarse:py-2.5 font-medium disabled:opacity-40';
 
   return (
     <section className="rounded-xl bg-ink-900 p-3.5" aria-label="Retry mistakes" aria-live="polite">

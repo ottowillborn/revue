@@ -246,7 +246,7 @@ export function RecentGames() {
         <button
           type="submit"
           disabled={!valid || (status === 'loading' && !own)}
-          className="rounded-lg bg-ember px-4 py-2 font-medium text-ink-950 transition-opacity hover:opacity-90 disabled:opacity-40"
+          className="rounded-lg bg-ember px-4 py-2 font-medium text-ink-950 hover:opacity-90 disabled:opacity-40"
         >
           {status === 'loading' && !own ? 'Searching…' : 'Find games'}
         </button>

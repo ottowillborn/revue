@@ -14,7 +14,7 @@ export function Pips({ rung, current }: { rung: Rung; current?: string }) {
         return (
           <span
             key={id}
-            className={`h-1.5 flex-1 rounded-full ${!r && id === current ? 'bg-ink-400' : 'bg-ink-700'}`}
+            className={`h-1.5 flex-1 rounded-full transition-colors duration-200 ${!r && id === current ? 'bg-ink-400' : 'bg-ink-700'}`}
             style={r ? { background: LABEL_META[r.solved ? 'best' : 'blunder'].color } : undefined}
           />
         );
@@ -82,14 +82,20 @@ export function LadderPage() {
   // Leaving the page closes the puzzle; its clock is kept.
   useEffect(() => stop, [stop]);
 
-  if (playing) return <LadderPlay key={playing.id} puzzle={playing} rungs={all} />;
+  // The wrapper outlives each puzzle, so only entering the ladder fades, not every "Next".
+  if (playing)
+    return (
+      <div key="play" className="enter-fade">
+        <LadderPlay key={playing.id} puzzle={playing} rungs={all} />
+      </div>
+    );
 
   const current = all.find((r) => r.done < r.puzzles.length);
   const total = all.reduce((n, r) => n + r.points, 0);
   const solved = [...results.values()].filter((r) => r.solved).length;
 
   return (
-    <div className="mx-auto w-full max-w-4xl px-4 py-6 sm:py-8">
+    <div key="overview" className="enter mx-auto w-full max-w-4xl px-4 py-6 sm:py-8">
       <h1 className="text-2xl font-semibold tracking-tight">Puzzle ladder</h1>
       <p className="mt-0.5 max-w-2xl text-sm text-ink-400">
         {RUNG_SIZE} puzzles a rung, each rung harder than the last. Solving one earns {COMPLETION_POINTS} points, plus up to{' '}

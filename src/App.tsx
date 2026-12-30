@@ -49,9 +49,9 @@ export default function App() {
                 type="button"
                 onClick={back}
                 aria-label="Back"
-                className="-ml-2 flex items-center gap-0.5 rounded-md py-1.5 pl-1 pr-1.5 text-sm pointer-coarse:min-h-11 pointer-coarse:min-w-11 justify-center text-ink-300 hover:bg-ink-800 hover:text-ink-100 sm:pr-2.5"
+                className="group -ml-2 flex items-center gap-0.5 rounded-md py-1.5 pl-1 pr-1.5 text-sm pointer-coarse:min-h-11 pointer-coarse:min-w-11 justify-center text-ink-300 hover:bg-ink-800 hover:text-ink-100 sm:pr-2.5"
               >
-                <Icon name="back" className="h-4 w-4" />
+                <Icon name="back" className="h-4 w-4 transition-transform duration-150 group-hover:-translate-x-0.5" />
                 <span className="hidden sm:inline">Back</span>
               </button>
             )}
@@ -69,7 +69,7 @@ export default function App() {
                 type="button"
                 onClick={() => setView('analyze')}
                 aria-current={!game && view === 'analyze' ? 'page' : undefined}
-                className="whitespace-nowrap rounded-md px-1.5 py-1.5 text-sm text-ink-300 hover:bg-ink-800 hover:text-ink-100 aria-[current=page]:text-ink-100 pointer-coarse:min-h-11 sm:px-3"
+                className="nav-link whitespace-nowrap rounded-md px-1.5 py-1.5 text-sm text-ink-300 hover:bg-ink-800 hover:text-ink-100 aria-[current=page]:text-ink-100 pointer-coarse:min-h-11 sm:px-3"
               >
                 Analyze
               </button>
@@ -78,7 +78,7 @@ export default function App() {
               type="button"
               onClick={() => setView('train')}
               aria-current={!game && view === 'train' ? 'page' : undefined}
-              className="whitespace-nowrap rounded-md px-1.5 py-1.5 text-sm text-ink-300 hover:bg-ink-800 hover:text-ink-100 aria-[current=page]:text-ink-100 pointer-coarse:min-h-11 sm:px-3"
+              className="nav-link whitespace-nowrap rounded-md px-1.5 py-1.5 text-sm text-ink-300 hover:bg-ink-800 hover:text-ink-100 aria-[current=page]:text-ink-100 pointer-coarse:min-h-11 sm:px-3"
             >
               Train
             </button>
@@ -87,7 +87,7 @@ export default function App() {
                 type="button"
                 onClick={() => setView('ladder')}
                 aria-current={!game && view === 'ladder' ? 'page' : undefined}
-                className="whitespace-nowrap rounded-md px-1.5 py-1.5 text-sm text-ink-300 hover:bg-ink-800 hover:text-ink-100 aria-[current=page]:text-ink-100 pointer-coarse:min-h-11 sm:px-3"
+                className="nav-link whitespace-nowrap rounded-md px-1.5 py-1.5 text-sm text-ink-300 hover:bg-ink-800 hover:text-ink-100 aria-[current=page]:text-ink-100 pointer-coarse:min-h-11 sm:px-3"
               >
                 Ladder
               </button>

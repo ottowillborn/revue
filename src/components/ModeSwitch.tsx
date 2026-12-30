@@ -11,7 +11,7 @@ export function ModeSwitch() {
   const counts = useReview((s) => s.review?.counts);
   const n = (side: 'w' | 'b') => (counts ? [...RETRY_LABELS].reduce((a, l) => a + counts[side][l], 0) : 0);
   const tab = (on: boolean) =>
-    `flex-1 whitespace-nowrap rounded-md px-3 py-1.5 text-sm pointer-coarse:py-2.5 font-medium transition-colors disabled:opacity-40 ${on ? 'bg-ink-700 text-ink-100' : 'text-ink-400 hover:text-ink-100'}`;
+    `flex-1 whitespace-nowrap rounded-md px-3 py-1.5 text-sm pointer-coarse:py-2.5 font-medium disabled:opacity-40 ${on ? 'bg-ink-700 text-ink-100' : 'text-ink-400 hover:text-ink-100'}`;
   return (
     <div className="flex gap-1 rounded-lg bg-ink-900 p-1" role="tablist" aria-label="Mode">
       <button type="button" role="tab" aria-selected={!active} className={tab(!active)} onClick={() => active && useRetry.getState().exit()}>

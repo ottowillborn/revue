@@ -173,7 +173,7 @@ function Solve({ item, last, onNext }: { item: TrainItem; last: boolean; onNext:
         </p>
 
         {phase === 'wrong' && (
-          <p className="mt-3 flex items-center gap-2 text-sm text-ink-100">
+          <p key={tried} className="enter mt-3 flex items-center gap-2 text-sm text-ink-100">
             <LabelIcon label="blunder" title="Wrong" />
             <span>
               <span className="font-mono tabular">{tried}</span> isn’t it. Try again.
@@ -181,7 +181,7 @@ function Solve({ item, last, onNext }: { item: TrainItem; last: boolean; onNext:
           </p>
         )}
         {phase === 'solved' && (
-          <p className="mt-3 flex items-center gap-2 text-sm text-ink-100">
+          <p className="enter mt-3 flex items-center gap-2 text-sm text-ink-100">
             <LabelIcon label={opening && item.reason === 'left-book' && tried !== item.best.san ? 'book' : 'best'} title="Right" />
             <span>
               <span className="font-mono tabular">{tried}</span> is right{failed ? '.' : ' — first try.'}
@@ -189,7 +189,7 @@ function Solve({ item, last, onNext }: { item: TrainItem; last: boolean; onNext:
           </p>
         )}
         {phase === 'revealed' && (
-          <p className="mt-3 flex items-center gap-2 text-sm text-ink-100">
+          <p className="enter mt-3 flex items-center gap-2 text-sm text-ink-100">
             <LabelIcon label="best" title="Solution" />
             <span>
               Solution: <span className="font-mono tabular">{item.best.san}</span>
@@ -198,7 +198,7 @@ function Solve({ item, last, onNext }: { item: TrainItem; last: boolean; onNext:
         )}
 
         {finished && (
-          <dl className="mt-3 space-y-1.5 text-sm">
+          <dl className="enter mt-3 space-y-1.5 text-sm">
             <div className="flex items-center gap-2">
               <dt className="text-ink-400">In the game</dt>
               <dd className="flex items-center gap-1.5">
@@ -255,7 +255,7 @@ function Summary() {
   ).length;
   useAdvanceKey(end, true);
   return (
-    <div className={`${CARD} mt-3 max-w-xl`}>
+    <div className={`${CARD} enter mt-3 max-w-xl`}>
       <h2 className="text-lg font-medium">Session complete</h2>
       <p className="mt-0.5 text-sm text-ink-400">
         <span className="font-mono text-ink-100 tabular">
@@ -307,7 +307,7 @@ export function TrainSession() {
 
   const answered = session.results.filter((r) => r !== null).length;
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-4 sm:py-6">
+    <div className="enter-fade mx-auto w-full max-w-5xl px-4 py-4 sm:py-6">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-xl font-semibold tracking-tight">{session.kind === 'puzzle' ? 'Puzzles' : 'Openings'}</h1>
@@ -333,7 +333,7 @@ export function TrainSession() {
         {session.ids.map((id, k) => (
           <span
             key={id}
-            className={`h-1 flex-1 rounded-full ${k === session.index && session.results[k] === null ? 'bg-ink-600' : 'bg-ink-800'}`}
+            className={`h-1 flex-1 rounded-full transition-colors duration-200 ${k === session.index && session.results[k] === null ? 'bg-ink-600' : 'bg-ink-800'}`}
             style={
               session.results[k] === null ? undefined : { background: LABEL_META[session.results[k] ? 'best' : 'blunder'].color }
             }

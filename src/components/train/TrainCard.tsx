@@ -16,7 +16,7 @@ export function TrainCard() {
     <button
       type="button"
       onClick={() => setView('train')}
-      className="flex w-full items-center justify-between gap-3 rounded-xl border border-ink-700 bg-ink-900 px-4 py-3 text-left hover:bg-ink-800 pointer-coarse:min-h-11"
+      className="flex w-full items-center justify-between gap-3 rounded-xl border border-ink-700 bg-ink-900 px-4 py-3 text-left hover:border-ink-600 hover:bg-ink-800 pointer-coarse:min-h-11"
     >
       <span className="min-w-0">
         <span className="block text-sm font-medium text-ink-100">Train</span>

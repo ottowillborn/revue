@@ -15,7 +15,7 @@ const STEPS = ['Create an account', 'Link your Chess.com username', 'Your games 
 export function Landing() {
   const setView = useAccount((s) => s.setView);
   return (
-    <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:py-14">
+    <div className="enter mx-auto w-full max-w-4xl px-4 py-8 sm:py-14">
       <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Every game leaves evidence.</h1>
       <p className="mt-2 max-w-2xl text-ink-300">
         Link your Chess.com account and ReVue reviews the games you play: how accurate you are, where your mistakes happen, and how

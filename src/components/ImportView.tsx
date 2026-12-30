@@ -39,7 +39,7 @@ export function ImportView({ mode = 'home' }: { mode?: 'home' | 'analyze' }) {
   const shownError = fileError ?? error;
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 py-8 sm:py-14">
+    <div className="enter mx-auto w-full max-w-2xl px-4 py-8 sm:py-14">
       {mode === 'analyze' ? (
         <>
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Analyze a game</h1>
@@ -101,7 +101,7 @@ export function ImportView({ mode = 'home' }: { mode?: 'home' | 'analyze' }) {
           type="button"
           disabled={!text.trim()}
           onClick={() => importText(text)}
-          className="rounded-lg bg-ember px-4 py-2 font-medium text-ink-950 transition-opacity hover:opacity-90 disabled:opacity-40"
+          className="rounded-lg bg-ember px-4 py-2 font-medium text-ink-950 hover:opacity-90 disabled:opacity-40"
         >
           Analyze game
         </button>

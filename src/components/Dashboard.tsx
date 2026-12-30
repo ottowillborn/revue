@@ -468,7 +468,7 @@ export function Dashboard() {
   if (!profileLoaded) return <p className="mx-auto max-w-4xl px-4 py-8 text-sm text-ink-400">Loading your account…</p>;
   if (!chesscom) {
     return (
-      <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:py-14">
+      <div className="enter mx-auto w-full max-w-4xl px-4 py-8 sm:py-14">
         <LinkForm />
         <p className="mt-4 text-sm text-ink-400">
           Not now?{' '}
@@ -482,7 +482,7 @@ export function Dashboard() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-4xl px-4 py-6 sm:py-8">
+    <div className="enter mx-auto w-full max-w-4xl px-4 py-6 sm:py-8">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">{chesscom}</h1>
         <p className="mt-0.5 text-sm text-ink-400">

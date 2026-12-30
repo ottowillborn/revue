@@ -223,7 +223,7 @@ export function LadderPlay({ puzzle, rungs }: { puzzle: LadderPuzzle; rungs: Run
 
           <div aria-live="polite">
             {tried && !finished && (
-              <p className="mt-3 flex items-center gap-2 text-sm text-ink-100">
+              <p key={`${mistakes}-${tried.san}`} className="enter mt-3 flex items-center gap-2 text-sm text-ink-100">
                 <LabelIcon label={tried.right ? 'best' : 'blunder'} />
                 <span>
                   <span className="font-mono tabular">{tried.san}</span>
@@ -232,7 +232,7 @@ export function LadderPlay({ puzzle, rungs }: { puzzle: LadderPuzzle; rungs: Run
               </p>
             )}
             {finished && result && (
-              <div className="mt-3 text-sm text-ink-100">
+              <div className="enter mt-3 text-sm text-ink-100">
                 <p className="flex items-center gap-2">
                   <LabelIcon label={result.solved ? 'best' : 'blunder'} title={result.solved ? 'Solved' : 'Not solved'} />
                   {result.solved ? (

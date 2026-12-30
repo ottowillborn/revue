@@ -112,6 +112,120 @@ cg-board {
   font-variant-numeric: tabular-nums;
 }
 
+/* ---------------------------------------------------------------------------
+   Motion. Short, CSS-only and never blocking: a new page or state is usable on
+   its first frame, and nothing waits for an exit. Only opacity, transforms and
+   small colour changes animate. */
+:root {
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@layer base {
+  /* In the base layer so any utility (transition-none, …) can opt out. */
+  button,
+  a,
+  input,
+  textarea {
+    transition:
+      color 120ms,
+      background-color 120ms,
+      border-color 120ms,
+      opacity 120ms,
+      filter 120ms,
+      scale 160ms var(--ease-out-soft);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Press: a small squeeze, applied at once and eased on release. */
+  button:not(.w-full):active:enabled {
+    position: relative;
+    scale: 0.96;
+    transition-duration: 60ms;
+  }
+  /* Keeps the pre-squeeze hit area, so a click on the very edge isn't lost. */
+  button:not(.w-full):active:enabled::before {
+    content: '';
+    position: absolute;
+    inset: -4px;
+  }
+}
+/* Full-width rows and cards would visibly shift, so they dim instead. */
+button.w-full:active:enabled {
+  filter: brightness(0.85);
+}
+
+/* Entrances: replayed when the element mounts. No fill afterwards, so no
+   transform is left behind. */
+.enter {
+  animation: rise-in 180ms var(--ease-out-soft) backwards;
+}
+/* For pages with a board: chessground measures itself on mount, so it must not move. */
+.enter-fade {
+  animation: fade-in 160ms ease-out backwards;
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* Header links: an underline grows under the current page. */
+.nav-link {
+  position: relative;
+}
+.nav-link::after {
+  content: '';
+  position: absolute;
+  inset: auto 0.375rem 0.125rem;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--color-ember);
+  scale: 0 1;
+  transition: scale 180ms var(--ease-out-soft);
+}
+.nav-link[aria-current='page']::after {
+  scale: 1 1;
+}
+
+dialog[open],
+dialog[open]::backdrop {
+  animation: fade-in 140ms ease-out backwards;
+}
+dialog[open] {
+  animation-name: rise-in;
+}
+
+/* Board. Chessground moves pieces itself, through inline transforms: only
+   opacity and filter are safe to animate here. New pieces (a capture taken
+   back, a promotion, a flipped board) fade in, captured ones fade out. */
+cg-board piece {
+  animation: fade-in 140ms ease-out;
+}
+cg-board piece.fading {
+  opacity: 1;
+  /* Matches ANIM_MS in Chessboard.tsx. */
+  animation: fade-out 180ms ease-in forwards;
+}
+cg-board piece.dragging {
+  filter: drop-shadow(0 5px 5px rgb(0 0 0 / 0.4));
+}
+/* Chessground reuses squares through display: none, so this replays each time. */
+cg-board square:is(.move-dest, .selected, .check, .pm-hint) {
+  animation: fade-in 120ms ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

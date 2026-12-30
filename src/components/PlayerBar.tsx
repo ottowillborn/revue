@@ -35,7 +35,7 @@ export function PlayerBar({ game, side, index, toMove }: { game: Game; side: Sid
       </div>
       {clock !== undefined && (
         <span
-          className={`rounded px-2 py-0.5 font-mono tabular ${toMove ? 'bg-ink-100 text-ink-950' : 'bg-ink-800 text-ink-300'}`}
+          className={`rounded px-2 py-0.5 font-mono tabular transition-colors duration-150 ${toMove ? 'bg-ink-100 text-ink-950' : 'bg-ink-800 text-ink-300'}`}
           aria-label={`${name} clock`}
         >
           {formatClock(clock)}

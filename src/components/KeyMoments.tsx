@@ -36,7 +36,7 @@ export function KeyMoments() {
   if (!review?.complete || items.length === 0) return null;
 
   return (
-    <section className="rounded-xl bg-ink-900 p-2" aria-label="Key moments">
+    <section className="enter rounded-xl bg-ink-900 p-2" aria-label="Key moments">
       <h2 className="px-1.5 pt-1 text-xs font-semibold uppercase tracking-wider text-ink-400">
         Key moments
         <span className="ml-2 hidden font-normal normal-case tracking-normal text-ink-600 pointer-fine:inline">
