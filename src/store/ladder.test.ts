@@ -83,6 +83,26 @@ describe('ladder store', () => {
     expect(ladder().playing).toBeNull();
   });
 
+  it('replays a finished puzzle without touching its result, then moves on', async () => {
+    await ladder().load();
+    const [a, b] = ladder().puzzles;
+    ladder().replay(b!); // not played yet
+    expect(ladder().playing).toBeNull();
+    ladder().play();
+    ladder().finish({ solved: true, timeMs: 1000, mistakes: 0 });
+    const first = ladder().results.get('a');
+    const round = ladder().round;
+    ladder().replay(a!);
+    expect(ladder().round).toBe(round + 1);
+    ladder().finish({ solved: false, timeMs: 5, mistakes: 3 });
+    expect(ladder().results.get('a')).toBe(first);
+    ladder().next();
+    expect(ladder().playing?.id).toBe('b');
+    ladder().finish({ solved: true, timeMs: 1000, mistakes: 0 });
+    ladder().next();
+    expect(ladder().playing).toBeNull();
+  });
+
   it('keeps unsent results for the same user and sends them later', async () => {
     await ladder().load();
     ladder().play();

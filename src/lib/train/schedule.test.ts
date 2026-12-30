@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, dueItems, dueText, isDue, newSchedule, pickSession, review, startOfDay } from './schedule';
+import { addDays, dueItems, dueText, isDue, newSchedule, pickSession, practise, review, startOfDay } from './schedule';
 import type { TrainItem } from './types';
 
 const NOW = new Date(2026, 5, 10, 15, 30).getTime();
@@ -89,4 +89,14 @@ describe('sessions', () => {
     expect(pickSession(many, NOW, 'opening')).toHaveLength(0);
     expect(pickSession(items, NOW, 'puzzle', 2).map((i) => i.id)).toEqual(['late', 'today']);
   });
+});
+
+it('practising early leaves the schedule alone unless missed', () => {
+  const now = Date.UTC(2026, 0, 10, 12);
+  const known = review(newSchedule(now), true, now);
+  const early = practise(known, true, now);
+  expect(early).toMatchObject({ box: known.box, due: known.due, seen: 2 });
+  expect(practise(known, false, now)).toMatchObject({ box: 0, due: addDays(now, 1) });
+  // On the day it is due it counts as usual.
+  expect(practise(known, true, known.due).box).toBe(2);
 });

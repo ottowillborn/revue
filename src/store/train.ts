@@ -4,7 +4,7 @@ import type { RecentGame } from '../lib/chesscom';
 import type { Review } from '../lib/review/review';
 import { EMPTY_BOOK, loadOpeningBook, type OpeningBook } from '../lib/review/book';
 import { extractOpeningDrill, extractPuzzles, mergeItem } from '../lib/train/extract';
-import { pickSession, review as reschedule } from '../lib/train/schedule';
+import { pickSession, practise as reschedule } from '../lib/train/schedule';
 import { loadItems, saveItems } from '../lib/train/db';
 import { onGameReviewed } from '../lib/train/feed';
 import type { TrainItem, TrainKind } from '../lib/train/types';

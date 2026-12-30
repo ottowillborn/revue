@@ -44,6 +44,14 @@ export function review(s: Schedule, right: boolean, now: number): Schedule {
   };
 }
 
+/**
+ * As `review`, but playing an item again before it is due doesn't push it
+ * further out: only a miss changes its schedule.
+ */
+export function practise(s: Schedule, right: boolean, now: number): Schedule {
+  return right && !isDue(s, now) ? { ...s, seen: s.seen + 1, correct: s.correct + 1, lastAt: now, lastRight: true } : review(s, right, now);
+}
+
 /** Due by the end of today. */
 export function isDue(s: Schedule, now: number): boolean {
   return s.due < startOfDay(now) + DAY;

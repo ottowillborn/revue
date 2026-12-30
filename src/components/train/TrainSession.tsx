@@ -10,7 +10,7 @@ import { dueItems, dueText } from '../../lib/train/schedule';
 import type { TrainItem, TrainMove } from '../../lib/train/types';
 import { Chessboard } from '../Chessboard';
 import { LABEL_META, LabelIcon, badgeSvg } from '../labels';
-import { StepButtons, StepHint } from './StepButtons';
+import { RETRY, StepButtons, StepHint } from './StepButtons';
 import { NextUp } from './NextUp';
 import { CARD, PRIMARY, SECONDARY, gameLine, moveNo } from './shared';
 
@@ -22,7 +22,7 @@ const orient = (item: TrainItem) => (item.side === 'w' ? 'white' : 'black');
 const turnColor = (fen: string) => (fen.split(' ')[1] === 'b' ? 'black' : 'white');
 const lineText = (line: TrainMove[]) => line.map((m) => m.san).join(' ');
 
-function Solve({ item, last, onNext }: { item: TrainItem; last: boolean; onNext: () => void }) {
+function Solve({ item, last, onNext, onRetry }: { item: TrainItem; last: boolean; onNext: () => void; onRetry: () => void }) {
   const answer = useTrain((s) => s.answer);
   const opening = item.kind === 'opening';
   const [phase, setPhase] = useState<Phase>(opening && item.setup?.length ? 'intro' : 'solve');
@@ -257,6 +257,9 @@ function Solve({ item, last, onNext }: { item: TrainItem; last: boolean; onNext:
               <button type="button" onClick={onNext} className={PRIMARY} autoFocus>
                 {last ? 'Finish' : 'Next'}
               </button>
+              <button type="button" onClick={onRetry} className={RETRY}>
+                Retry
+              </button>
               <StepButtons replay={replay} />
             </>
           )}
@@ -327,6 +330,8 @@ export function TrainSession() {
   const next = useTrain((s) => s.next);
   const end = useTrain((s) => s.end);
   const done = session.index >= session.ids.length;
+  /** Times the current item was started over; only its first answer counts. */
+  const [round, setRound] = useState(0);
   const item = done ? undefined : items.find((i) => i.id === session.ids[session.index]);
 
   useEffect(() => {
@@ -368,7 +373,13 @@ export function TrainSession() {
           />
         ))}
       </div>
-      {done ? <Summary /> : item ? <Solve key={`${session.index}:${item.id}`} item={item} last={session.index === session.ids.length - 1} onNext={next} /> : null}
+      {done ? <Summary /> : item ? <Solve
+          key={`${session.index}:${item.id}:${round}`}
+          item={item}
+          last={session.index === session.ids.length - 1}
+          onNext={next}
+          onRetry={() => setRound((r) => r + 1)}
+        /> : null}
     </div>
   );
 }

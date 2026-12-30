@@ -1,6 +1,10 @@
 import type { Replay } from '../../hooks/useReplay';
 import { Icon } from '../icons';
 
+/** The "Retry" button beside them: narrow, so all fit in one row on a phone. */
+export const RETRY =
+  'inline-flex items-center justify-center rounded-lg border border-ink-700 px-3 py-2 text-sm text-ink-100 hover:bg-ink-800 pointer-coarse:min-h-11';
+
 /** Back and forward through a finished puzzle's moves. */
 export function StepButtons({ replay }: { replay: Replay }) {
   const btn =

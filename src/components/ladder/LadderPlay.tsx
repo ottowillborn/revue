@@ -12,7 +12,7 @@ import { COMPLETION_POINTS, MISTAKE_MS, clockText, playerMoves, speedBonus, type
 import type { LadderPuzzle } from '../../lib/ladder/types';
 import { Chessboard } from '../Chessboard';
 import { LabelIcon, badgeSvg } from '../labels';
-import { StepButtons, StepHint } from '../train/StepButtons';
+import { RETRY, StepButtons, StepHint } from '../train/StepButtons';
 import { CARD, PRIMARY, SECONDARY } from '../train/shared';
 import { Pips, Unsaved } from './LadderPage';
 
@@ -25,7 +25,8 @@ const squares = (uci: string): Key[] => [uci.slice(0, 2) as Key, uci.slice(2, 4)
 export function LadderPlay({ puzzle, rungs }: { puzzle: LadderPuzzle; rungs: Rung[] }) {
   const user = useAccount((s) => s.user?.id ?? '');
   const finish = useLadder((s) => s.finish);
-  const play = useLadder((s) => s.play);
+  const next = useLadder((s) => s.next);
+  const again = useLadder((s) => s.replay);
   const stop = useLadder((s) => s.stop);
   const flush = useLadder((s) => s.flush);
   const result = useLadder((s) => s.results.get(puzzle.id));
@@ -34,7 +35,9 @@ export function LadderPlay({ puzzle, rungs }: { puzzle: LadderPuzzle; rungs: Run
 
   const steps = useMemo(() => uciLineToSan(puzzle.fen, puzzle.moves), [puzzle]);
   const color = turnOf(steps[0]!.after);
-  const [saved] = useState(() => loadClock(user, puzzle.id));
+  /** Finished before: played again for practice, its first result stays. */
+  const [practice] = useState(() => result !== undefined);
+  const [saved] = useState(() => (practice ? { timeMs: 0, mistakes: 0 } : loadClock(user, puzzle.id)));
   const [phase, setPhase] = useState<Phase>('setup');
   /** Index in `steps` of the move to find. */
   const [step, setStep] = useState(1);
@@ -80,7 +83,7 @@ export function LadderPlay({ puzzle, rungs }: { puzzle: LadderPuzzle; rungs: Run
       const ms = elapsed();
       setTimeMs(ms);
       // The finished puzzle's clock was cleared with its result.
-      if (!c.over) saveClock(user, { puzzleId: puzzle.id, timeMs: Math.round(ms), mistakes: c.mistakes });
+      if (!c.over && !practice) saveClock(user, { puzzleId: puzzle.id, timeMs: Math.round(ms), mistakes: c.mistakes });
     };
     const id = window.setInterval(tick, 250);
     return () => {
@@ -94,7 +97,9 @@ export function LadderPlay({ puzzle, rungs }: { puzzle: LadderPuzzle; rungs: Run
 
   function end(solved: boolean) {
     clock.current.over = true;
-    finish({ solved, timeMs: elapsed(), mistakes: clock.current.mistakes });
+    const time = elapsed();
+    setTimeMs(time);
+    if (!practice) finish({ solved, timeMs: time, mistakes: clock.current.mistakes });
     setPhase(solved ? 'solved' : 'revealed');
   }
 
@@ -144,7 +149,7 @@ export function LadderPlay({ puzzle, rungs }: { puzzle: LadderPuzzle; rungs: Run
     for (let k = step; k < steps.length; k++) later(() => show(k), STEP_MS * (k - step + 1));
   }
 
-  useAdvanceKey(play, finished);
+  useAdvanceKey(next, finished);
 
   // The opponent's first move onwards; a different mate than the listed one ends it instead.
   const other = phase === 'solved' && !steps.some((s) => s.after === fen);
@@ -165,7 +170,7 @@ export function LadderPlay({ puzzle, rungs }: { puzzle: LadderPuzzle; rungs: Run
   const rung = rungs[index]!;
   const number = rung.puzzles.findIndex((p) => p.id === puzzle.id) + 1;
   const total = rungs.reduce((n, r) => n + r.points, 0);
-  const rungDone = finished && rung.done === rung.puzzles.length;
+  const rungDone = finished && !practice && rung.done === rung.puzzles.length;
   const top = rungDone && index === rungs.length - 1;
   const count = playerMoves(puzzle);
   const bonus = speedBonus(puzzle, timeMs, mistakes);
@@ -213,11 +218,17 @@ export function LadderPlay({ puzzle, rungs }: { puzzle: LadderPuzzle; rungs: Run
         <div className={`${CARD} w-full lg:w-80 lg:shrink-0`}>
           <div className="flex items-baseline justify-between gap-3">
             <span className="font-mono text-3xl text-ink-100 tabular" role="timer" aria-label="Time">
-              {clockText(result?.timeMs ?? timeMs)}
+              {clockText((!practice && result?.timeMs) || timeMs)}
             </span>
             {!finished && (
               <span className="text-sm text-ink-400">
-                <span className="font-mono text-ink-100 tabular">{COMPLETION_POINTS + bonus}</span> pts if solved now
+                {practice ? (
+                  'Practice'
+                ) : (
+                  <>
+                    <span className="font-mono text-ink-100 tabular">{COMPLETION_POINTS + bonus}</span> pts if solved now
+                  </>
+                )}
               </span>
             )}
           </div>
@@ -247,8 +258,13 @@ export function LadderPlay({ puzzle, rungs }: { puzzle: LadderPuzzle; rungs: Run
             {finished && result && (
               <div className="enter mt-3 text-sm text-ink-100">
                 <p className="flex items-center gap-2">
-                  <LabelIcon label={result.solved ? 'best' : 'blunder'} title={result.solved ? 'Solved' : 'Not solved'} />
-                  {result.solved ? (
+                  <LabelIcon label={phase === 'solved' ? 'best' : 'blunder'} title={phase === 'solved' ? 'Solved' : 'Not solved'} />
+                  {practice ? (
+                    <span>
+                      {phase === 'solved' ? 'Solved. ' : 'Solution shown. '}Your score stays{' '}
+                      <span className="font-mono tabular">{result.points}</span>
+                    </span>
+                  ) : result.solved ? (
                     <span>
                       <span className="font-mono tabular">+{result.points}</span> points: {COMPLETION_POINTS} for solving,{' '}
                       {result.points - COMPLETION_POINTS} for speed
@@ -279,14 +295,17 @@ export function LadderPlay({ puzzle, rungs }: { puzzle: LadderPuzzle; rungs: Run
           <div className="mt-4 flex flex-wrap gap-2">
             {finished ? (
               <>
-                <button type="button" onClick={play} className={PRIMARY} autoFocus>
+                <button type="button" onClick={next} className={PRIMARY} autoFocus>
                   {top ? 'Finish' : rungDone ? `Rung ${rung.number + 1}` : 'Next'}
+                </button>
+                <button type="button" onClick={() => again(puzzle)} className={RETRY}>
+                  Retry
                 </button>
                 <StepButtons replay={replay} />
               </>
             ) : (
               <button type="button" onClick={reveal} disabled={phase === 'setup'} className={SECONDARY}>
-                Show solution (no points)
+                {practice ? 'Show solution' : 'Show solution (no points)'}
               </button>
             )}
           </div>

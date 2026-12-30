@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useAccount } from '../../store/account';
 import { useTrain, useTrainPlayer } from '../../store/train';
 import { dueItems, dueText, SESSION_SIZE } from '../../lib/train/schedule';
@@ -17,11 +17,21 @@ const KIND_TEXT: Record<TrainKind, { title: string; blurb: string }> = {
   opening: { title: 'Opening slips', blurb: 'Replay your opening and find the move where you went wrong.' },
 };
 
+/** Items listed before "Show all". */
+const RECENT = 12;
+
 function nextDue(items: TrainItem[], now: number): string | null {
   if (!items.length) return null;
   const soonest = items.reduce((a, b) => (b.srs.due < a.srs.due ? b : a));
   return dueText(soonest.srs, now);
 }
+
+/** A session's worth of items to practise ahead of time, soonest due first. */
+const soonest = (items: TrainItem[]) =>
+  [...items]
+    .sort((a, b) => a.srs.due - b.srs.due || (a.srs.lastAt ?? 0) - (b.srs.lastAt ?? 0))
+    .slice(0, SESSION_SIZE)
+    .map((i) => i.id);
 
 function KindCard({ kind, items, primary }: { kind: TrainKind; items: TrainItem[]; primary: boolean }) {
   const start = useTrain((s) => s.start);
@@ -41,10 +51,15 @@ function KindCard({ kind, items, primary }: { kind: TrainKind; items: TrainItem[
       </div>
       <p className="mt-1 text-sm text-ink-400">{text.blurb}</p>
       <div className="mt-auto flex flex-wrap items-center gap-3 pt-3">
-        <button type="button" disabled={!due} onClick={() => start(kind)} className={primary && due ? PRIMARY : SECONDARY}>
-          {due ? `Start ${Math.min(due, SESSION_SIZE)}` : 'Nothing due'}
+        <button
+          type="button"
+          disabled={!own.length}
+          onClick={() => (due ? start(kind) : start(kind, soonest(own)))}
+          className={primary && due ? PRIMARY : SECONDARY}
+        >
+          {due ? `Start ${Math.min(due, SESSION_SIZE)}` : own.length ? `Practise ${Math.min(own.length, SESSION_SIZE)}` : 'Nothing yet'}
         </button>
-        {!due && own.length > 0 && <span className="text-xs text-ink-400">Next {nextDue(own, now)}</span>}
+        {!due && own.length > 0 && <span className="text-xs text-ink-400">Nothing due · next {nextDue(own, now)}</span>}
       </div>
     </section>
   );
@@ -86,9 +101,10 @@ export function TrainPage() {
   const player = useTrainPlayer();
   const own = useMemo(() => items.filter((i) => i.username === player), [items, player]);
   const recent = useMemo(
-    () => [...own].sort((a, b) => b.meta.date.localeCompare(a.meta.date) || b.ply - a.ply).slice(0, 12),
+    () => [...own].sort((a, b) => b.meta.date.localeCompare(a.meta.date) || b.ply - a.ply),
     [own],
   );
+  const [all, setAll] = useState(false);
   const due = useDue().today;
 
   const opening = useLearn((s) => s.opening);
@@ -138,13 +154,20 @@ export function TrainPage() {
           <LearnPicker items={own} />
           {recent.length > 0 && (
             <section className="mt-6" aria-label="Recent puzzles">
-              <h2 className="text-sm font-medium text-ink-300">Recent</h2>
+              <h2 className="text-sm font-medium text-ink-300">{all ? 'All' : 'Recent'}</h2>
               <ul className="mt-2 divide-y divide-ink-800 overflow-hidden rounded-xl border border-ink-700 bg-ink-900">
-                {recent.map((i) => (
+                {(all ? recent : recent.slice(0, RECENT)).map((i) => (
                   <ItemRow key={i.id} item={i} />
                 ))}
               </ul>
-              <p className="mt-2 text-xs text-ink-400">Tap one to practise it now.</p>
+              <div className="mt-2 flex items-center justify-between gap-3 text-xs text-ink-400">
+                <p>Tap one to play it again, any time.</p>
+                {recent.length > RECENT && (
+                  <button type="button" onClick={() => setAll((a) => !a)} className="hover:text-ink-100 pointer-coarse:min-h-11">
+                    {all ? 'Show fewer' : `Show all ${recent.length}`}
+                  </button>
+                )}
+              </div>
             </section>
           )}
         </>

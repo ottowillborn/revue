@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { Side } from '../lib/types';
 import { findOpening, lineId, linesFor, loadLines, type BookLine, type BookOpening } from '../lib/learn/lines';
 import { loadProgress, pickLines, saveProgress, type Progress } from '../lib/learn/progress';
-import { newSchedule, review } from '../lib/train/schedule';
+import { newSchedule, practise } from '../lib/train/schedule';
 import { useAccount, type View } from './account';
 import { useRecent } from './recent';
 import { trainPlayer, useTrain } from './train';
@@ -82,7 +82,7 @@ export const useLearn = create<LearnState>((set, get) => ({
     if (!session || !line || session.results[session.index] !== null) return;
     const now = learnDeps.now();
     const id = lineId(side, line);
-    const updated = { ...progress, [id]: review(progress[id] ?? newSchedule(now), right, now) };
+    const updated = { ...progress, [id]: practise(progress[id] ?? newSchedule(now), right, now) };
     set({ progress: updated, session: { ...session, results: session.results.map((r, i) => (i === session.index ? right : r)) } });
     saveProgress(player(), updated);
   },

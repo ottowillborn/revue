@@ -24,6 +24,12 @@ interface LadderState {
   load: () => Promise<void>;
   /** Opens the next unfinished puzzle; back to the overview when there is none. */
   play: () => void;
+  /** Counts replays, so playing the same puzzle again starts it over. */
+  round: number;
+  /** Opens a finished puzzle again, for practice: its first result stays. */
+  replay: (puzzle: LadderPuzzle) => void;
+  /** On to the puzzle after this one, finished or not. */
+  next: () => void;
   stop: () => void;
   /** Records the current puzzle's result. Only the first one counts. */
   finish: (r: { solved: boolean; timeMs: number; mistakes: number }) => void;
@@ -58,6 +64,7 @@ let sending: Promise<void> = Promise.resolve();
 
 export const useLadder = create<LadderState>((set, get) => ({
   puzzles: [],
+  round: 0,
   ...EMPTY,
 
   async load() {
@@ -87,6 +94,18 @@ export const useLadder = create<LadderState>((set, get) => ({
   play() {
     if (get().status !== 'ready') return;
     set({ playing: nextPuzzle(get().puzzles, get().results) });
+  },
+
+  replay(puzzle) {
+    if (get().results.has(puzzle.id)) set({ playing: puzzle, round: get().round + 1 });
+  },
+
+  next() {
+    const { puzzles, results, playing } = get();
+    const after = puzzles[puzzles.findIndex((p) => p.id === playing?.id) + 1];
+    if (after && results.has(after.id)) get().replay(after);
+    else if (after) get().play();
+    else set({ playing: null });
   },
 
   stop() {

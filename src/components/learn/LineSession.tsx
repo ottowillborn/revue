@@ -10,7 +10,7 @@ import { Chessboard } from '../Chessboard';
 import { LABEL_META, LabelIcon } from '../labels';
 import { dueText } from '../../lib/train/schedule';
 import { NextUp } from '../train/NextUp';
-import { StepButtons } from '../train/StepButtons';
+import { RETRY, StepButtons } from '../train/StepButtons';
 import { CARD, PRIMARY, SECONDARY } from '../train/shared';
 import { numbered } from './text';
 
@@ -37,6 +37,9 @@ function PlayLine({ line, isNew, last }: { line: BookLine; isNew: boolean; last:
   const [missed, setMissed] = useState(false);
   const timer = useRef(0);
   useEffect(() => () => clearTimeout(timer.current), []);
+
+  /** The result that counts: the first time through. */
+  const counted = useLearn((s) => s.session?.results[s.session.index] ?? null);
 
   const color = side === 'w' ? 'white' : 'black';
   const done = ply === steps.length;
@@ -116,9 +119,13 @@ function PlayLine({ line, isNew, last }: { line: BookLine; isNew: boolean; last:
   const status = done
     ? mode === 'watch'
       ? 'Play the same moves without the arrows.'
-      : missed
-        ? 'You missed a move, so it comes back tomorrow.'
-        : 'No mistakes. It comes back later to keep it fresh.'
+      : counted === false
+        ? missed
+          ? 'You missed a move, so it comes back tomorrow.'
+          : 'No mistakes this time. It still comes back tomorrow.'
+        : missed
+          ? 'You missed a move. Your first try is the one that counts.'
+          : 'No mistakes. It comes back later to keep it fresh.'
     : mine
       ? 'Your move'
       : 'The app answers…';
@@ -173,6 +180,11 @@ function PlayLine({ line, isNew, last }: { line: BookLine; isNew: boolean; last:
               <button key={mode} type="button" onClick={advance} className={PRIMARY} autoFocus>
                 {mode === 'watch' ? 'Start' : last ? 'Finish' : 'Next line'}
               </button>
+              {mode === 'recall' && (
+                <button type="button" onClick={recall} className={RETRY}>
+                  Retry
+                </button>
+              )}
               <StepButtons replay={replay} />
             </>
           ) : mode === 'watch' ? (

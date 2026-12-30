@@ -1,4 +1,5 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { Icon } from '../icons';
 import { useLadder } from '../../store/ladder';
 import { COMPLETION_POINTS, MAX_POINTS, MISTAKE_MS, RUNG_SIZE, SPEED_POINTS, rungs, type Rung } from '../../lib/ladder/score';
 import { LABEL_META } from '../labels';
@@ -24,6 +25,8 @@ export function Pips({ rung, current }: { rung: Rung; current?: string }) {
 }
 
 function RungRow({ rung, current }: { rung: Rung; current: boolean }) {
+  const [open, setOpen] = useState(false);
+  const replay = useLadder((s) => s.replay);
   const locked = !current && rung.done === 0;
   const ratings = rung.puzzles.map((p) => p.rating);
   return (
@@ -49,6 +52,38 @@ function RungRow({ rung, current }: { rung: Rung; current: boolean }) {
       <div className="mt-2">
         <Pips rung={rung} />
       </div>
+      {rung.done > 0 && (
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          className="mt-1.5 flex items-center gap-1 rounded-md py-1 text-xs text-ink-400 hover:text-ink-100 pointer-coarse:min-h-11"
+        >
+          <Icon name="refresh" className="h-3.5 w-3.5" />
+          {open ? 'Hide puzzles' : 'Replay puzzles'}
+        </button>
+      )}
+      {open && (
+        <div className="enter mt-1 grid grid-cols-5 gap-1.5 sm:grid-cols-10" role="group" aria-label={`Replay rung ${rung.number}`}>
+          {rung.puzzles.map((p, k) => {
+            const r = rung.results[k];
+            return (
+              <button
+                key={p.id}
+                type="button"
+                disabled={!r}
+                onClick={() => replay(p)}
+                aria-label={r ? `Replay puzzle ${k + 1}, ${r.solved ? `solved for ${r.points} points` : 'not solved'}` : `Puzzle ${k + 1}, not played yet`}
+                title={r ? (r.solved ? `${r.points} points` : 'Not solved') : 'Not played yet'}
+                className="h-9 rounded-md border border-ink-700 font-mono text-sm tabular hover:bg-ink-800 disabled:opacity-40 disabled:hover:bg-transparent pointer-coarse:h-11"
+                style={r ? { color: LABEL_META[r.solved ? 'best' : 'blunder'].color } : undefined}
+              >
+                {k + 1}
+              </button>
+            );
+          })}
+        </div>
+      )}
       <span className="sr-only">
         {rung.done} of {rung.puzzles.length} done
       </span>
@@ -75,6 +110,7 @@ export function LadderPage() {
   const flush = useLadder((s) => s.flush);
   const playing = useLadder((s) => s.playing);
   const play = useLadder((s) => s.play);
+  const round = useLadder((s) => s.round);
   const stop = useLadder((s) => s.stop);
   const all = useMemo(() => rungs(puzzles, results), [puzzles, results]);
 
@@ -86,7 +122,7 @@ export function LadderPage() {
   if (playing)
     return (
       <div key="play" className="enter-fade">
-        <LadderPlay key={playing.id} puzzle={playing} rungs={all} />
+        <LadderPlay key={`${playing.id}:${round}`} puzzle={playing} rungs={all} />
       </div>
     );
 
@@ -99,7 +135,7 @@ export function LadderPage() {
       <h1 className="text-2xl font-semibold tracking-tight">Puzzle ladder</h1>
       <p className="mt-0.5 max-w-2xl text-sm text-ink-400">
         {RUNG_SIZE} puzzles a rung, each rung harder than the last. Solving one earns {COMPLETION_POINTS} points, plus up to{' '}
-        {SPEED_POINTS} for speed. A wrong move adds {MISTAKE_MS / 1000} seconds; seeing the solution earns nothing.
+        {SPEED_POINTS} for speed. A wrong move adds {MISTAKE_MS / 1000} seconds; seeing the solution earns nothing. Finished puzzles can be replayed; the first score stays.
       </p>
 
       {status === 'error' ? (

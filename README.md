@@ -118,6 +118,9 @@ the WASM by name). No other Stockfish build is shipped.
   on games played since your last visits that you haven't opened, accuracy
   tinted when it is 3+ points above or below your average, the number due on
   the Train icon, and a day streak for training (kept in this browser).
+- **Replay:** a finished puzzle can be retried at once, and played again any time
+  from Train's list or a ladder rung. The first ladder score stays, and practising
+  before an item is due only changes its schedule if you miss it.
 - **Step through a finished puzzle:** ‹ › or ← → go back and forward through its
   moves (Train, opening lines and the ladder).
 - **Move sounds:** synthesized in the browser; Settings turns them off.
