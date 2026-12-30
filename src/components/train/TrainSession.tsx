@@ -1,0 +1,363 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { DrawShape } from '@lichess-org/chessground/draw';
+import type { Key } from '@lichess-org/chessground/types';
+import { useTrain } from '../../store/train';
+import { inCheck, legalDests, playFromTo, uciLineToSan } from '../../lib/chessutil';
+import { isAccepted } from '../../lib/train/extract';
+import { dueItems } from '../../lib/train/schedule';
+import type { TrainItem, TrainMove } from '../../lib/train/types';
+import { Chessboard } from '../Chessboard';
+import { LABEL_META, LabelIcon, badgeSvg } from '../labels';
+import { CARD, PRIMARY, SECONDARY, gameLine, moveNo } from './shared';
+
+type Phase = 'intro' | 'solve' | 'wrong' | 'solved' | 'revealed';
+
+const STEP_MS = 550;
+
+function useKey(handler: () => void, active: boolean) {
+  const ref = useRef(handler);
+  ref.current = handler;
+  useEffect(() => {
+    if (!active) return;
+    function onKey(e: KeyboardEvent) {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      ref.current();
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [active]);
+}
+
+const orient = (item: TrainItem) => (item.side === 'w' ? 'white' : 'black');
+const turnColor = (fen: string) => (fen.split(' ')[1] === 'b' ? 'black' : 'white');
+const lineText = (line: TrainMove[]) => line.map((m) => m.san).join(' ');
+
+function Solve({ item, last, onNext }: { item: TrainItem; last: boolean; onNext: () => void }) {
+  const answer = useTrain((s) => s.answer);
+  const opening = item.kind === 'opening';
+  const [phase, setPhase] = useState<Phase>(opening && item.setup?.length ? 'intro' : 'solve');
+  const [fen, setFen] = useState(opening && item.setup?.length ? item.startFen! : item.fen);
+  const startMove = useMemo(() => {
+    const u = item.prev?.uci ?? item.setup?.[item.setup.length - 1]?.uci;
+    return u ? [u.slice(0, 2) as Key, u.slice(2, 4) as Key] : undefined;
+  }, [item]);
+  const [lastMove, setLastMove] = useState<Key[] | undefined>(opening && item.setup?.length ? undefined : startMove);
+  const [badge, setBadge] = useState<{ sq: Key; svg: string } | null>(null);
+  const [arrow, setArrow] = useState<TrainMove | null>(null);
+  const [tried, setTried] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const timers = useRef<number[]>([]);
+
+  const clear = () => {
+    for (const t of timers.current) clearTimeout(t);
+    timers.current = [];
+  };
+  useEffect(() => clear, []);
+
+  /** Plays `moves` from `from` one at a time, then calls `done`. */
+  const play = useCallback((from: string, moves: TrainMove[], delay: number, done?: () => void) => {
+    const steps = uciLineToSan(from, moves.map((m) => m.uci));
+    steps.forEach((s, k) => {
+      timers.current.push(
+        window.setTimeout(() => {
+          setFen(s.after);
+          setLastMove([s.uci.slice(0, 2) as Key, s.uci.slice(2, 4) as Key]);
+        }, delay * (k + 1)),
+      );
+    });
+    timers.current.push(window.setTimeout(() => done?.(), delay * (steps.length + 1) - delay / 2));
+  }, []);
+
+  const skipIntro = useCallback(() => {
+    clear();
+    setFen(item.fen);
+    setLastMove(startMove);
+    setPhase('solve');
+  }, [item, startMove]);
+
+  // Opening drill: replay the game's moves up to the position.
+  useEffect(() => {
+    if (phase !== 'intro') return;
+    const setup = item.setup ?? [];
+    play(item.startFen!, setup, Math.max(120, Math.min(400, 3000 / setup.length)), skipIntro);
+    return clear;
+    // Runs once per item.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const followUp = (from: string, moves: TrainMove[]) => play(from, moves, STEP_MS);
+
+  function onMove(orig: Key, dest: Key) {
+    if (phase !== 'solve' && phase !== 'wrong') return;
+    clear();
+    const promo = item.accept.find((a) => a.length === 5 && a.startsWith(orig + dest))?.[4] ?? 'q';
+    const mv = playFromTo(item.fen, orig, dest, promo);
+    if (!mv) return;
+    setFen(mv.after);
+    setLastMove([orig, dest]);
+    if (isAccepted(item, mv.uci)) {
+      if (!failed) answer(true);
+      setPhase('solved');
+      setTried(mv.san);
+      setBadge({ sq: dest, svg: badgeSvg(opening && item.reason === 'left-book' && mv.uci !== item.best.uci ? 'book' : 'best') });
+      if (mv.uci === item.line[0]?.uci) followUp(mv.after, item.line.slice(1, 3));
+      return;
+    }
+    if (!failed) answer(false);
+    setFailed(true);
+    setPhase('wrong');
+    setTried(mv.san);
+    setBadge({ sq: dest, svg: badgeSvg('blunder') });
+    timers.current.push(
+      window.setTimeout(() => {
+        setFen(item.fen);
+        setLastMove(startMove);
+        setBadge(null);
+      }, 900),
+    );
+  }
+
+  function reveal() {
+    clear();
+    if (!failed) answer(false);
+    setFailed(true);
+    setPhase('revealed');
+    setFen(item.fen);
+    setLastMove(startMove);
+    setBadge(null);
+    setArrow(item.best);
+    timers.current.push(
+      window.setTimeout(() => {
+        setArrow(null);
+        const line = item.line[0]?.uci === item.best.uci ? item.line.slice(0, 3) : [item.best];
+        followUp(item.fen, line);
+      }, 700),
+    );
+  }
+
+  const finished = phase === 'solved' || phase === 'revealed';
+  useKey(onNext, finished);
+
+  const dests = useMemo(() => (phase === 'solve' || phase === 'wrong' ? legalDests(item.fen) : undefined), [phase, item.fen]);
+  const shapes = useMemo<DrawShape[]>(() => {
+    const out: DrawShape[] = [];
+    if (arrow) out.push({ orig: arrow.uci.slice(0, 2) as Key, dest: arrow.uci.slice(2, 4) as Key, brush: 'pmBest' });
+    if (badge && fen !== item.fen) out.push({ orig: badge.sq, customSvg: { html: badge.svg } });
+    return out;
+  }, [arrow, badge, fen, item.fen]);
+  const check = useMemo(() => inCheck(fen), [fen]);
+
+  const prompt =
+    phase === 'intro'
+      ? 'Replaying your opening…'
+      : opening && item.reason === 'left-book'
+        ? 'Find the book move'
+        : 'Find the best move';
+  const toMove = item.side === 'w' ? 'White' : 'Black';
+  const meta = LABEL_META[item.label];
+
+  return (
+    <div className="mt-3 flex flex-col gap-4 lg:flex-row lg:items-start">
+      <div className="mx-auto w-full max-w-[max(280px,calc(100svh-230px))] lg:mx-0 lg:max-w-[min(600px,calc(100svh-150px))] lg:flex-1">
+        <div className="board-square overflow-hidden rounded-[3px] shadow-[0_6px_30px_rgba(0,0,0,0.45)]">
+          <Chessboard
+            fen={fen}
+            orientation={orient(item)}
+            turnColor={turnColor(fen)}
+            lastMove={lastMove}
+            check={check}
+            dests={dests}
+            movableColor={orient(item)}
+            shapes={shapes}
+            animate
+            onMove={onMove}
+          />
+        </div>
+      </div>
+
+      <div className={`${CARD} w-full lg:w-80 lg:shrink-0`} aria-live="polite">
+        <p className="text-xs text-ink-400">
+          {opening && item.meta.family ? `${item.meta.family} · ` : ''}
+          {gameLine(item)}
+        </p>
+        <h2 className="mt-1 text-lg font-medium">{prompt}</h2>
+        <p className="text-sm text-ink-400">
+          {toMove} to move · move <span className="font-mono tabular">{Math.ceil(item.ply / 2)}</span>
+        </p>
+
+        {phase === 'wrong' && (
+          <p className="mt-3 flex items-center gap-2 text-sm text-ink-100">
+            <LabelIcon label="blunder" title="Wrong" />
+            <span>
+              <span className="font-mono tabular">{tried}</span> isn’t it. Try again.
+            </span>
+          </p>
+        )}
+        {phase === 'solved' && (
+          <p className="mt-3 flex items-center gap-2 text-sm text-ink-100">
+            <LabelIcon label={opening && item.reason === 'left-book' && tried !== item.best.san ? 'book' : 'best'} title="Right" />
+            <span>
+              <span className="font-mono tabular">{tried}</span> is right{failed ? '.' : ' — first try.'}
+            </span>
+          </p>
+        )}
+        {phase === 'revealed' && (
+          <p className="mt-3 flex items-center gap-2 text-sm text-ink-100">
+            <LabelIcon label="best" title="Solution" />
+            <span>
+              Solution: <span className="font-mono tabular">{item.best.san}</span>
+            </span>
+          </p>
+        )}
+
+        {finished && (
+          <dl className="mt-3 space-y-1.5 text-sm">
+            <div className="flex items-center gap-2">
+              <dt className="text-ink-400">In the game</dt>
+              <dd className="flex items-center gap-1.5">
+                <LabelIcon label={item.label} size={16} />
+                <span className="font-mono tabular text-ink-100">{item.played.san}</span>
+                <span className="text-xs" style={{ color: meta.color }}>
+                  {meta.name}
+                </span>
+              </dd>
+            </div>
+            {item.line.length > 1 && (
+              <div className="flex gap-2">
+                <dt className="shrink-0 text-ink-400">Best line</dt>
+                <dd className="min-w-0 break-words font-mono text-ink-100 tabular">{lineText(item.line)}</dd>
+              </div>
+            )}
+          </dl>
+        )}
+
+        <div className="mt-4 flex flex-wrap gap-2">
+          {phase === 'intro' && (
+            <button type="button" onClick={skipIntro} className={SECONDARY}>
+              Skip
+            </button>
+          )}
+          {(phase === 'solve' || phase === 'wrong') && (
+            <button type="button" onClick={reveal} className={SECONDARY}>
+              Show solution
+            </button>
+          )}
+          {finished && (
+            <button type="button" onClick={onNext} className={PRIMARY} autoFocus>
+              {last ? 'Finish' : 'Next'}
+            </button>
+          )}
+        </div>
+        {finished && <p className="mt-2 hidden text-xs text-ink-400 pointer-fine:block">Enter or Space for next</p>}
+      </div>
+    </div>
+  );
+}
+
+function Summary() {
+  const session = useTrain((s) => s.session)!;
+  const items = useTrain((s) => s.items);
+  const end = useTrain((s) => s.end);
+  const start = useTrain((s) => s.start);
+  const right = session.results.filter(Boolean).length;
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const more = dueItems(
+    items.filter((i) => i.username === byId.get(session.ids[0]!)?.username),
+    Date.now(),
+    session.kind,
+  ).length;
+  useKey(end, true);
+  return (
+    <div className={`${CARD} mt-3 max-w-xl`}>
+      <h2 className="text-lg font-medium">Session complete</h2>
+      <p className="mt-0.5 text-sm text-ink-400">
+        <span className="font-mono text-ink-100 tabular">
+          {right} / {session.ids.length}
+        </span>{' '}
+        right first time. Missed ones come back tomorrow; right ones in 1, 3, 7, then 21 days.
+      </p>
+      <ul className="mt-3 space-y-1.5">
+        {session.ids.map((id, k) => {
+          const it = byId.get(id);
+          if (!it) return null;
+          return (
+            <li key={id} className="flex items-center gap-2 text-sm">
+              <LabelIcon label={session.results[k] ? 'best' : 'blunder'} size={16} title={session.results[k] ? 'Right' : 'Missed'} />
+              <span className="font-mono text-ink-100 tabular">
+                {moveNo(it)}
+                {it.best.san}
+              </span>
+              <span className="min-w-0 truncate text-xs text-ink-400">{gameLine(it)}</span>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <button type="button" onClick={end} className={PRIMARY} autoFocus>
+          Back to Train
+        </button>
+        {more > 0 && (
+          <button type="button" onClick={() => start(session.kind)} className={SECONDARY}>
+            Another session
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function TrainSession() {
+  const session = useTrain((s) => s.session)!;
+  const items = useTrain((s) => s.items);
+  const next = useTrain((s) => s.next);
+  const end = useTrain((s) => s.end);
+  const done = session.index >= session.ids.length;
+  const item = done ? undefined : items.find((i) => i.id === session.ids[session.index]);
+
+  useEffect(() => {
+    if (!done && !item) next();
+  }, [done, item, next]);
+
+  const answered = session.results.filter((r) => r !== null).length;
+  return (
+    <div className="mx-auto w-full max-w-5xl px-4 py-4 sm:py-6">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-xl font-semibold tracking-tight">{session.kind === 'puzzle' ? 'Puzzles' : 'Openings'}</h1>
+          <p className="text-xs text-ink-400">
+            <span className="font-mono tabular" aria-label="Progress">
+              {Math.min(session.index + 1, session.ids.length)} / {session.ids.length}
+            </span>
+            {answered > 0 && (
+              <>
+                {' · '}
+                <span className="font-mono tabular">{session.results.filter(Boolean).length}</span> right
+              </>
+            )}
+          </p>
+        </div>
+        {!done && (
+          <button type="button" onClick={end} className={SECONDARY}>
+            End
+          </button>
+        )}
+      </div>
+      <div className="mt-2 flex gap-1" aria-hidden>
+        {session.ids.map((id, k) => (
+          <span
+            key={id}
+            className={`h-1 flex-1 rounded-full ${k === session.index && session.results[k] === null ? 'bg-ink-600' : 'bg-ink-800'}`}
+            style={
+              session.results[k] === null ? undefined : { background: LABEL_META[session.results[k] ? 'best' : 'blunder'].color }
+            }
+          />
+        ))}
+      </div>
+      {done ? <Summary /> : item ? <Solve key={`${session.index}:${item.id}`} item={item} last={session.index === session.ids.length - 1} onNext={next} /> : null}
+    </div>
+  );
+}

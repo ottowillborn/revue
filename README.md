@@ -63,6 +63,13 @@ the WASM by name). No other Stockfish build is shipped.
   blunders you get the position before the move. Your move is checked live and
   accepted if it loses less than 5 win-percentage points. Hint (highlights the
   piece), Show answer, Next mistake.
+- **Train:** each listed game's quick pass (and a finished full review) turns
+  the listed player's mistakes, misses and blunders into puzzles, and their
+  first slip in the opening (leaving the book, or losing a mistake's worth in
+  the first 12 moves) into a drill. Find the best (or book) move, or show the
+  solution; the line then plays on. Leitner spaced repetition: wrong comes back
+  tomorrow, right in 1, 3, 7, then 21 days; sessions of up to 10 due items.
+  Kept in this browser's IndexedDB (`revue-train`), with or without an account.
 - **Explore:** drag any legal move to branch a side line with a live
   evaluation. **Back to game** (or Esc) returns.
 - **Keys** (review screen; `?` lists them): ← → step · Home/End first/last ·
