@@ -14,6 +14,7 @@ import { Landing } from './components/Landing';
 import { useAccount } from './store/account';
 import './store/train';
 import { TrainPage } from './components/train/TrainPage';
+import { LadderPage } from './components/ladder/LadderPage';
 
 export default function App() {
   const game = useGame((s) => s.game);
@@ -27,6 +28,8 @@ export default function App() {
   const back = () => (game ? closeGame() : setView('home'));
   const page = view === 'train' ? (
     <TrainPage />
+  ) : view === 'ladder' && status === 'signedIn' ? (
+    <LadderPage />
   ) : !accounts ? (
     <ImportView />
   ) : view === 'analyze' ? (
@@ -39,7 +42,7 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="flex min-h-screen flex-col">
-        <header className="sticky top-0 z-40 flex items-center justify-between border-b border-ink-800 bg-ink-950/90 px-4 py-2.5 backdrop-blur pointer-coarse:py-1 short:py-1">
+        <header className="sticky top-0 z-40 flex items-center justify-between border-b border-ink-800 bg-ink-950/90 px-3 py-2.5 backdrop-blur sm:px-4 pointer-coarse:py-1 short:py-1">
           <div className="flex min-w-0 shrink-0 items-center gap-1 whitespace-nowrap">
             {(game || view !== 'home') && (
               <button
@@ -54,19 +57,19 @@ export default function App() {
             )}
             <button type="button" onClick={goHome} className="flex items-center gap-2 pointer-coarse:min-h-11" aria-label="ReVue: home">
               <img src="/favicon.svg" alt="" className="h-6 w-6" />
-              <span className="hidden font-semibold tracking-tight min-[380px]:inline">ReVue</span>
+              <span className={`hidden font-semibold tracking-tight ${status === 'signedIn' ? 'sm:inline' : 'min-[380px]:inline'}`}>ReVue</span>
             </button>
             {/* In the sticky header, so it's always visible without covering content. */}
             <span className="ml-1 shrink-0 font-mono text-[11px] text-ink-400 tabular sm:ml-1.5">v{__APP_VERSION__}</span>
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center sm:gap-1">
             <OfflineBadge />
             {accounts && (
               <button
                 type="button"
                 onClick={() => setView('analyze')}
                 aria-current={!game && view === 'analyze' ? 'page' : undefined}
-                className="whitespace-nowrap rounded-md px-2 py-1.5 text-sm text-ink-300 hover:bg-ink-800 hover:text-ink-100 aria-[current=page]:text-ink-100 pointer-coarse:min-h-11 sm:px-3"
+                className="whitespace-nowrap rounded-md px-1.5 py-1.5 text-sm text-ink-300 hover:bg-ink-800 hover:text-ink-100 aria-[current=page]:text-ink-100 pointer-coarse:min-h-11 sm:px-3"
               >
                 Analyze
               </button>
@@ -75,10 +78,20 @@ export default function App() {
               type="button"
               onClick={() => setView('train')}
               aria-current={!game && view === 'train' ? 'page' : undefined}
-              className="whitespace-nowrap rounded-md px-2 py-1.5 text-sm text-ink-300 hover:bg-ink-800 hover:text-ink-100 aria-[current=page]:text-ink-100 pointer-coarse:min-h-11 sm:px-3"
+              className="whitespace-nowrap rounded-md px-1.5 py-1.5 text-sm text-ink-300 hover:bg-ink-800 hover:text-ink-100 aria-[current=page]:text-ink-100 pointer-coarse:min-h-11 sm:px-3"
             >
               Train
             </button>
+            {status === 'signedIn' && (
+              <button
+                type="button"
+                onClick={() => setView('ladder')}
+                aria-current={!game && view === 'ladder' ? 'page' : undefined}
+                className="whitespace-nowrap rounded-md px-1.5 py-1.5 text-sm text-ink-300 hover:bg-ink-800 hover:text-ink-100 aria-[current=page]:text-ink-100 pointer-coarse:min-h-11 sm:px-3"
+              >
+                Ladder
+              </button>
+            )}
             <AccountMenu />
             <Settings />
           </div>

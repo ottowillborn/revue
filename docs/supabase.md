@@ -14,6 +14,10 @@ project configured the app works as before and the account UI stays hidden.
    detail columns to `game_stats` (clock use, accuracy per phase, blunder move
    numbers). Existing projects run just this step; older rows keep working and
    are re-saved with the new fields when their game is next listed.
+4. **SQL Editor → New query** again: paste
+   `supabase/migrations/0003_ladder.sql` and run it. It creates
+   `ladder_results` (one final row per finished ladder puzzle), private to
+   each user. Until it is run, the Ladder page says it couldn't load.
 
 ## 2. Auth settings
 

@@ -11,7 +11,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
-    "build:book": "node scripts/build-book.mjs"
+    "build:book": "node scripts/build-book.mjs",
+    "build:ladder": "node scripts/build-ladder.mjs"
   },
   "license": "GPL-3.0-or-later",
   "type": "module",

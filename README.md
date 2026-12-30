@@ -78,6 +78,13 @@ the WASM by name). No other Stockfish build is shipped.
   solution; the line then plays on. Leitner spaced repetition: wrong comes back
   tomorrow, right in 1, 3, 7, then 21 days; sessions of up to 10 due items.
   Kept in this browser's IndexedDB (`revue-train`), with or without an account.
+- **Ladder (signed in only):** 250 puzzles from the Lichess database, not from
+  anyone's games, in 25 rungs of 10 from easy to hard. Solving one earns 100
+  points plus up to 100 for speed: the full bonus within 5 seconds per move to
+  find, none after 60. A wrong move adds 10 seconds; showing the solution
+  earns 0 and moves on. Each puzzle counts once. Results are saved to the
+  account; one that can't be sent waits in `localStorage` and is retried, and
+  the clock of an unfinished puzzle survives leaving or reloading.
 - **Explore:** drag any legal move to branch a side line with a live
   evaluation. **Back to game** (or Esc) returns.
 - **Keys** (review screen; `?` lists them): ← → step · Home/End first/last ·
@@ -128,6 +135,7 @@ src/
     chesscom.ts     Chess.com public API: archives → recent standard games
     stats.ts        per-game player stats, DB rows, trend/mistake/opening aggregates
     supabase.ts     Supabase client (null when not configured)
+    ladder/         puzzle ladder: points, rungs, unsent results
     review/         win%, accuracy, SEE, labels, opening book, explanations
   engine/
     uci.ts          typed UCI wrapper (handshake, one search per engine, stop→bestmove)
@@ -141,6 +149,7 @@ src/
                   account (auth, linked username, stats sync)
   components/     React UI; Chessboard.tsx is a thin chessground wrapper
   data/openings.json   built from lichess-org/chess-openings (CC0)
+  data/ladder.json     picked from the Lichess puzzle database (CC0)
 ```
 
 - **Engine.** Workers load `/engine/stockfish-19-lite-single.js` directly
@@ -200,11 +209,15 @@ node scripts/record-engine.mjs game.pgn src/test/fixtures/morphy-uci.json 16 150
 Node: it checks the Qb8+ position (mate in 2 with b3b8).
 
 To rebuild the opening book: `npm run build:book` (downloads the TSVs once).
+`npm run build:ladder` picks the ladder's puzzles again from the Lichess dump on
+stdin (command in `scripts/build-ladder.mjs`); progress is keyed by puzzle id, so this changes the ladder for
+players already on it.
 
 ## Licence
 
 GPL-3.0-or-later (see `LICENSE`), as required by Stockfish and chessground.
-The opening names come from lichess-org/chess-openings (CC0).
+The opening names come from lichess-org/chess-openings (CC0) and the ladder's puzzles from the Lichess
+puzzle database (CC0).
 
 - **Pieces:** only cburnett, as shipped inside `@lichess-org/chessground`
   (Colin M.L. Burnett, GPLv2+ / CC BY-SA 3.0, compatible with this GPL-3.0

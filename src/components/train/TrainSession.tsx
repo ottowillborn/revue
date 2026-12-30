@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DrawShape } from '@lichess-org/chessground/draw';
 import type { Key } from '@lichess-org/chessground/types';
 import { useTrain } from '../../store/train';
+import { useAdvanceKey } from '../../hooks/useAdvanceKey';
 import { inCheck, legalDests, playFromTo, uciLineToSan } from '../../lib/chessutil';
 import { isAccepted } from '../../lib/train/extract';
 import { dueItems } from '../../lib/train/schedule';
@@ -13,24 +14,6 @@ import { CARD, PRIMARY, SECONDARY, gameLine, moveNo } from './shared';
 type Phase = 'intro' | 'solve' | 'wrong' | 'solved' | 'revealed';
 
 const STEP_MS = 550;
-
-function useKey(handler: () => void, active: boolean) {
-  const ref = useRef(handler);
-  ref.current = handler;
-  useEffect(() => {
-    if (!active) return;
-    function onKey(e: KeyboardEvent) {
-      const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
-      if (e.key !== 'Enter' && e.key !== ' ') return;
-      e.preventDefault();
-      ref.current();
-    }
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [active]);
-}
 
 const orient = (item: TrainItem) => (item.side === 'w' ? 'white' : 'black');
 const turnColor = (fen: string) => (fen.split(' ')[1] === 'b' ? 'black' : 'white');
@@ -140,7 +123,7 @@ function Solve({ item, last, onNext }: { item: TrainItem; last: boolean; onNext:
   }
 
   const finished = phase === 'solved' || phase === 'revealed';
-  useKey(onNext, finished);
+  useAdvanceKey(onNext, finished);
 
   const dests = useMemo(() => (phase === 'solve' || phase === 'wrong' ? legalDests(item.fen) : undefined), [phase, item.fen]);
   const shapes = useMemo<DrawShape[]>(() => {
@@ -270,7 +253,7 @@ function Summary() {
     Date.now(),
     session.kind,
   ).length;
-  useKey(end, true);
+  useAdvanceKey(end, true);
   return (
     <div className={`${CARD} mt-3 max-w-xl`}>
       <h2 className="text-lg font-medium">Session complete</h2>

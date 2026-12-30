@@ -28,6 +28,7 @@ import { TimeManagement } from './stats/TimeManagement';
 import { Splits } from './stats/Splits';
 import { Patterns } from './stats/Patterns';
 import { TrainCard } from './train/TrainCard';
+import { LadderCard } from './ladder/LadderCard';
 
 // ---------------------------------------------------------------------------
 
@@ -497,7 +498,10 @@ export function Dashboard() {
 
       <div className="mt-5 space-y-4">
         <SyncStatus chesscom={chesscom} />
-        <TrainCard />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <TrainCard />
+          <LadderCard />
+        </div>
         {stats.length > 0 && (
           <div className="flex flex-wrap gap-2">
             <Chips
