@@ -10,6 +10,8 @@ import type { EnginePool } from '../engine/pool';
 import type { EngineSettings, PositionEval } from '../engine/types';
 import { useGame } from './game';
 import { useAnalysis } from './analysis';
+import { useUi } from './ui';
+import { useRetry } from './retry';
 import { summarizeGame, type GameStat } from '../lib/stats';
 import { localRecentGame } from '../lib/saved';
 import { saveOpened, saveSavedList, savedGamesFor, useSaved } from './saved';
@@ -248,8 +250,10 @@ useGame.subscribe((s, prev) => {
 });
 
 // ---------------------------------------------------------------------------
-// Background queue: one game at a time, newest first, only while no game is
-// open (the open review owns the engine pool). Two passes per game:
+// Background queue: one game at a time, newest first, whenever the engine is
+// free: no game open, or the open game's review is finished and the player
+// isn't exploring a side line or retrying (those use the live engine and
+// should get the CPU). Two passes per game:
 //  1. quick: QUICK_SETTINGS, for the list's accuracy. Always first: a newly
 //     listed game preempts any full review in progress.
 //  2. full: the user's engine settings, so the evaluations are cached and
@@ -359,7 +363,7 @@ export function pump() {
   looping = my;
   void (async () => {
     try {
-      while (my === token && !useGame.getState().game) {
+      while (my === token && engineFree()) {
         const job = nextJob(useRecent.getState().entries, fullAllowed());
         if (!job) return;
         await (job.kind === 'quick' ? analyzeEntry(job.entry, my) : reviewEntry(job.entry, my));
@@ -390,14 +394,39 @@ export function pause() {
   }));
 }
 
+/**
+ * True when the background queue may use the engine pool: no game is open, or
+ * the open game's own review is finished and nothing interactive is running.
+ */
+export function engineFree(): boolean {
+  const { game } = useGame.getState();
+  if (!game) return true;
+  const a = useAnalysis.getState();
+  const reviewed = a.gameKey === game.key && (a.status === 'done' || a.status === 'error');
+  return reviewed && !useUi.getState().sideline && !useRetry.getState().active;
+}
+
 const resume = () => {
-  if (!useGame.getState().game && useRecent.getState().entries.length) pump();
+  if (engineFree() && useRecent.getState().entries.length) pump();
 };
 
-// Opening a game hands the pool to the full review; closing it resumes the list.
+/** Pauses or resumes the queue when the engine's availability changes. */
+const follow = () => {
+  if (!engineFree()) {
+    if (active) pause();
+  } else resume();
+};
+
+// Opening a game hands the pool to its review; the list resumes once that
+// review is done (or the game is closed).
 useGame.subscribe((s, prev) => {
-  if (s.game && !prev.game) pause();
-  else if (!s.game && prev.game && useRecent.getState().entries.length) pump();
+  if (s.game !== prev.game) follow();
+});
+useUi.subscribe((s, prev) => {
+  if (!!s.sideline !== !!prev.sideline) follow();
+});
+useRetry.subscribe((s, prev) => {
+  if (s.active !== prev.active) follow();
 });
 
 useAnalysis.subscribe((s, prev) => {
@@ -413,6 +442,7 @@ useAnalysis.subscribe((s, prev) => {
     if (!s.backgroundReview && active?.kind === 'full') pause();
     resume();
   }
+  if (s.status !== prev.status || s.gameKey !== prev.gameKey) follow();
   // A game reviewed in the foreground is just as ready.
   if (s.status === 'done' && prev.status !== 'done' && s.gameKey) {
     const hit = useRecent.getState().entries.find((e) => e.game?.key === s.gameKey && e.full !== 'done');

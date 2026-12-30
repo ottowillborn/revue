@@ -7,6 +7,7 @@ import type { RecentGame } from '../lib/chesscom';
 import { loadReview, reviewCacheKey } from '../engine/cache';
 import { nextJob, recentDeps, toEntry, useRecent, type RecentEntry } from './recent';
 import { useGame } from './game';
+import { useUi } from './ui';
 import { useAnalysis } from './analysis';
 
 const SHORT = {
@@ -98,12 +99,19 @@ describe('background full review', () => {
     // On again: d's full review starts; opening a game stops it and puts it back.
     useAnalysis.getState().setBackgroundReview(true);
     await until(() => entry('d').full === 'running');
+    // Opening a game pauses the list right away (its own review needs the pool)...
     useRecent.getState().open('b');
+    useUi.getState().startLine({ baseIndex: 0, startFen: '', moves: [], source: 'explore', title: '' } as never, 0);
     expect(entry('d').full).toBe('pending');
+    // ...and while a side line is open (live engine) it keeps waiting, even once b's review is done.
+    await until(() => useAnalysis.getState().status === 'done');
     await new Promise((r) => setTimeout(r, 30));
     expect(entry('d').full).toBe('pending');
-    useGame.getState().closeGame();
+    // Back on the main line with the review done: the list carries on while the game stays open.
+    useUi.getState().exitLine();
     await until(() => entry('d').full === 'done');
+    expect(useGame.getState().game).not.toBeNull();
+    useGame.getState().closeGame();
     expect(starts).toEqual(['quick:d', 'full:d', 'full:d']);
   });
 
