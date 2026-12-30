@@ -35,6 +35,9 @@ the WASM by name). No other Stockfish build is shipped.
   game is open and resumes when you come back. Quick results are cached like
   full ones, so a revisited list fills in at once. The username is remembered
   in `localStorage`.
+- **Filter and sort the list:** by result, time control, date played, your
+  accuracy and colour; sort by date, accuracy or opponent rating. Kept while you
+  open games, reset when another player is listed.
 - **Account (optional):** with a Supabase project configured, ReVue centres
   on your account. Signed out, home explains it and offers sign-up (email and
   password). Signed in, it asks once for your Chess.com username, then home is

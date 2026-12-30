@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { QUICK_SETTINGS, useRecent, type RecentEntry } from '../store/recent';
 import { isValidUsername } from '../lib/chesscom';
@@ -6,6 +6,9 @@ import { Icon } from './icons';
 import { SPRING } from './motion';
 import { useAccount } from '../store/account';
 import { useSaved } from '../store/saved';
+import { useGameFilter } from '../store/gameFilter';
+import { filterGames } from '../lib/gameFilter';
+import { GameFilters } from './GameFilters';
 
 const OUTCOME_STYLE = {
   win: 'bg-emerald-500/15 text-emerald-300',
@@ -143,6 +146,11 @@ export function RecentList({ title, own = false, note = true }: { title?: string
   const checkedAt = useRecent((s) => s.checkedAt);
   const showingSaved = useSaved((s) => s.showingSaved);
   const savedAt = useSaved((s) => s.savedAt);
+  const filter = useGameFilter((s) => s.filter);
+  const sort = useGameFilter((s) => s.sort);
+  const shown = useMemo(() => filterGames(entries, filter, sort, Date.now()), [entries, filter, sort]);
+  // Unanalyzed games can't match an accuracy band yet.
+  const waiting = filter.accuracy !== 'all' && entries.some((e) => e.status === 'queued' || e.status === 'running');
   const analyzed = entries.filter((e) => e.status === 'done').length;
   const analyzable = entries.filter((e) => e.game).length;
 
@@ -188,8 +196,11 @@ export function RecentList({ title, own = false, note = true }: { title?: string
               Couldn’t check for new games: {refreshError}
             </p>
           )}
+          <GameFilters entries={entries} shown={shown.length} />
+          {waiting && <p className="mt-2 text-xs text-ink-400">Games still being analyzed appear once their accuracy is known.</p>}
           <ul className="scrollbar-thin mt-2 max-h-[28rem] overflow-y-auto rounded-xl border border-ink-700 bg-ink-900">
-            {entries.map((e) => (
+            {shown.length === 0 && <li className="px-4 py-6 text-center text-sm text-ink-400">No games match these filters.</li>}
+            {shown.map((e) => (
               <Row key={e.info.id} entry={e} onOpen={() => open(e.info.id)} who={own ? 'you' : (listedFor ?? '')} />
             ))}
           </ul>
