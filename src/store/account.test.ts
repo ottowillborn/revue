@@ -37,7 +37,12 @@ function fakeClient() {
         listener = cb;
         return { data: { subscription: { unsubscribe() {} } } };
       },
-      signInWithOAuth: async () => ({ data: {}, error: null }),
+      signInWithPassword: async ({ email }: { email: string }) => {
+        if (email === 'bad@x.y') return { data: {}, error: { message: 'Invalid login credentials' } };
+        listener?.('SIGNED_IN', { user: { id: 'u1', email } });
+        return { data: {}, error: null };
+      },
+      signUp: async ({ email }: { email: string }) => ({ data: { session: email === 'confirm@x.y' ? null : {} }, error: null }),
       signOut: async () => {
         listener?.('SIGNED_OUT', null);
         return { error: null };
@@ -123,6 +128,18 @@ describe('account store', () => {
     await until(() => useAccount.getState().status === 'signedOut');
     expect(useAccount.getState().stats).toEqual([]);
     useRecent.setState({ search });
+  });
+
+  it('signs in with a password and reports sign-up confirmation', async () => {
+    const fake = fakeClient();
+    accountDeps.client = () => fake.client;
+    initAccount();
+    await expect(useAccount.getState().signIn('bad@x.y', 'nope')).rejects.toThrow('Wrong email or password.');
+    expect(await useAccount.getState().signUp('new@x.y', 'longenough')).toBe('signedIn');
+    expect(await useAccount.getState().signUp('confirm@x.y', 'longenough')).toBe('confirm');
+    await useAccount.getState().signIn('a@b.c', 'secret123');
+    await until(() => useAccount.getState().status === 'signedIn');
+    expect(useAccount.getState().user?.email).toBe('a@b.c');
   });
 
   it('stays disabled without a Supabase project', () => {

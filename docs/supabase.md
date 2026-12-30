@@ -10,39 +10,24 @@ project configured the app works as before and the account UI stays hidden.
    and run it. It creates `profiles` and `game_stats` with row level security,
    so each user can read and write only their own rows.
 
-## 2. Google sign-in
+## 2. Auth settings
 
-Sign-in is Google only (Supabase's built-in email sender allows just a few
-emails an hour, so magic links aren't practical without your own SMTP).
+Sign-in is email + password, with no emails sent (Supabase's built-in mailer
+allows only a few an hour).
 
-**Supabase**: Authentication → Sign In / Providers → **Google**. Turn it on and
-copy the **Callback URL** it shows, e.g.
-`https://<project-ref>.supabase.co/auth/v1/callback`. Leave the page open.
+**Authentication → Sign In / Providers → Email**: enabled, and turn **Confirm
+email off**, then Save. Sign-up then signs the user in at once. (With it on,
+each sign-up sends a confirmation email and hits the rate limit.)
 
-**Google Cloud Console** (console.cloud.google.com):
+Optional: on the same page, raise **Minimum password length** to 8 to match
+the app's sign-up form.
 
-1. Create a project (or pick one).
-2. **Google Auth Platform → Branding** (older consoles: APIs & Services →
-   OAuth consent screen): app name "ReVue", your support email. Audience:
-   **External**. Scopes: the defaults (`email`, `profile`, `openid`) only.
-3. **Audience**: while the app is in *Testing*, only listed test users can
-   sign in: add your Google account. **Publish app** to let anyone in (no
-   Google review is needed for those basic scopes).
-4. **Clients → Create client** (older: Credentials → Create credentials →
-   OAuth client ID): type **Web application**.
-   - Authorized JavaScript origins: `https://revue-kappa.vercel.app`
-   - Authorized redirect URIs: the Supabase **Callback URL** from above.
-5. Copy the **Client ID** and **Client secret** into Supabase's Google
-   provider page and **Save**. The secret stays in Supabase, never in this repo.
+There is no password reset yet: it needs email. Until custom SMTP is set up
+(Authentication → Emails), reset a password by deleting the user under
+Authentication → Users and signing up again (their stats rows go with them).
 
-**Supabase → Authentication → URL Configuration** (where Supabase may send
-the browser back to after Google):
-
-- Site URL: `https://revue-kappa.vercel.app`
-- Redirect URLs, add:
-  - `https://revue-kappa.vercel.app/**`
-  - `https://*-otto-5823.vercel.app/**` (Vercel previews)
-  - `http://localhost:5173/**` (local dev)
+**Authentication → URL Configuration**: Site URL
+`https://revue-kappa.vercel.app`.
 
 ## 3. Keys
 

@@ -7,7 +7,7 @@ import { useRecent } from './recent';
 import { useGame } from './game';
 
 /**
- * Accounts (Supabase auth, Google sign-in) and the player's saved stats.
+ * Accounts (Supabase auth, email + password) and the player's saved stats.
  *
  * Signing in with a linked Chess.com username syncs: the landing page lists
  * that player's recent games, the background quick pass analyzes them, and
@@ -34,7 +34,9 @@ interface AccountState {
   error: string | null;
   view: View;
 
-  signInWithGoogle: () => Promise<void>;
+  signIn: (email: string, password: string) => Promise<void>;
+  /** Creates the account. Resolves 'signedIn', or 'confirm' when the project still requires email confirmation. */
+  signUp: (email: string, password: string) => Promise<'signedIn' | 'confirm'>;
   signOut: () => Promise<void>;
   link: (username: string) => Promise<void>;
   unlink: () => Promise<void>;
@@ -66,11 +68,16 @@ export const useAccount = create<AccountState>((set, get) => ({
   error: null,
   view: 'home',
 
-  async signInWithGoogle() {
-    // Leaves the page for Google; Supabase sends the browser back here signed in.
-    const redirectTo = typeof location === 'undefined' ? undefined : location.origin + location.pathname;
-    const { error } = await db().auth.signInWithOAuth({ provider: 'google', options: { redirectTo } });
+  async signIn(email, password) {
+    const { error } = await db().auth.signInWithPassword({ email: email.trim(), password });
+    if (error) throw new Error(error.message === 'Invalid login credentials' ? 'Wrong email or password.' : error.message);
+  },
+
+  async signUp(email, password) {
+    const { data, error } = await db().auth.signUp({ email: email.trim(), password });
     if (error) throw new Error(error.message);
+    // With "Confirm email" off in Supabase, sign-up returns a session right away.
+    return data.session ? 'signedIn' : 'confirm';
   },
 
   async signOut() {

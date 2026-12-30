@@ -31,7 +31,6 @@ const key = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim
 export const supabase: SupabaseClient | null =
   url && key
     ? createClient(url, key, {
-        // PKCE: Google sends back a one-time code (not tokens) that this browser exchanges.
         auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' },
       })
     : null;

@@ -35,7 +35,7 @@ the WASM by name). No other Stockfish build is shipped.
   game is open and resumes when you come back. Quick results are cached like
   full ones, so a revisited list fills in at once. The username is remembered
   in `localStorage`.
-- **Account (optional):** sign in with Google and link a
+- **Account (optional):** sign up with email and password and link a
   Chess.com username. Each visit lists your recent games, the quick pass
   analyzes them, and one stats row per game is saved to your account. **Stats**
   shows accuracy over time, mistakes per game by phase, and results per
