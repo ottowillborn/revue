@@ -49,10 +49,10 @@ export default function App() {
                 type="button"
                 onClick={back}
                 aria-label="Back"
-                className="group -ml-2 flex items-center gap-0.5 rounded-md py-1.5 pl-1 pr-1.5 text-sm pointer-coarse:min-h-11 pointer-coarse:min-w-11 justify-center text-ink-300 hover:bg-ink-800 hover:text-ink-100 sm:pr-2.5"
+                title="Back"
+                className="group -ml-2 flex items-center justify-center rounded-md p-1.5 text-ink-300 hover:bg-ink-800 hover:text-ink-100 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
               >
-                <Icon name="back" className="h-4 w-4 transition-transform duration-150 group-hover:-translate-x-0.5" />
-                <span className="hidden sm:inline">Back</span>
+                <Icon name="back" className="h-5 w-5 transition-transform duration-150 group-hover:-translate-x-0.5" />
               </button>
             )}
             <button type="button" onClick={goHome} className="flex items-center gap-2 pointer-coarse:min-h-11" aria-label="ReVue: home">

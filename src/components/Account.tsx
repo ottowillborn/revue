@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useAccount } from '../store/account';
+import { useGame } from '../store/game';
 import { SPRING } from './motion';
 import { Icon } from './icons';
 
@@ -100,13 +101,15 @@ export function SignInForm({ initialMode = 'signin' }: { initialMode?: 'signin' 
   );
 }
 
-/** Header control: Sign in, or the signed-in menu (Stats, Sign out). */
+/** Header control: Sign in, or the signed-in player: goes to their page, and opens the account menu once there. */
 export function AccountMenu() {
   const enabled = useAccount((s) => s.enabled);
   const status = useAccount((s) => s.status);
   const user = useAccount((s) => s.user);
   const chesscom = useAccount((s) => s.chesscom);
   const setView = useAccount((s) => s.setView);
+  const atHome = useAccount((s) => s.view === 'home');
+  const inGame = useGame((s) => s.game !== null);
   const signOut = useAccount((s) => s.signOut);
   const unlink = useAccount((s) => s.unlink);
   const [open, setOpen] = useState(false);
@@ -131,15 +134,17 @@ export function AccountMenu() {
 
   if (!enabled || status === 'loading') return null;
   const signedIn = status === 'signedIn';
+  const goesHome = signedIn && (!atHome || inGame);
   const btn = 'whitespace-nowrap rounded-md px-2 py-1.5 sm:px-3 text-sm text-ink-300 hover:bg-ink-800 hover:text-ink-100 pointer-coarse:min-h-11';
 
   return (
     <div className="relative" ref={panel}>
       <button
         type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        aria-label={signedIn ? 'Account' : undefined}
+        onClick={() => (goesHome ? setView('home') : setOpen((o) => !o))}
+        aria-expanded={goesHome ? undefined : open}
+        aria-label={goesHome ? 'Your games' : signedIn ? 'Account' : undefined}
+        title={goesHome ? 'Your games' : undefined}
         className={`${btn} flex items-center gap-1.5`}
       >
         {signedIn ? (
