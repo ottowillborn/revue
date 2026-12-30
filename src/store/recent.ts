@@ -10,6 +10,7 @@ import type { EnginePool } from '../engine/pool';
 import type { EngineSettings, PositionEval } from '../engine/types';
 import { useGame } from './game';
 import { summarizeGame, type GameStat } from '../lib/stats';
+import { gameReviewed } from '../lib/train/feed';
 
 /**
  * Settings for the list's preemptive pass: shallow and single-line, enough for
@@ -222,6 +223,7 @@ function analyzeEntry(entry: RecentEntry, my: number): Promise<void> {
           const username = useRecent.getState().listedFor ?? entry.info[entry.info.userColor === 'w' ? 'white' : 'black'].username;
           const stat = summarizeGame(entry.info, username, game, review, QUICK_ENGINE_TAG);
           patch(id, { status: 'done', done: full.length, accuracy: review.accuracy, stat });
+          gameReviewed(entry.info, username, game, review);
         }
         finish();
       },

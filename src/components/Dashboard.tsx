@@ -15,6 +15,7 @@ import {
 } from '../lib/stats';
 import { LABEL_META, LabelIcon } from './labels';
 import { RecentList } from './RecentGames';
+import { TrainCard } from './train/TrainCard';
 
 const CARD = 'rounded-xl border border-ink-700 bg-ink-900 p-4';
 /** Chart ink: categorical slot 1 (dark), validated against the ink-900 surface. */
@@ -480,6 +481,7 @@ export function Dashboard() {
 
       <div className="mt-5 space-y-4">
         <SyncStatus chesscom={chesscom} />
+        <TrainCard />
         {stats.length > 0 && (
           <div className="flex flex-wrap gap-2">
             <Chips

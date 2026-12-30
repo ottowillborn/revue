@@ -12,6 +12,8 @@ import { AccountMenu } from './components/Account';
 import { Dashboard } from './components/Dashboard';
 import { Landing } from './components/Landing';
 import { useAccount } from './store/account';
+import './store/train';
+import { TrainPage } from './components/train/TrainPage';
 
 export default function App() {
   const game = useGame((s) => s.game);
@@ -23,7 +25,9 @@ export default function App() {
   const goHome = () => setView('home');
   // Back leaves the open game for the page it was opened from.
   const back = () => (game ? closeGame() : setView('home'));
-  const page = !accounts ? (
+  const page = view === 'train' ? (
+    <TrainPage />
+  ) : !accounts ? (
     <ImportView />
   ) : view === 'analyze' ? (
     <ImportView mode="analyze" />
@@ -67,6 +71,14 @@ export default function App() {
                 Analyze
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => setView('train')}
+              aria-current={!game && view === 'train' ? 'page' : undefined}
+              className="whitespace-nowrap rounded-md px-2 py-1.5 text-sm text-ink-300 hover:bg-ink-800 hover:text-ink-100 aria-[current=page]:text-ink-100 pointer-coarse:min-h-11 sm:px-3"
+            >
+              Train
+            </button>
             <AccountMenu />
             <Settings />
           </div>

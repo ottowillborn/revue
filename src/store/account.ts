@@ -15,8 +15,8 @@ import { useGame } from './game';
  * visits, so the stats page covers more than the latest 20 games.
  */
 
-/** home: the dashboard (or the landing page when signed out). analyze: look up any player or paste a PGN. */
-export type View = 'home' | 'analyze';
+/** home: the dashboard (or the landing page when signed out). analyze: look up any player or paste a PGN. train: puzzles and opening drill. */
+export type View = 'home' | 'analyze' | 'train';
 
 export interface AccountUser {
   id: string;
