@@ -81,7 +81,8 @@ the WASM by name). No other Stockfish build is shipped.
   the listed player's mistakes, misses and blunders into puzzles, and their
   first slip in the opening (leaving the book, or losing a mistake's worth in
   the first 12 moves) into a drill. Find the best (or book) move, or show the
-  solution; the line then plays on. Leitner spaced repetition: wrong comes back
+  solution; the line then plays on. The dashboard's Openings table starts the
+  drills of one opening. Leitner spaced repetition: wrong comes back
   tomorrow, right in 1, 3, 7, then 21 days; sessions of up to 10 due items.
   Kept in this browser's IndexedDB (`revue-train`), with or without an account.
 - **Ladder (signed in only):** 250 puzzles from the Lichess database, not from
