@@ -1,41 +1,32 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { startSync, useAccount } from '../store/account';
 import { QUICK_SETTINGS, useRecent } from '../store/recent';
 import { isValidUsername } from '../lib/chesscom';
 import {
   ERROR_LABELS,
   PHASES,
+  accuracyByOpponent,
+  accuracyByResult,
   accuracyTrend,
   applyFilter,
   errorProfile,
   headline,
   openingTable,
+  patterns,
+  phaseAccuracy,
+  ratingSeries,
+  timeManagement,
+  type Phase,
   type StatFilter,
   type TrendPoint,
 } from '../lib/stats';
 import { LABEL_META, LabelIcon } from './labels';
 import { RecentList } from './RecentGames';
-
-const CARD = 'rounded-xl border border-ink-700 bg-ink-900 p-4';
-/** Chart ink: categorical slot 1 (dark), validated against the ink-900 surface. */
-const SERIES = '#338ced';
-
-const fmt = (x: number | null | undefined, digits = 1) => (x == null ? '—' : x.toFixed(digits));
-const date = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-
-function useWidth<T extends HTMLElement>() {
-  const ref = useRef<T>(null);
-  const [width, setWidth] = useState(0);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    setWidth(el.clientWidth);
-    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return [ref, width] as const;
-}
+import { CARD, SERIES, date, fmt, useWidth } from './stats/shared';
+import { RatingChart } from './stats/RatingChart';
+import { TimeManagement } from './stats/TimeManagement';
+import { Splits } from './stats/Splits';
+import { Patterns } from './stats/Patterns';
 
 // ---------------------------------------------------------------------------
 
@@ -282,7 +273,14 @@ function AccuracyChart({ points }: { points: TrendPoint[] }) {
   );
 }
 
-function ErrorProfile({ profile }: { profile: ReturnType<typeof errorProfile> }) {
+function ErrorProfile({
+  profile,
+  accuracy,
+}: {
+  profile: ReturnType<typeof errorProfile>;
+  accuracy: Record<Phase, { accuracy: number | null; games: number }>;
+}) {
+  const hasAcc = PHASES.some((p) => accuracy[p].games > 0);
   const max = Math.max(0.0001, ...PHASES.flatMap((p) => ERROR_LABELS.map((l) => profile[p][l])));
   const cells = 'grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-4';
   return (
@@ -290,7 +288,9 @@ function ErrorProfile({ profile }: { profile: ReturnType<typeof errorProfile> })
       <h2 id="err-title" className="font-medium">
         Mistake profile
       </h2>
-      <p className="mt-0.5 text-xs text-ink-400">Per game, by phase. Opening is moves 1–10; endgame is 6 or fewer pieces left.</p>
+      <p className="mt-0.5 text-xs text-ink-400">
+        Per game, by phase{hasAcc && ', with your accuracy in each'}. Opening is moves 1–10; endgame is 6 or fewer pieces left.
+      </p>
       <div className="mt-3 grid grid-cols-[5.5rem_1fr] gap-x-2 text-sm sm:grid-cols-[7rem_1fr]">
         <span className="text-xs text-ink-400">Phase</span>
         <div className={`${cells} text-xs text-ink-400`}>
@@ -303,7 +303,17 @@ function ErrorProfile({ profile }: { profile: ReturnType<typeof errorProfile> })
         </div>
         {PHASES.map((p) => (
           <div key={p} className="col-span-2 grid grid-cols-subgrid border-t border-ink-800 py-2">
-            <span className="capitalize text-ink-300">{p}</span>
+            <span className="text-ink-300">
+              <span className="capitalize">{p}</span>
+              {hasAcc && (
+                <span
+                  className="block font-mono text-xs text-ink-400 tabular"
+                  title={`Accuracy in the ${p}, over ${accuracy[p].games} games`}
+                >
+                  {accuracy[p].accuracy == null ? '—' : `${fmt(accuracy[p].accuracy)} acc.`}
+                </span>
+              )}
+            </span>
             <div className={cells}>
               {ERROR_LABELS.map((l) => {
                 const v = profile[p][l];
@@ -433,6 +443,12 @@ export function Dashboard() {
   const trend = useMemo(() => accuracyTrend(shown), [shown]);
   const profile = useMemo(() => errorProfile(shown), [shown]);
   const openings = useMemo(() => openingTable(shown), [shown]);
+  const phaseAcc = useMemo(() => phaseAccuracy(shown), [shown]);
+  const time = useMemo(() => timeManagement(shown), [shown]);
+  const byResult = useMemo(() => accuracyByResult(shown), [shown]);
+  const byOpponent = useMemo(() => accuracyByOpponent(shown), [shown]);
+  const ratingLines = useMemo(() => ratingSeries(shown), [shown]);
+  const habits = useMemo(() => patterns(shown), [shown]);
   // Ratings from the listed games too, so they show before any stats are saved.
   const rated = useMemo(() => {
     const listed =
@@ -532,9 +548,15 @@ export function Dashboard() {
                 sub={`misses ${fmt(head.perGame.miss, 2)} · mistakes ${fmt(head.perGame.mistake, 2)}`}
               />
             </div>
+            <Patterns items={habits} />
             {games}
             {trend.length > 0 && <AccuracyChart points={trend} />}
-            <ErrorProfile profile={profile} />
+            {ratingLines.length > 0 && <RatingChart series={ratingLines} single={filter.timeClass !== 'all'} />}
+            <div className="grid gap-4 md:grid-cols-2">
+              <Splits byResult={byResult} byOpponent={byOpponent} />
+              <TimeManagement tm={time} />
+            </div>
+            <ErrorProfile profile={profile} accuracy={phaseAcc} />
             <Openings rows={openings} />
           </>
         )}

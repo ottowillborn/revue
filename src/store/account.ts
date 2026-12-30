@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { fetchPlayer } from '../lib/chesscom';
-import { fromRow, toRow, type GameStat, type GameStatRow } from '../lib/stats';
+import { STATS_VERSION, fromRow, toRow, type GameStat, type GameStatRow } from '../lib/stats';
 import { useRecent } from './recent';
 import { useGame } from './game';
 
@@ -129,7 +129,8 @@ export const useAccount = create<AccountState>((set, get) => ({
       return;
     }
     const rows = (data ?? []) as GameStatRow[];
-    for (const r of rows) sent.add(r.game_id);
+    // Rows from an older summary are saved again when their game is next listed.
+    for (const r of rows) if ((r.stats_version ?? 0) >= STATS_VERSION) sent.add(r.game_id);
     // Keep anything saved locally while the query ran.
     const fetched = rows.map(fromRow);
     const ids = new Set(fetched.map((s) => s.gameId));

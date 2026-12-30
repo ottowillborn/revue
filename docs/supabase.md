@@ -9,6 +9,11 @@ project configured the app works as before and the account UI stays hidden.
 2. **SQL Editor → New query**: paste `supabase/migrations/0001_accounts.sql`
    and run it. It creates `profiles` and `game_stats` with row level security,
    so each user can read and write only their own rows.
+3. **SQL Editor → New query** again: paste
+   `supabase/migrations/0002_stats_detail.sql` and run it. It adds nullable
+   detail columns to `game_stats` (clock use, accuracy per phase, blunder move
+   numbers). Existing projects run just this step; older rows keep working and
+   are re-saved with the new fields when their game is next listed.
 
 ## 2. Auth settings
 
@@ -44,6 +49,9 @@ the data). Never use the `service_role` / secret key in this app.
 
 After signing in and linking a Chess.com username, ReVue lists that player's
 recent games, runs its quick pass (depth 12) on each in the browser, and saves
-one `game_stats` row per game: accuracy, label counts, errors by phase, and
-the opening from Chess.com's PGN. Rows build up across visits; the stats page
+one `game_stats` row per game: accuracy, label counts, errors by phase, the
+opening from Chess.com's PGN, and (since `0002`) accuracy per phase, blunder
+move numbers and clock use from the PGN's `[%clk]` comments. `stats_version`
+records which summary wrote a row; rows from an older one are summarized and
+saved again when their game is in the list. Rows build up across visits; the stats page
 reads them back.

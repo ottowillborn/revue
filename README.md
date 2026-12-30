@@ -44,6 +44,12 @@ the WASM by name). No other Stockfish build is shipped.
   colour. **Analyze** in the header looks up any other player or takes a PGN.
   Setup: [docs/supabase.md](docs/supabase.md). Without a project, home is the
   plain search-and-paste page.
+- **Dashboard analytics:** rating per time control over time, accuracy by
+  result and by opponent strength (±50), accuracy per phase beside the mistake
+  profile, time management from the PGN clocks (how often you reach time
+  trouble, errors and accuracy under pressure, seconds per move by phase;
+  games without clocks are skipped), and "What you keep doing": plain-sentence
+  patterns shown only when 8+ games show a clear difference.
 - **Import:** paste, drop a `.pgn`, open a file, or load the sample game
   (Morphy's Opera game). Clock comments (`[%clk]`), variations, NAGs, custom
   start positions (`[FEN]`) and multi-game files (pick one) are supported.

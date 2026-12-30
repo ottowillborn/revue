@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { accountDeps, initAccount, saveFinished, useAccount } from './account';
 import { useRecent } from './recent';
-import type { GameStat } from '../lib/stats';
+import { STATS_VERSION, type GameStat } from '../lib/stats';
 
 /** Just enough of the Supabase client for the account store. */
 function fakeClient() {
@@ -77,6 +77,10 @@ const stat = (gameId: string): GameStat => ({
   labels: { best: 10 },
   phaseErrors: {},
   engine: 'quick-d12',
+  statsVersion: STATS_VERSION,
+  phaseAccuracy: null,
+  clock: null,
+  blunderMoves: null,
 });
 
 describe('account store', () => {
