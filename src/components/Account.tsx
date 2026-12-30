@@ -110,6 +110,9 @@ export function AccountMenu() {
   const [open, setOpen] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
 
+  // Signing in (or out) closes the menu.
+  useEffect(() => setOpen(false), [status]);
+
   useEffect(() => {
     if (!open) return;
     const onDown = (e: PointerEvent) => {

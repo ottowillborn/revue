@@ -15,6 +15,7 @@ import {
 } from '../lib/stats';
 import { LABEL_META, LabelIcon } from './labels';
 import { SignInForm } from './Account';
+import { RecentList } from './RecentGames';
 
 const CARD = 'rounded-xl border border-ink-700 bg-ink-900 p-4';
 /** Chart ink: categorical slot 1 (dark), validated against the ink-900 surface. */
@@ -382,22 +383,15 @@ function Openings({ rows }: { rows: ReturnType<typeof openingTable> }) {
   );
 }
 
+/** Sync problems only; progress shows on the games list below. */
 function SyncStatus({ chesscom }: { chesscom: string }) {
   const listedFor = useRecent((s) => s.listedFor);
   const status = useRecent((s) => s.status);
-  const entries = useRecent((s) => s.entries);
+  const recentError = useRecent((s) => s.error);
   const error = useAccount((s) => s.error);
   if (error) return <p className="text-xs text-rose-300">{error}</p>;
-  if (listedFor !== chesscom) return null;
-  if (status === 'loading') return <p className="text-xs text-ink-400">Fetching recent games from Chess.com…</p>;
-  if (status === 'error') return <p className="text-xs text-rose-300">{useRecent.getState().error}</p>;
-  const analyzable = entries.filter((e) => e.game).length;
-  const done = entries.filter((e) => e.status === 'done').length;
-  return (
-    <p className="text-xs text-ink-400 tabular">
-      {done < analyzable ? `Syncing recent games: ${done}/${analyzable} analyzed…` : `Recent games synced (${analyzable}).`}
-    </p>
-  );
+  if (listedFor === chesscom && status === 'error') return <p className="text-xs text-rose-300">{recentError}</p>;
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -408,6 +402,7 @@ export function StatsView() {
   const stats = useAccount((s) => s.stats);
   const statsStatus = useAccount((s) => s.statsStatus);
   const unlink = useAccount((s) => s.unlink);
+  const listedFor = useRecent((s) => s.listedFor);
   const [filter, setFilter] = useState<StatFilter>({ timeClass: 'all', color: 'both' });
 
   const classes = useMemo(() => [...new Set(stats.map((s) => s.timeClass))].sort(), [stats]);
@@ -470,7 +465,7 @@ export function StatsView() {
               <p className="text-sm text-ink-400">Loading your stats…</p>
             ) : shown.length === 0 ? (
               <p className="text-sm text-ink-400">
-                {stats.length ? 'No games match these filters.' : 'No games analyzed yet. They appear here as the sync finishes each one.'}
+                {stats.length ? 'No games match these filters.' : 'No games analyzed yet. Stats fill in as each game below finishes its quick analysis.'}
               </p>
             ) : (
               <>
@@ -489,6 +484,7 @@ export function StatsView() {
                 <Openings rows={openings} />
               </>
             )}
+            {listedFor === chesscom && <RecentList title="Your recent games" />}
             <p className="text-xs text-ink-400">
               Stats come from a quick pass (depth {QUICK_SETTINGS.depth}) of each game, run in your browser while ReVue is open, and are
               saved to your account. Each visit adds your latest games.

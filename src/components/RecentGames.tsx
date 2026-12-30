@@ -1,8 +1,9 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { QUICK_SETTINGS, useRecent, type RecentEntry } from '../store/recent';
 import { isValidUsername } from '../lib/chesscom';
 import { SPRING } from './motion';
+import { useAccount } from '../store/account';
 
 const OUTCOME_STYLE = {
   win: 'bg-emerald-500/15 text-emerald-300',
@@ -99,20 +100,60 @@ function Row({ entry, onOpen }: { entry: RecentEntry; onOpen: () => void }) {
   );
 }
 
+/** The listed player's games with their quick-pass accuracy; click one for the full review. */
+export function RecentList({ title }: { title?: string }) {
+  const status = useRecent((s) => s.status);
+  const entries = useRecent((s) => s.entries);
+  const listedFor = useRecent((s) => s.listedFor);
+  const open = useRecent((s) => s.open);
+  const analyzed = entries.filter((e) => e.status === 'done').length;
+  const analyzable = entries.filter((e) => e.game).length;
+
+  if (status === 'loading') return <p className="mt-4 text-sm text-ink-400">Loading games from Chess.com…</p>;
+  if (status !== 'ready') return null;
+  return (
+    <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={SPRING} className="mt-4">
+      {entries.length === 0 ? (
+        <p className="text-sm text-ink-400">No recent standard games for {listedFor}.</p>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+            <h2 className="text-sm font-medium text-ink-300">{title ?? `Recent games · ${listedFor}`}</h2>
+            <span className="text-xs text-ink-400 tabular">
+              {analyzed < analyzable ? `quick analysis ${analyzed}/${analyzable}` : 'accuracy: you · opponent'}
+            </span>
+          </div>
+          <ul className="scrollbar-thin mt-2 max-h-[28rem] overflow-y-auto rounded-xl border border-ink-700 bg-ink-900">
+            {entries.map((e) => (
+              <Row key={e.info.id} entry={e} onOpen={() => open(e.info.id)} />
+            ))}
+          </ul>
+          <p className="mt-2 text-xs text-ink-400">
+            Accuracy here is a quick pass (depth {QUICK_SETTINGS.depth}). Open a game for the full review.
+          </p>
+        </>
+      )}
+    </motion.div>
+  );
+}
+
 /** Landing-page search: a Chess.com player's recent games, with accuracy filled in ahead of time. */
 export function RecentGames() {
   const saved = useRecent((s) => s.username);
   const status = useRecent((s) => s.status);
   const error = useRecent((s) => s.error);
-  const entries = useRecent((s) => s.entries);
   const listedFor = useRecent((s) => s.listedFor);
   const search = useRecent((s) => s.search);
-  const open = useRecent((s) => s.open);
+  const linked = useAccount((s) => (s.status === 'signedIn' ? s.chesscom : null));
+  const accountError = useAccount((s) => s.error);
   const [name, setName] = useState(saved);
 
+  // Follow the list: signing in with a linked account lists that player's games.
+  useEffect(() => {
+    if (listedFor) setName(listedFor);
+  }, [listedFor]);
+
   const valid = isValidUsername(name);
-  const analyzed = entries.filter((e) => e.status === 'done').length;
-  const analyzable = entries.filter((e) => e.game).length;
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -159,30 +200,17 @@ export function RecentGames() {
         )}
       </AnimatePresence>
 
-      {status === 'ready' && (
-        <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={SPRING} className="mt-4">
-          {entries.length === 0 ? (
-            <p className="text-sm text-ink-400">No recent standard games for {listedFor}.</p>
-          ) : (
-            <>
-              <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                <h2 className="text-sm font-medium text-ink-300">Recent games · {listedFor}</h2>
-                <span className="text-xs text-ink-400 tabular">
-                  {analyzed < analyzable ? `quick analysis ${analyzed}/${analyzable}` : 'accuracy: you · opponent'}
-                </span>
-              </div>
-              <ul className="scrollbar-thin mt-2 max-h-[28rem] overflow-y-auto rounded-xl border border-ink-700 bg-ink-900">
-                {entries.map((e) => (
-                  <Row key={e.info.id} entry={e} onOpen={() => open(e.info.id)} />
-                ))}
-              </ul>
-              <p className="mt-2 text-xs text-ink-400">
-                Accuracy here is a quick pass (depth {QUICK_SETTINGS.depth}). Open a game for the full review.
-              </p>
-            </>
-          )}
-        </motion.div>
+      {linked && listedFor !== linked && status !== 'loading' && (
+        <button type="button" onClick={() => void search(linked)} className="mt-2 text-sm text-ink-300 hover:text-ink-100 hover:underline">
+          Show my games ({linked})
+        </button>
       )}
+      {accountError && (
+        <p role="alert" className="mt-2 text-sm text-rose-300">
+          Account: {accountError}
+        </p>
+      )}
+      <RecentList title={linked && listedFor === linked ? 'Your recent games' : undefined} />
     </section>
   );
 }
