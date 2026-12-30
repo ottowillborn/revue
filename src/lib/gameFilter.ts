@@ -1,7 +1,8 @@
 import type { Outcome, RecentGame } from './chesscom';
+import type { GameStat } from './stats';
 import type { Side } from './types';
 
-/** Filtering and sorting of the recent games list. Everything is from the listed player's side. */
+/** Filtering of the games list and the stats, and sorting of the list. Everything is from the listed player's side. */
 export interface GameFilter {
   outcome: 'all' | Outcome;
   timeClass: string;
@@ -19,11 +20,10 @@ interface Entry {
   accuracy: Record<Side, number | null> | null;
 }
 
-/** Rounded as the list shows it, so a game reading 80.0 counts as 80. Null until analyzed. */
-function accuracyOf(e: Entry): number | null {
-  const a = e.accuracy?.[e.info.userColor];
-  return a == null ? null : Math.round(a * 10) / 10;
-}
+/** Rounded as it's shown, so a game reading 80.0 counts as 80. */
+const shownAccuracy = (a: number | null | undefined) => (a == null ? null : Math.round(a * 10) / 10);
+/** Null until analyzed. */
+const accuracyOf = (e: Entry) => shownAccuracy(e.accuracy?.[e.info.userColor]);
 const opponentRating = (e: Entry) => (e.info.userColor === 'w' ? e.info.black : e.info.white).rating || null;
 
 function accuracyFits(a: number | null, band: GameFilter['accuracy']): boolean {
@@ -34,16 +34,34 @@ function accuracyFits(a: number | null, band: GameFilter['accuracy']): boolean {
 
 export const activeFilters = (f: GameFilter) => Object.values(f).filter((v) => v !== 'all').length;
 
+interface Facts {
+  outcome: Outcome;
+  timeClass: string;
+  color: Side;
+  /** ms */
+  playedAt: number;
+  accuracy: number | null;
+}
+
+function matches(g: Facts, f: GameFilter, now: number): boolean {
+  return (
+    (f.outcome === 'all' || g.outcome === f.outcome) &&
+    (f.timeClass === 'all' || g.timeClass === f.timeClass) &&
+    (f.color === 'all' || g.color === f.color) &&
+    (f.days === 'all' || g.playedAt >= now - Number(f.days) * 86_400_000) &&
+    accuracyFits(g.accuracy, f.accuracy)
+  );
+}
+
+/** The saved stats rows the filter keeps. `now` in ms. */
+export function filterStats(stats: readonly GameStat[], f: GameFilter, now: number): GameStat[] {
+  return stats.filter((s) => matches({ ...s, playedAt: Date.parse(s.playedAt), accuracy: shownAccuracy(s.accuracy) }, f, now));
+}
+
 /** `now` in ms. Games missing the sorted value go last, in either direction; ties keep the newest first. */
 export function filterGames<T extends Entry>(entries: readonly T[], f: GameFilter, sort: GameSort, now: number): T[] {
-  const since = f.days === 'all' ? null : now / 1000 - Number(f.days) * 86_400;
-  const out = entries.filter(
-    (e) =>
-      (f.outcome === 'all' || e.info.outcome === f.outcome) &&
-      (f.timeClass === 'all' || e.info.timeClass === f.timeClass) &&
-      (f.color === 'all' || e.info.userColor === f.color) &&
-      (since === null || e.info.endTime >= since) &&
-      accuracyFits(accuracyOf(e), f.accuracy),
+  const out = entries.filter((e) =>
+    matches({ ...e.info, color: e.info.userColor, playedAt: e.info.endTime * 1000, accuracy: accuracyOf(e) }, f, now),
   );
   const value: (e: T) => number | null = sort.startsWith('accuracy')
     ? accuracyOf

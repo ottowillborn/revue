@@ -1,5 +1,6 @@
+import type { GameStat } from './stats';
 import { describe, expect, it } from 'vitest';
-import { NO_FILTER, activeFilters, filterGames, type GameFilter, type GameSort } from './gameFilter';
+import { NO_FILTER, activeFilters, filterGames, filterStats, type GameFilter, type GameSort } from './gameFilter';
 
 const NOW = 1_000 * 86_400_000;
 const game = (
@@ -62,5 +63,21 @@ describe('game filter', () => {
     expect(ids({}, 'accuracy-low')).toBe('bdac');
     expect(ids({}, 'opponent-high')).toBe('bdac');
     expect(ids({}, 'opponent-low')).toBe('adbc');
+  });
+
+  it('keeps the same games in the stats as in the list', () => {
+    const rows = GAMES.map((g) => ({
+      gameId: g.id,
+      outcome: g.info.outcome,
+      timeClass: g.info.timeClass,
+      color: g.info.userColor,
+      playedAt: new Date(g.info.endTime * 1000).toISOString(),
+      accuracy: g.accuracy?.[g.info.userColor] ?? null,
+    })) as GameStat[];
+    const filters: Partial<GameFilter>[] = [{}, { outcome: 'win' }, { timeClass: 'blitz' }, { color: 'b' }, { days: '30' }, { accuracy: 'high' }, { accuracy: 'low' }];
+    for (const f of filters) {
+      const kept = filterStats(rows, { ...NO_FILTER, ...f }, NOW).map((r) => r.gameId).join('');
+      expect(kept).toBe(ids(f));
+    }
   });
 });

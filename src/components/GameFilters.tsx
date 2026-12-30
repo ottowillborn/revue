@@ -1,5 +1,4 @@
-import { useMemo } from 'react';
-import type { RecentEntry } from '../store/recent';
+import type { ReactNode } from 'react';
 import { useGameFilter } from '../store/gameFilter';
 import { activeFilters, type GameFilter, type GameSort } from '../lib/gameFilter';
 import { Icon } from './icons';
@@ -7,7 +6,7 @@ import { Icon } from './icons';
 type Options = [value: string, label: string][];
 
 const OUTCOMES: Options = [['all', 'Any result'], ['win', 'Won'], ['loss', 'Lost'], ['draw', 'Draw']];
-const COLORS: Options = [['all', 'Either colour'], ['w', 'White'], ['b', 'Black']];
+const COLORS: Options = [['all', 'Both'], ['w', 'White'], ['b', 'Black']];
 const DAYS: Options = [['all', 'Any date'], ['7', 'Last 7 days'], ['30', 'Last 30 days'], ['90', 'Last 90 days']];
 const ACCURACY: Options = [['all', 'Any accuracy'], ['high', '80 or higher'], ['mid', '60 to 80'], ['low', 'Below 60']];
 const SORTS: Options = [
@@ -45,16 +44,40 @@ function Select({ label, value, options, onChange, active, className = '' }: {
   );
 }
 
-/** Filter button, sort menu and (when open) one menu per filter. */
-export function GameFilters({ entries, shown }: { entries: RecentEntry[]; shown: number }) {
-  const { filter, sort, open, set, setSort, toggle, clear } = useGameFilter();
-  const count = activeFilters(filter);
+function Chips({ label, value, options, onChange }: { label: string; value: string; options: Options; onChange: (v: string) => void }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="flex rounded-lg border border-ink-700 bg-ink-900 p-0.5">
+      {options.map(([v, text]) => (
+        <button
+          key={v}
+          type="button"
+          role="radio"
+          aria-checked={value === v}
+          onClick={() => onChange(v)}
+          className={`rounded-md px-2.5 py-1 text-sm capitalize pointer-coarse:py-2 ${
+            value === v ? 'bg-ink-700 text-ink-100' : 'text-ink-400 hover:text-ink-100'
+          }`}
+        >
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Time control and colour, with the other filters behind a button. On the
+ * dashboard it sits on top and covers the stats and the list alike.
+ */
+export function GameFilters({ timeClasses, children }: { timeClasses: Iterable<string>; children?: ReactNode }) {
+  const { filter, open, set, toggle, clear } = useGameFilter();
   // The chosen one stays listed even if a refresh drops its last game.
-  const times = useMemo<Options>(() => {
-    const classes = new Set(entries.map((e) => e.info.timeClass).filter(Boolean));
-    if (filter.timeClass !== 'all') classes.add(filter.timeClass);
-    return [['all', 'Any time control'], ...[...classes].sort().map((c): [string, string] => [c, c[0]!.toUpperCase() + c.slice(1)])];
-  }, [entries, filter.timeClass]);
+  const classes = new Set([...timeClasses, filter.timeClass]);
+  classes.delete('all');
+  classes.delete('');
+  const times: Options = [['all', 'All'], ...[...classes].sort().map((c): [string, string] => [c, c])];
+  // The button counts what it hides; the chips speak for themselves.
+  const hidden = activeFilters({ ...filter, timeClass: 'all', color: 'all' });
   const field = (key: keyof GameFilter, label: string, options: Options) => (
     <Select
       label={label}
@@ -66,48 +89,54 @@ export function GameFilters({ entries, shown }: { entries: RecentEntry[]; shown:
     />
   );
   return (
-    <div className="mt-2">
-      <div className="flex items-center gap-2">
+    <div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Chips label="Time control" value={filter.timeClass} options={times} onChange={(timeClass) => set({ timeClass })} />
+        <Chips label="Colour" value={filter.color} options={COLORS} onChange={(v) => set({ color: v as GameFilter['color'] })} />
         <button
           type="button"
           onClick={toggle}
           aria-expanded={open}
           aria-controls="game-filters"
-          className={`${CONTROL} flex items-center gap-1.5 ${count ? 'border-ember-dim text-ink-100' : 'border-ink-700 text-ink-300'}`}
+          aria-label={hidden ? `More filters, ${hidden} on` : 'More filters'}
+          className={`${CONTROL} flex items-center gap-1.5 ${hidden ? 'border-ember-dim text-ink-100' : 'border-ink-700 text-ink-300'}`}
         >
           <Icon name="filter" className="h-4 w-4" />
-          Filter{count > 0 && <span className="font-mono tabular">({count})</span>}
+          More
+          <span className={`w-2 font-mono text-ember tabular ${hidden ? '' : 'invisible'}`}>{hidden}</span>
         </button>
-        <span className="min-w-0 flex-1 truncate text-xs text-ink-400 tabular" aria-live="polite">
-          {count > 0 && (
-            <>
-              {shown}
-              <span className="sm:hidden">/</span>
-              <span className="hidden sm:inline"> of </span>
-              {entries.length}
-            </>
-          )}
-        </span>
-        <Select label="Sort games" value={sort} options={SORTS} active={sort !== 'newest'} onChange={(v) => setSort(v as GameSort)} />
+        {children}
       </div>
       {open && (
-        <div id="game-filters" className="enter mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-[repeat(5,minmax(0,1fr))_auto]">
+        <div id="game-filters" className="enter mt-2 grid grid-cols-2 gap-2 sm:grid-cols-[repeat(3,minmax(0,1fr))_auto]">
           {field('outcome', 'Filter by result', OUTCOMES)}
-          {field('timeClass', 'Filter by time control', times)}
           {field('days', 'Filter by date played', DAYS)}
           {field('accuracy', 'Filter by accuracy', ACCURACY)}
-          {field('color', 'Filter by colour', COLORS)}
-          {/* Keeps its place while hidden, so choosing a filter doesn't move the list. */}
+          {/* Keeps its place while hidden, so choosing a filter doesn't move the page. */}
           <button
             type="button"
             onClick={clear}
-            aria-label="Clear filters"
-            className={`justify-self-start rounded-md px-2 py-1.5 text-sm text-ink-400 hover:bg-ink-800 hover:text-ink-100 pointer-coarse:min-h-11 ${count ? '' : 'invisible'}`}
+            className={`justify-self-start rounded-md px-2 py-1.5 text-sm text-ink-400 hover:bg-ink-800 hover:text-ink-100 pointer-coarse:min-h-11 ${
+              activeFilters(filter) ? '' : 'invisible'
+            }`}
           >
-            Clear
+            Clear all
           </button>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Sort menu for the list, with how many games the filters leave. */
+export function GameSortMenu({ shown, total }: { shown: number; total: number }) {
+  const { filter, sort, setSort } = useGameFilter();
+  return (
+    <div className="ml-auto flex items-center justify-end gap-2">
+      <span className="whitespace-nowrap text-xs text-ink-400 tabular" aria-live="polite">
+        {activeFilters(filter) > 0 && `${shown} of ${total}`}
+      </span>
+      <Select label="Sort games" value={sort} options={SORTS} active={sort !== 'newest'} onChange={(v) => setSort(v as GameSort)} />
     </div>
   );
 }

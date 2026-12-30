@@ -8,7 +8,6 @@ import {
   accuracyByOpponent,
   accuracyByResult,
   accuracyTrend,
-  applyFilter,
   errorProfile,
   headline,
   openingTable,
@@ -17,7 +16,6 @@ import {
   ratingSeries,
   timeManagement,
   type Phase,
-  type StatFilter,
   type TrendPoint,
 } from '../lib/stats';
 import { LABEL_META, LabelIcon } from './labels';
@@ -27,6 +25,9 @@ import { RatingChart } from './stats/RatingChart';
 import { TimeManagement } from './stats/TimeManagement';
 import { Splits } from './stats/Splits';
 import { Patterns } from './stats/Patterns';
+import { useGameFilter } from '../store/gameFilter';
+import { filterStats } from '../lib/gameFilter';
+import { GameFilters } from './GameFilters';
 import { TrainCard } from './train/TrainCard';
 import { LadderCard } from './ladder/LadderCard';
 
@@ -87,37 +88,6 @@ function LinkForm() {
           {error}
         </p>
       )}
-    </div>
-  );
-}
-
-function Chips<T extends string>({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: T;
-  options: { value: T; label: string }[];
-  onChange: (v: T) => void;
-}) {
-  return (
-    <div role="radiogroup" aria-label={label} className="flex rounded-lg border border-ink-700 bg-ink-900 p-0.5">
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          role="radio"
-          aria-checked={value === o.value}
-          onClick={() => onChange(o.value)}
-          className={`rounded-md px-2.5 py-1 text-sm capitalize pointer-coarse:py-2 ${
-            value === o.value ? 'bg-ink-700 text-ink-100' : 'text-ink-400 hover:text-ink-100'
-          }`}
-        >
-          {o.label}
-        </button>
-      ))}
     </div>
   );
 }
@@ -428,19 +398,16 @@ export function Dashboard() {
   const statsStatus = useAccount((s) => s.statsStatus);
   const listedFor = useRecent((s) => s.listedFor);
   const entries = useRecent((s) => s.entries);
-  const [filter, setFilter] = useState<StatFilter>({ timeClass: 'all', color: 'both' });
+  const filter = useGameFilter((s) => s.filter);
 
   // The dashboard always lists the player's own games (Analyze may have listed someone else's).
   useEffect(() => {
     if (chesscom) startSync();
   }, [chesscom]);
 
-  const classes = useMemo(() => [...new Set(stats.map((s) => s.timeClass))].sort(), [stats]);
-  useEffect(() => {
-    if (filter.timeClass !== 'all' && !classes.includes(filter.timeClass)) setFilter((f) => ({ ...f, timeClass: 'all' }));
-  }, [classes, filter.timeClass]);
-
-  const shown = useMemo(() => applyFilter(stats, filter), [stats, filter]);
+  const ownEntries = listedFor === chesscom ? entries : [];
+  const timeClasses = [...stats.map((s) => s.timeClass), ...ownEntries.map((e) => e.info.timeClass)];
+  const shown = useMemo(() => filterStats(stats, filter, Date.now()), [stats, filter]);
   const head = useMemo(() => headline(shown), [shown]);
   const trend = useMemo(() => accuracyTrend(shown), [shown]);
   const profile = useMemo(() => errorProfile(shown), [shown]);
@@ -502,26 +469,7 @@ export function Dashboard() {
           <TrainCard />
           <LadderCard />
         </div>
-        {stats.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            <Chips
-              label="Time control"
-              value={filter.timeClass}
-              options={[{ value: 'all', label: 'All' }, ...classes.map((c) => ({ value: c, label: c }))]}
-              onChange={(timeClass) => setFilter((f) => ({ ...f, timeClass }))}
-            />
-            <Chips
-              label="Colour"
-              value={filter.color}
-              options={[
-                { value: 'both', label: 'Both' },
-                { value: 'w', label: 'White' },
-                { value: 'b', label: 'Black' },
-              ]}
-              onChange={(color) => setFilter((f) => ({ ...f, color }))}
-            />
-          </div>
-        )}
+        {timeClasses.length > 0 && <GameFilters timeClasses={timeClasses} />}
         {statsStatus === 'loading' && stats.length === 0 ? (
           <>
             <p className="text-sm text-ink-400">Loading your stats…</p>
@@ -530,7 +478,7 @@ export function Dashboard() {
         ) : shown.length === 0 ? (
           <>
             {stats.length ? (
-              <p className="text-sm text-ink-400">No games match these filters.</p>
+              <p className="text-sm text-ink-400">No stats match these filters.</p>
             ) : (
               <div className={CARD}>
                 <p className="font-medium">Your stats are on their way</p>

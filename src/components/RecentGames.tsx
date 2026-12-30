@@ -8,7 +8,7 @@ import { useAccount } from '../store/account';
 import { useSaved } from '../store/saved';
 import { useGameFilter } from '../store/gameFilter';
 import { filterGames } from '../lib/gameFilter';
-import { GameFilters } from './GameFilters';
+import { GameFilters, GameSortMenu } from './GameFilters';
 
 const OUTCOME_STYLE = {
   win: 'bg-emerald-500/15 text-emerald-300',
@@ -196,7 +196,16 @@ export function RecentList({ title, own = false, note = true }: { title?: string
               Couldn’t check for new games: {refreshError}
             </p>
           )}
-          <GameFilters entries={entries} shown={shown.length} />
+          <div className="mt-2">
+            {/* The dashboard has the filters at the top, where they cover its stats too. */}
+            {own ? (
+              <GameSortMenu shown={shown.length} total={entries.length} />
+            ) : (
+              <GameFilters timeClasses={entries.map((e) => e.info.timeClass)}>
+                <GameSortMenu shown={shown.length} total={entries.length} />
+              </GameFilters>
+            )}
+          </div>
           {waiting && <p className="mt-2 text-xs text-ink-400">Games still being analyzed appear once their accuracy is known.</p>}
           <ul className="scrollbar-thin mt-2 max-h-[28rem] overflow-y-auto rounded-xl border border-ink-700 bg-ink-900">
             {shown.length === 0 && <li className="px-4 py-6 text-center text-sm text-ink-400">No games match these filters.</li>}

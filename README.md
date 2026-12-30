@@ -35,16 +35,15 @@ the WASM by name). No other Stockfish build is shipped.
   game is open and resumes when you come back. Quick results are cached like
   full ones, so a revisited list fills in at once. The username is remembered
   in `localStorage`.
-- **Filter and sort the list:** by result, time control, date played, your
+- **Filter and sort:** by result, time control, date played, your
   accuracy and colour; sort by date, accuracy or opponent rating. Kept while you
-  open games, reset when another player is listed.
+  open games, reset when another player is listed. On the dashboard the filters cover the stats too.
 - **Account (optional):** with a Supabase project configured, ReVue centres
   on your account. Signed out, home explains it and offers sign-up (email and
   password). Signed in, it asks once for your Chess.com username, then home is
   your dashboard: ratings, summary, your recent games (each analyzed in the
   background and saved as one stats row), accuracy over time, mistakes per
-  game by phase, and results per opening, filtered by time control and
-  colour. **Analyze** in the header looks up any other player or takes a PGN.
+  game by phase, and results per opening, all filterable. **Analyze** in the header looks up any other player or takes a PGN.
   Setup: [docs/supabase.md](docs/supabase.md). Without a project, home is the
   plain search-and-paste page.
 - **Tutorial:** a new account gets a five-step tutorial on its first visit home,

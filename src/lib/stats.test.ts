@@ -1,3 +1,4 @@
+import { NO_FILTER, filterStats } from './gameFilter';
 import { describe, expect, it } from 'vitest';
 import { parsePgn } from './pgn';
 import { buildReview } from './review/review';
@@ -29,7 +30,6 @@ import {
   troubleThreshold,
   type ClockStat,
   accuracyTrend,
-  applyFilter,
   errorProfile,
   fromRow,
   headline,
@@ -215,8 +215,8 @@ describe('aggregates', () => {
     stat({ playedAt: '2026-01-02T00:00:00Z', accuracy: 80, outcome: 'draw', timeClass: 'rapid', labels: { miss: 2 } }),
   ];
   it('filters by time class and colour', () => {
-    expect(applyFilter(rows, { timeClass: 'blitz', color: 'both' })).toHaveLength(2);
-    expect(applyFilter(rows, { timeClass: 'all', color: 'b' })).toHaveLength(1);
+    expect(filterStats(rows, { ...NO_FILTER, timeClass: 'blitz' }, Date.now())).toHaveLength(2);
+    expect(filterStats(rows, { ...NO_FILTER, color: 'b' }, Date.now())).toHaveLength(1);
   });
   it('headline numbers', () => {
     const h = headline(rows);

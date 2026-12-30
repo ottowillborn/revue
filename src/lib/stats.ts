@@ -312,15 +312,6 @@ export function fromRow(r: GameStatRow): GameStat {
 // ---------------------------------------------------------------------------
 // Aggregates for the stats page. All take the rows already filtered.
 
-export interface StatFilter {
-  timeClass: string | 'all';
-  color: Side | 'both';
-}
-
-export function applyFilter(stats: readonly GameStat[], f: StatFilter): GameStat[] {
-  return stats.filter((s) => (f.timeClass === 'all' || s.timeClass === f.timeClass) && (f.color === 'both' || s.color === f.color));
-}
-
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 
 export interface Headline {
