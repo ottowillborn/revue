@@ -5,6 +5,7 @@ import { clearReviews } from '../engine/cache';
 import { defaultPoolSize } from '../engine/pool';
 import { DEFAULT_ENGINE_SETTINGS } from '../engine/types';
 import { SPRING } from './motion';
+import { Icon } from './icons';
 
 /** Engine settings popover. Changing a setting re-analyzes (different cache key). */
 export function Settings() {
@@ -46,9 +47,11 @@ export function Settings() {
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="whitespace-nowrap rounded-md px-2 py-1.5 text-sm text-ink-300 hover:bg-ink-800 hover:text-ink-100 pointer-coarse:min-h-11 sm:px-3"
+        aria-label="Engine settings"
+        className="flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5 text-sm text-ink-300 hover:bg-ink-800 hover:text-ink-100 pointer-coarse:min-h-11 sm:px-3"
       >
-        Engine
+        <Icon name="sliders" className="h-4 w-4 sm:hidden" />
+        <span className="hidden sm:inline">Engine</span>
       </button>
       <AnimatePresence>
         {open && (

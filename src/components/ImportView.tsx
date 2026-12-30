@@ -7,7 +7,8 @@ import { RecentGames } from './RecentGames';
 
 const MAX_BYTES = 5 * 1024 * 1024;
 
-export function ImportView() {
+/** `analyze`: the signed-in Analyze page (any player or PGN); default: the account-less home page. */
+export function ImportView({ mode = 'home' }: { mode?: 'home' | 'analyze' }) {
   const importText = useGame((s) => s.importText);
   const error = useGame((s) => s.importError);
   const picker = useGame((s) => s.picker);
@@ -39,10 +40,19 @@ export function ImportView() {
 
   return (
     <div className="mx-auto w-full max-w-2xl px-4 py-8 sm:py-14">
-      <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Every game leaves evidence.</h1>
-      <p className="mt-2 text-ink-300">
-        Find a Chess.com player’s recent games, or paste a PGN. Stockfish runs right here in your browser.
-      </p>
+      {mode === 'analyze' ? (
+        <>
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Analyze a game</h1>
+          <p className="mt-2 text-ink-300">Look up any Chess.com player’s recent games, or paste a PGN.</p>
+        </>
+      ) : (
+        <>
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Every game leaves evidence.</h1>
+          <p className="mt-2 text-ink-300">
+            Find a Chess.com player’s recent games, or paste a PGN. Stockfish runs right here in your browser.
+          </p>
+        </>
+      )}
 
       <div className="mt-6">
         <RecentGames />

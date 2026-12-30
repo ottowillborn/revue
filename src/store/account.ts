@@ -15,7 +15,8 @@ import { useGame } from './game';
  * visits, so the stats page covers more than the latest 20 games.
  */
 
-export type View = 'home' | 'stats';
+/** home: the dashboard (or the landing page when signed out). analyze: look up any player or paste a PGN. */
+export type View = 'home' | 'analyze';
 
 export interface AccountUser {
   id: string;
@@ -29,6 +30,8 @@ interface AccountState {
   user: AccountUser | null;
   /** The linked Chess.com username, lowercase. */
   chesscom: string | null;
+  /** The signed-in user's profile has been read (so `chesscom` is known). */
+  profileLoaded: boolean;
   stats: GameStat[];
   statsStatus: 'idle' | 'loading' | 'ready' | 'error';
   error: string | null;
@@ -63,6 +66,7 @@ export const useAccount = create<AccountState>((set, get) => ({
   status: accountDeps.client() ? 'loading' : 'signedOut',
   user: null,
   chesscom: null,
+  profileLoaded: false,
   stats: [],
   statsStatus: 'idle',
   error: null,
@@ -93,7 +97,7 @@ export const useAccount = create<AccountState>((set, get) => ({
       .from('profiles')
       .upsert({ id: user.id, chesscom_username: name, updated_at: new Date().toISOString() });
     if (error) throw new Error(error.message);
-    set({ chesscom: name, stats: [], statsStatus: 'idle' });
+    set({ chesscom: name, profileLoaded: true, stats: [], statsStatus: 'idle', view: 'home' });
     sent.clear();
     await get().loadStats();
     startSync();
@@ -133,7 +137,7 @@ export const useAccount = create<AccountState>((set, get) => ({
   },
 
   setView(view) {
-    if (view === 'stats' && useGame.getState().game) useGame.getState().closeGame();
+    if (useGame.getState().game) useGame.getState().closeGame();
     set({ view });
   },
 }));
@@ -144,19 +148,28 @@ export const useAccount = create<AccountState>((set, get) => ({
 async function onSession(user: AccountUser | null) {
   if (!user) {
     sent.clear();
-    useAccount.setState({ status: 'signedOut', user: null, chesscom: null, stats: [], statsStatus: 'idle', error: null });
+    useAccount.setState({
+      status: 'signedOut',
+      user: null,
+      chesscom: null,
+      profileLoaded: false,
+      stats: [],
+      statsStatus: 'idle',
+      error: null,
+      view: 'home',
+    });
     return;
   }
   if (useAccount.getState().user?.id === user.id && useAccount.getState().status === 'signedIn') return;
-  useAccount.setState({ status: 'signedIn', user, error: null });
+  useAccount.setState({ status: 'signedIn', user, error: null, profileLoaded: false });
   const { data, error } = await db().from('profiles').select('chesscom_username').eq('id', user.id).maybeSingle();
   if (useAccount.getState().user?.id !== user.id) return;
   if (error) {
-    useAccount.setState({ error: error.message });
+    useAccount.setState({ error: error.message, profileLoaded: true });
     return;
   }
   const chesscom = (data?.chesscom_username as string | null | undefined) ?? null;
-  useAccount.setState({ chesscom });
+  useAccount.setState({ chesscom, profileLoaded: true });
   if (chesscom) {
     await useAccount.getState().loadStats();
     startSync();

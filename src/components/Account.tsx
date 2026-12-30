@@ -2,14 +2,15 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useAccount } from '../store/account';
 import { SPRING } from './motion';
+import { Icon } from './icons';
 
 export const MIN_PASSWORD = 8;
 
 /** Email + password: sign in, or create an account. */
-export function SignInForm() {
+export function SignInForm({ initialMode = 'signin' }: { initialMode?: 'signin' | 'signup' }) {
   const signIn = useAccount((s) => s.signIn);
   const signUp = useAccount((s) => s.signUp);
-  const [mode, setMode] = useState<'signin' | 'signup'>('signin');
+  const [mode, setMode] = useState<'signin' | 'signup'>(initialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -107,6 +108,7 @@ export function AccountMenu() {
   const chesscom = useAccount((s) => s.chesscom);
   const setView = useAccount((s) => s.setView);
   const signOut = useAccount((s) => s.signOut);
+  const unlink = useAccount((s) => s.unlink);
   const [open, setOpen] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
 
@@ -133,16 +135,22 @@ export function AccountMenu() {
 
   return (
     <div className="relative" ref={panel}>
-      <div className="flex items-center">
-        {signedIn && (
-          <button type="button" className={`${btn} hidden sm:block`} onClick={() => setView('stats')}>
-            Stats
-          </button>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-label={signedIn ? 'Account' : undefined}
+        className={`${btn} flex items-center gap-1.5`}
+      >
+        {signedIn ? (
+          <>
+            <Icon name="user" className="h-4 w-4" />
+            <span className="hidden max-w-[9rem] truncate sm:inline">{chesscom ?? 'Account'}</span>
+          </>
+        ) : (
+          'Sign in'
         )}
-        <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className={btn}>
-          {signedIn ? 'Account' : 'Sign in'}
-        </button>
-      </div>
+      </button>
       <AnimatePresence>
         {open && (
           <motion.div
@@ -160,32 +168,35 @@ export function AccountMenu() {
                   <p className="text-xs text-ink-400">Signed in as</p>
                   <p className="truncate text-ink-100">{user?.email ?? 'your account'}</p>
                 </div>
-                <div>
-                  <p className="text-xs text-ink-400">Chess.com</p>
-                  <p className="text-ink-100">{chesscom ?? 'not linked'}</p>
+                <div className="flex items-end justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-xs text-ink-400">Chess.com</p>
+                    <p className="truncate text-ink-100">{chesscom ?? 'not linked'}</p>
+                  </div>
+                  {chesscom && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpen(false);
+                        setView('home');
+                        void unlink();
+                      }}
+                      className="shrink-0 text-xs text-ink-400 hover:text-ink-100 hover:underline"
+                    >
+                      Change
+                    </button>
+                  )}
                 </div>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setView('stats');
-                      setOpen(false);
-                    }}
-                    className="flex-1 rounded-md bg-ink-800 px-3 py-1.5 text-ink-100 hover:bg-ink-700 pointer-coarse:py-2.5"
-                  >
-                    {chesscom ? 'My stats' : 'Link Chess.com'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOpen(false);
-                      void signOut();
-                    }}
-                    className="rounded-md px-3 py-1.5 text-ink-300 hover:bg-ink-800 hover:text-ink-100 pointer-coarse:py-2.5"
-                  >
-                    Sign out
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    void signOut();
+                  }}
+                  className="w-full rounded-md bg-ink-800 px-3 py-1.5 text-ink-100 hover:bg-ink-700 pointer-coarse:py-2.5"
+                >
+                  Sign out
+                </button>
               </div>
             ) : (
               <SignInForm />

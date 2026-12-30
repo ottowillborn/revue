@@ -9,7 +9,8 @@ import { Settings } from './components/Settings';
 import { OfflineBadge } from './components/OfflineBadge';
 import { Icon } from './components/icons';
 import { AccountMenu } from './components/Account';
-import { StatsView } from './components/StatsView';
+import { Dashboard } from './components/Dashboard';
+import { Landing } from './components/Landing';
 import { useAccount } from './store/account';
 
 export default function App() {
@@ -17,10 +18,20 @@ export default function App() {
   const closeGame = useGame((s) => s.closeGame);
   const view = useAccount((s) => s.view);
   const setView = useAccount((s) => s.setView);
-  const goHome = () => {
-    closeGame();
-    setView('home');
-  };
+  const accounts = useAccount((s) => s.enabled);
+  const status = useAccount((s) => s.status);
+  const goHome = () => setView('home');
+  // Back leaves the open game for the page it was opened from.
+  const back = () => (game ? closeGame() : setView('home'));
+  const page = !accounts ? (
+    <ImportView />
+  ) : view === 'analyze' ? (
+    <ImportView mode="analyze" />
+  ) : status === 'loading' ? null : status === 'signedOut' ? (
+    <Landing />
+  ) : (
+    <Dashboard />
+  );
   return (
     <MotionConfig reducedMotion="user">
       <div className="flex min-h-screen flex-col">
@@ -29,7 +40,7 @@ export default function App() {
             {(game || view !== 'home') && (
               <button
                 type="button"
-                onClick={goHome}
+                onClick={back}
                 aria-label="Back"
                 className="-ml-2 flex items-center gap-0.5 rounded-md py-1.5 pl-1 pr-1.5 text-sm pointer-coarse:min-h-11 pointer-coarse:min-w-11 justify-center text-ink-300 hover:bg-ink-800 hover:text-ink-100 sm:pr-2.5"
               >
@@ -39,20 +50,30 @@ export default function App() {
             )}
             <button type="button" onClick={goHome} className="flex items-center gap-2 pointer-coarse:min-h-11" aria-label="ReVue: home">
               <img src="/favicon.svg" alt="" className="h-6 w-6" />
-              <span className="font-semibold tracking-tight">ReVue</span>
+              <span className="hidden font-semibold tracking-tight min-[380px]:inline">ReVue</span>
             </button>
             {/* In the sticky header, so it's always visible without covering content. */}
             <span className="ml-1 shrink-0 font-mono text-[11px] text-ink-400 tabular sm:ml-1.5">v{__APP_VERSION__}</span>
           </div>
           <div className="flex items-center gap-1">
             <OfflineBadge />
+            {accounts && (
+              <button
+                type="button"
+                onClick={() => setView('analyze')}
+                aria-current={!game && view === 'analyze' ? 'page' : undefined}
+                className="whitespace-nowrap rounded-md px-2 py-1.5 text-sm text-ink-300 hover:bg-ink-800 hover:text-ink-100 aria-[current=page]:text-ink-100 pointer-coarse:min-h-11 sm:px-3"
+              >
+                Analyze
+              </button>
+            )}
             <AccountMenu />
             <Settings />
           </div>
         </header>
         <main className="flex-1">
           <ErrorBoundary onReset={goHome}>
-            {game ? <ReviewScreen key={game.key} /> : view === 'stats' ? <StatsView /> : <ImportView />}
+            {game ? <ReviewScreen key={game.key} /> : page}
           </ErrorBoundary>
         </main>
         <footer className="px-4 py-3 text-xs text-ink-400">

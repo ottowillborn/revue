@@ -33,7 +33,7 @@ function AccuracyCell({ entry }: { entry: RecentEntry }) {
   const them = me === 'w' ? 'b' : 'w';
   if (entry.status === 'done' && entry.accuracy) {
     return (
-      <span className="flex items-baseline gap-1 text-sm sm:gap-1.5" title="Your accuracy · opponent’s accuracy (quick pass)">
+      <span className="flex items-baseline gap-1 text-sm sm:gap-1.5" title="Player’s accuracy · opponent’s accuracy (quick pass)">
         <Accuracy value={entry.accuracy[me]} />
         <span className="text-ink-600">·</span>
         <Accuracy value={entry.accuracy[them]} dim />
@@ -58,7 +58,7 @@ function AccuracyCell({ entry }: { entry: RecentEntry }) {
   );
 }
 
-function Row({ entry, onOpen }: { entry: RecentEntry; onOpen: () => void }) {
+function Row({ entry, onOpen, who }: { entry: RecentEntry; onOpen: () => void; who: string }) {
   const { info } = entry;
   const opp = info.userColor === 'w' ? info.black : info.white;
   const mine = info.userColor === 'w' ? info.white : info.black;
@@ -91,7 +91,10 @@ function Row({ entry, onOpen }: { entry: RecentEntry; onOpen: () => void }) {
           <span className="mt-0.5 block truncate text-xs text-ink-400">
             <span className="capitalize">{info.timeClass}</span>
             {info.rated ? '' : ' · unrated'} · {formatDate(info.endTime)}
-            <span className="hidden sm:inline"> · you {mine.rating}</span>
+            <span className="hidden sm:inline">
+              {' '}
+              · {who} {mine.rating}
+            </span>
           </span>
         </span>
         <AccuracyCell entry={entry} />
@@ -101,7 +104,11 @@ function Row({ entry, onOpen }: { entry: RecentEntry; onOpen: () => void }) {
 }
 
 /** The listed player's games with their quick-pass accuracy; click one for the full review. */
-export function RecentList({ title }: { title?: string }) {
+/**
+ * `own`: the signed-in player's list (says "you"); otherwise the listed
+ * player is named. `note`: show the quick-pass footnote.
+ */
+export function RecentList({ title, own = false, note = true }: { title?: string; own?: boolean; note?: boolean }) {
   const status = useRecent((s) => s.status);
   const entries = useRecent((s) => s.entries);
   const listedFor = useRecent((s) => s.listedFor);
@@ -120,17 +127,19 @@ export function RecentList({ title }: { title?: string }) {
           <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
             <h2 className="text-sm font-medium text-ink-300">{title ?? `Recent games · ${listedFor}`}</h2>
             <span className="text-xs text-ink-400 tabular">
-              {analyzed < analyzable ? `quick analysis ${analyzed}/${analyzable}` : 'accuracy: you · opponent'}
+              {analyzed < analyzable ? `quick analysis ${analyzed}/${analyzable}` : `accuracy: ${own ? 'you' : listedFor} · opponent`}
             </span>
           </div>
           <ul className="scrollbar-thin mt-2 max-h-[28rem] overflow-y-auto rounded-xl border border-ink-700 bg-ink-900">
             {entries.map((e) => (
-              <Row key={e.info.id} entry={e} onOpen={() => open(e.info.id)} />
+              <Row key={e.info.id} entry={e} onOpen={() => open(e.info.id)} who={own ? 'you' : (listedFor ?? '')} />
             ))}
           </ul>
-          <p className="mt-2 text-xs text-ink-400">
-            Accuracy here is a quick pass (depth {QUICK_SETTINGS.depth}). Open a game for the full review.
-          </p>
+          {note && (
+            <p className="mt-2 text-xs text-ink-400">
+              Accuracy here is a quick pass (depth {QUICK_SETTINGS.depth}). Open a game for the full review.
+            </p>
+          )}
         </>
       )}
     </motion.div>
@@ -145,13 +154,13 @@ export function RecentGames() {
   const listedFor = useRecent((s) => s.listedFor);
   const search = useRecent((s) => s.search);
   const linked = useAccount((s) => (s.status === 'signedIn' ? s.chesscom : null));
-  const accountError = useAccount((s) => s.error);
-  const [name, setName] = useState(saved);
+  // Your own games live on the dashboard; here the box and list are for anyone else.
+  const own = linked !== null && listedFor === linked;
+  const [name, setName] = useState(saved && saved !== linked ? saved : '');
 
-  // Follow the list: signing in with a linked account lists that player's games.
   useEffect(() => {
-    if (listedFor) setName(listedFor);
-  }, [listedFor]);
+    if (listedFor && listedFor !== linked) setName(listedFor);
+  }, [listedFor, linked]);
 
   const valid = isValidUsername(name);
 
@@ -178,15 +187,15 @@ export function RecentGames() {
         />
         <button
           type="submit"
-          disabled={!valid || status === 'loading'}
+          disabled={!valid || (status === 'loading' && !own)}
           className="rounded-lg bg-ember px-4 py-2 font-medium text-ink-950 transition-opacity hover:opacity-90 disabled:opacity-40"
         >
-          {status === 'loading' ? 'Searching…' : 'Find games'}
+          {status === 'loading' && !own ? 'Searching…' : 'Find games'}
         </button>
       </form>
 
       <AnimatePresence>
-        {status === 'error' && error && (
+        {status === 'error' && error && !own && (
           <motion.div
             role="alert"
             initial={{ opacity: 0, y: -4 }}
@@ -200,17 +209,7 @@ export function RecentGames() {
         )}
       </AnimatePresence>
 
-      {linked && listedFor !== linked && status !== 'loading' && (
-        <button type="button" onClick={() => void search(linked)} className="mt-2 text-sm text-ink-300 hover:text-ink-100 hover:underline">
-          Show my games ({linked})
-        </button>
-      )}
-      {accountError && (
-        <p role="alert" className="mt-2 text-sm text-rose-300">
-          Account: {accountError}
-        </p>
-      )}
-      <RecentList title={linked && listedFor === linked ? 'Your recent games' : undefined} />
+      {!own && <RecentList />}
     </section>
   );
 }

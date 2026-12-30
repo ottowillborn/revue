@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { useAccount } from '../store/account';
+import { startSync, useAccount } from '../store/account';
 import { QUICK_SETTINGS, useRecent } from '../store/recent';
 import { isValidUsername } from '../lib/chesscom';
 import {
@@ -14,7 +14,6 @@ import {
   type TrendPoint,
 } from '../lib/stats';
 import { LABEL_META, LabelIcon } from './labels';
-import { SignInForm } from './Account';
 import { RecentList } from './RecentGames';
 
 const CARD = 'rounded-xl border border-ink-700 bg-ink-900 p-4';
@@ -62,10 +61,11 @@ function LinkForm() {
   }
 
   return (
-    <div className={CARD}>
-      <h2 className="font-medium">Link your Chess.com account</h2>
+    <div className={`${CARD} max-w-xl`}>
+      <p className="text-xs font-medium uppercase tracking-wider text-ember">Last step</p>
+      <h2 className="mt-1 text-lg font-medium">Link your Chess.com account</h2>
       <p className="mt-1 text-sm text-ink-400">
-        ReVue analyzes your recent games in the background and keeps your stats here, private to your account.
+        ReVue lists your recent games, analyzes each one in your browser, and builds your stats from them. Only you can see them.
       </p>
       <form onSubmit={submit} className="mt-3 flex gap-2">
         <label htmlFor="link-user" className="sr-only">
@@ -396,14 +396,32 @@ function SyncStatus({ chesscom }: { chesscom: string }) {
 
 // ---------------------------------------------------------------------------
 
-export function StatsView() {
-  const status = useAccount((s) => s.status);
+/** Latest rating per time class, from the newest game of each. */
+function ratings(stats: readonly { timeClass: string; rating: number | null; playedAt: string }[]) {
+  const latest = new Map<string, { rating: number; at: string }>();
+  for (const s of stats) {
+    if (s.rating == null) continue;
+    const cur = latest.get(s.timeClass);
+    if (!cur || s.playedAt > cur.at) latest.set(s.timeClass, { rating: s.rating, at: s.playedAt });
+  }
+  return [...latest.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+}
+
+/** Home for a signed-in player: link step, then their games and stats. */
+export function Dashboard() {
   const chesscom = useAccount((s) => s.chesscom);
+  const setView = useAccount((s) => s.setView);
+  const profileLoaded = useAccount((s) => s.profileLoaded);
   const stats = useAccount((s) => s.stats);
   const statsStatus = useAccount((s) => s.statsStatus);
-  const unlink = useAccount((s) => s.unlink);
   const listedFor = useRecent((s) => s.listedFor);
+  const entries = useRecent((s) => s.entries);
   const [filter, setFilter] = useState<StatFilter>({ timeClass: 'all', color: 'both' });
+
+  // The dashboard always lists the player's own games (Analyze may have listed someone else's).
+  useEffect(() => {
+    if (chesscom) startSync();
+  }, [chesscom]);
 
   const classes = useMemo(() => [...new Set(stats.map((s) => s.timeClass))].sort(), [stats]);
   useEffect(() => {
@@ -415,86 +433,115 @@ export function StatsView() {
   const trend = useMemo(() => accuracyTrend(shown), [shown]);
   const profile = useMemo(() => errorProfile(shown), [shown]);
   const openings = useMemo(() => openingTable(shown), [shown]);
-  const games = listedFor === chesscom ? <RecentList title="Your recent games" /> : null;
+  // Ratings from the listed games too, so they show before any stats are saved.
+  const rated = useMemo(() => {
+    const listed =
+      listedFor === chesscom
+        ? entries.map((e) => ({
+            timeClass: e.info.timeClass,
+            rating: (e.info.userColor === 'w' ? e.info.white : e.info.black).rating || null,
+            playedAt: new Date(e.info.endTime * 1000).toISOString(),
+          }))
+        : [];
+    return ratings([...stats, ...listed]);
+  }, [stats, entries, listedFor, chesscom]);
+  const games = listedFor === chesscom ? <RecentList title="Your recent games" own note={false} /> : null;
+
+  if (!profileLoaded) return <p className="mx-auto max-w-4xl px-4 py-8 text-sm text-ink-400">Loading your account…</p>;
+  if (!chesscom) {
+    return (
+      <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:py-14">
+        <LinkForm />
+        <p className="mt-4 text-sm text-ink-400">
+          Not now?{' '}
+          <button type="button" onClick={() => setView('analyze')} className="text-ink-200 hover:underline">
+            Analyze any game
+          </button>{' '}
+          without linking.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-6 sm:py-8">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">Your stats</h1>
-        {chesscom && (
-          <p className="text-sm text-ink-400">
-            Chess.com: <span className="text-ink-100">{chesscom}</span> ·{' '}
-            <button type="button" onClick={() => void unlink()} className="hover:text-ink-100 hover:underline">
-              unlink
-            </button>
-          </p>
-        )}
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">{chesscom}</h1>
+        <p className="mt-0.5 text-sm text-ink-400">
+          Chess.com
+          {rated.map(([tc, r]) => (
+            <span key={tc}>
+              {' · '}
+              <span className="capitalize">{tc}</span> <span className="font-mono text-ink-200 tabular">{r.rating}</span>
+            </span>
+          ))}
+        </p>
       </div>
 
       <div className="mt-5 space-y-4">
-        {status !== 'signedIn' ? (
-          <div className={`${CARD} max-w-sm`}>
-            <h2 className="mb-3 font-medium">Sign in to keep stats</h2>
-            <SignInForm />
+        <SyncStatus chesscom={chesscom} />
+        {stats.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            <Chips
+              label="Time control"
+              value={filter.timeClass}
+              options={[{ value: 'all', label: 'All' }, ...classes.map((c) => ({ value: c, label: c }))]}
+              onChange={(timeClass) => setFilter((f) => ({ ...f, timeClass }))}
+            />
+            <Chips
+              label="Colour"
+              value={filter.color}
+              options={[
+                { value: 'both', label: 'Both' },
+                { value: 'w', label: 'White' },
+                { value: 'b', label: 'Black' },
+              ]}
+              onChange={(color) => setFilter((f) => ({ ...f, color }))}
+            />
           </div>
-        ) : !chesscom ? (
-          <LinkForm />
-        ) : (
+        )}
+        {statsStatus === 'loading' && stats.length === 0 ? (
           <>
-            <SyncStatus chesscom={chesscom} />
-            {stats.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                <Chips
-                  label="Time control"
-                  value={filter.timeClass}
-                  options={[{ value: 'all', label: 'All' }, ...classes.map((c) => ({ value: c, label: c }))]}
-                  onChange={(timeClass) => setFilter((f) => ({ ...f, timeClass }))}
-                />
-                <Chips
-                  label="Colour"
-                  value={filter.color}
-                  options={[
-                    { value: 'both', label: 'Both' },
-                    { value: 'w', label: 'White' },
-                    { value: 'b', label: 'Black' },
-                  ]}
-                  onChange={(color) => setFilter((f) => ({ ...f, color }))}
-                />
+            <p className="text-sm text-ink-400">Loading your stats…</p>
+            {games}
+          </>
+        ) : shown.length === 0 ? (
+          <>
+            {stats.length ? (
+              <p className="text-sm text-ink-400">No games match these filters.</p>
+            ) : (
+              <div className={CARD}>
+                <p className="font-medium">Your stats are on their way</p>
+                <p className="mt-1 text-sm text-ink-400">
+                  Each game below gets a quick analysis in your browser. As they finish, your accuracy, mistakes and openings appear here.
+                  Keep this tab open.
+                </p>
               </div>
             )}
-            {statsStatus === 'loading' && stats.length === 0 ? (
-              <p className="text-sm text-ink-400">Loading your stats…</p>
-            ) : shown.length === 0 ? (
-              <>
-                <p className="text-sm text-ink-400">
-                  {stats.length ? 'No games match these filters.' : 'No games analyzed yet. Stats fill in as each game below finishes its quick analysis.'}
-                </p>
-                {games}
-              </>
-            ) : (
-              <>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  <Tile label="Games" value={String(head.games)} />
-                  <Tile label="Accuracy" value={fmt(head.accuracy)} sub={`opponents ${fmt(head.opponentAccuracy)}`} />
-                  <Tile label="Score" value={head.score == null ? '—' : `${Math.round(head.score * 100)}%`} />
-                  <Tile
-                    label="Blunders / game"
-                    value={fmt(head.perGame.blunder, 2)}
-                    sub={`misses ${fmt(head.perGame.miss, 2)} · mistakes ${fmt(head.perGame.mistake, 2)}`}
-                  />
-                </div>
-                {games}
-                {trend.length > 0 && <AccuracyChart points={trend} />}
-                <ErrorProfile profile={profile} />
-                <Openings rows={openings} />
-              </>
-            )}
-            <p className="text-xs text-ink-400">
-              Stats come from a quick pass (depth {QUICK_SETTINGS.depth}) of each game, run in your browser while ReVue is open, and are
-              saved to your account. Each visit adds your latest games.
-            </p>
+            {games}
+          </>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              <Tile label="Games" value={String(head.games)} />
+              <Tile label="Accuracy" value={fmt(head.accuracy)} sub={`opponents ${fmt(head.opponentAccuracy)}`} />
+              <Tile label="Score" value={head.score == null ? '—' : `${Math.round(head.score * 100)}%`} />
+              <Tile
+                label="Blunders / game"
+                value={fmt(head.perGame.blunder, 2)}
+                sub={`misses ${fmt(head.perGame.miss, 2)} · mistakes ${fmt(head.perGame.mistake, 2)}`}
+              />
+            </div>
+            {games}
+            {trend.length > 0 && <AccuracyChart points={trend} />}
+            <ErrorProfile profile={profile} />
+            <Openings rows={openings} />
           </>
         )}
+        <p className="text-xs text-ink-400">
+          Accuracy and stats come from a quick pass (depth {QUICK_SETTINGS.depth}) of each game, run in your browser while ReVue is open,
+          and are saved to your account. Each visit adds your latest games. Open a game for the full review.
+        </p>
       </div>
     </div>
   );

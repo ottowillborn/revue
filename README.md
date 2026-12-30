@@ -35,12 +35,15 @@ the WASM by name). No other Stockfish build is shipped.
   game is open and resumes when you come back. Quick results are cached like
   full ones, so a revisited list fills in at once. The username is remembered
   in `localStorage`.
-- **Account (optional):** sign up with email and password and link a
-  Chess.com username. Each visit lists your recent games, the quick pass
-  analyzes them, and one stats row per game is saved to your account. **Stats**
-  shows accuracy over time, mistakes per game by phase, and results per
-  opening, filtered by time control and colour. Needs a Supabase project: see
-  [docs/supabase.md](docs/supabase.md). Without one the account UI is hidden.
+- **Account (optional):** with a Supabase project configured, ReVue centres
+  on your account. Signed out, home explains it and offers sign-up (email and
+  password). Signed in, it asks once for your Chess.com username, then home is
+  your dashboard: ratings, summary, your recent games (each analyzed in the
+  background and saved as one stats row), accuracy over time, mistakes per
+  game by phase, and results per opening, filtered by time control and
+  colour. **Analyze** in the header looks up any other player or takes a PGN.
+  Setup: [docs/supabase.md](docs/supabase.md). Without a project, home is the
+  plain search-and-paste page.
 - **Import:** paste, drop a `.pgn`, open a file, or load the sample game
   (Morphy's Opera game). Clock comments (`[%clk]`), variations, NAGs, custom
   start positions (`[FEN]`) and multi-game files (pick one) are supported.
