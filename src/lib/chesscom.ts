@@ -109,10 +109,10 @@ export function toRecentGames(raw: readonly RawGame[], username: string): Recent
   return out.sort((a, b) => b.endTime - a.endTime);
 }
 
-async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
+async function getJson<T>(url: string, signal?: AbortSignal, cache?: RequestCache): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(url, { signal, headers: { Accept: 'application/json' } });
+    res = await fetch(url, { signal, cache, headers: { Accept: 'application/json' } });
   } catch (e) {
     if (signal?.aborted) throw e;
     throw new ChessComError('Couldn’t reach Chess.com. Check your connection and try again.');
@@ -126,14 +126,16 @@ async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
 /** The player's most recent standard games, newest first. */
 export async function fetchRecentGames(
   username: string,
-  { limit = RECENT_LIMIT, signal }: { limit?: number; signal?: AbortSignal } = {},
+  { limit = RECENT_LIMIT, signal, fresh = false }: { limit?: number; signal?: AbortSignal; fresh?: boolean } = {},
 ): Promise<RecentGame[]> {
+  // `fresh`: revalidate with Chess.com instead of trusting the browser's HTTP cache.
+  const cache: RequestCache | undefined = fresh ? 'no-cache' : undefined;
   const name = normalizeUsername(username);
   if (!isValidUsername(name)) throw new ChessComError('That doesn’t look like a Chess.com username.');
   const base = `${API}/${encodeURIComponent(name)}`;
   let archives: string[];
   try {
-    archives = (await getJson<{ archives?: string[] }>(`${base}/games/archives`, signal)).archives ?? [];
+    archives = (await getJson<{ archives?: string[] }>(`${base}/games/archives`, signal, cache)).archives ?? [];
   } catch (e) {
     if (e instanceof ChessComError && e.message === 'NOT_FOUND') throw new ChessComError(`No Chess.com player named “${name}”.`);
     throw e;
@@ -143,7 +145,7 @@ export async function fetchRecentGames(
     if (games.length >= limit) break;
     // Archive URLs come from Chess.com; only follow ones on its API host.
     if (!url.startsWith(`${API}/`)) continue;
-    const month = await getJson<{ games?: RawGame[] }>(url, signal);
+    const month = await getJson<{ games?: RawGame[] }>(url, signal, cache);
     games.push(...toRecentGames(month.games ?? [], name));
   }
   return games.slice(0, limit);

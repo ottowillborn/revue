@@ -43,7 +43,15 @@ interface RecentState {
   status: 'idle' | 'loading' | 'ready' | 'error';
   error: string | null;
   entries: RecentEntry[];
+  /** A refresh of the current list is in flight (the list stays shown). */
+  refreshing: boolean;
+  /** When the list was last fetched from Chess.com (ms). */
+  checkedAt: number | null;
+  /** Why the last refresh failed; the list is kept. */
+  refreshError: string | null;
   search: (username: string) => Promise<void>;
+  /** Fetches the listed player's games again and adds any new ones, keeping analyzed ones. */
+  refresh: () => Promise<void>;
   clear: () => void;
   open: (id: string) => void;
 }
@@ -65,6 +73,17 @@ export function toEntry(info: RecentGame): RecentEntry {
   }
 }
 
+/**
+ * The fetched list in Chess.com's order, reusing the existing entry (and its
+ * analysis) for every game already listed. Returns `current` when nothing changed.
+ */
+export function mergeEntries(current: RecentEntry[], games: RecentGame[]): RecentEntry[] {
+  const byId = new Map(current.map((e) => [e.info.id, e]));
+  const next = games.map((g) => byId.get(g.id) ?? toEntry(g));
+  const same = next.length === current.length && next.every((e, i) => e === current[i]);
+  return same ? current : next;
+}
+
 /** Accuracy per side from a complete set of evaluations. */
 export function quickAccuracy(game: Game, evals: PositionEval[]): Record<Side, number | null> {
   return buildReview(game, evals, EMPTY_BOOK).accuracy;
@@ -78,12 +97,38 @@ export const recentDeps = {
 
 let searchAbort: AbortController | null = null;
 
+/** How often an open list checks Chess.com for new games. */
+export const REFRESH_EVERY_MS = 5 * 60_000;
+
+/**
+ * Checks for new games every REFRESH_EVERY_MS while the tab is visible, and
+ * when the tab comes back after that long. Called once at startup.
+ */
+export function startAutoRefresh(): () => void {
+  const due = () => {
+    const { checkedAt } = useRecent.getState();
+    return document.visibilityState === 'visible' && checkedAt !== null && Date.now() - checkedAt >= REFRESH_EVERY_MS;
+  };
+  const tick = () => {
+    if (due()) void useRecent.getState().refresh();
+  };
+  const timer = setInterval(tick, 30_000);
+  document.addEventListener('visibilitychange', tick);
+  return () => {
+    clearInterval(timer);
+    document.removeEventListener('visibilitychange', tick);
+  };
+}
+
 export const useRecent = create<RecentState>((set, get) => ({
   username: typeof localStorage === 'undefined' ? '' : savedUsername(),
   listedFor: null,
   status: 'idle',
   error: null,
   entries: [],
+  refreshing: false,
+  checkedAt: null,
+  refreshError: null,
 
   async search(username) {
     const name = normalizeUsername(username);
@@ -91,7 +136,7 @@ export const useRecent = create<RecentState>((set, get) => ({
     const abort = new AbortController();
     searchAbort = abort;
     pause();
-    set({ username: name, status: 'loading', error: null, entries: [], listedFor: name });
+    set({ username: name, status: 'loading', error: null, entries: [], listedFor: name, refreshing: false, refreshError: null });
     try {
       localStorage.setItem(USERNAME_KEY, name);
     } catch {
@@ -100,11 +145,28 @@ export const useRecent = create<RecentState>((set, get) => ({
     try {
       const games = await recentDeps.fetch(name, { signal: abort.signal });
       if (searchAbort !== abort) return;
-      set({ status: 'ready', entries: games.map(toEntry) });
+      set({ status: 'ready', entries: games.map(toEntry), checkedAt: Date.now() });
       pump();
     } catch (e) {
       if (searchAbort !== abort) return;
       set({ status: 'error', error: e instanceof Error ? e.message : String(e) });
+    }
+  },
+
+  async refresh() {
+    const { listedFor, status, refreshing } = get();
+    if (!listedFor || status !== 'ready' || refreshing) return;
+    const abort = new AbortController();
+    searchAbort = abort;
+    set({ refreshing: true, refreshError: null });
+    try {
+      const games = await recentDeps.fetch(listedFor, { signal: abort.signal, fresh: true });
+      if (searchAbort !== abort) return;
+      set({ entries: mergeEntries(get().entries, games), refreshing: false, checkedAt: Date.now() });
+      pump();
+    } catch (e) {
+      if (searchAbort !== abort) return;
+      set({ refreshing: false, refreshError: e instanceof Error ? e.message : String(e) });
     }
   },
 

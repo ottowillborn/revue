@@ -4,7 +4,7 @@ import { EnginePool } from '../engine/pool';
 import { FakeTransport } from '../test/fakeEngine';
 import { SAMPLE_PGN } from '../lib/sample';
 import type { RecentGame } from '../lib/chesscom';
-import { recentDeps, useRecent } from './recent';
+import { mergeEntries, recentDeps, toEntry, useRecent } from './recent';
 import { useGame } from './game';
 
 function recent(id: string, endTime: number, pgn = SAMPLE_PGN): RecentGame {
@@ -58,5 +58,44 @@ describe('recent games queue', () => {
     expect(a!.accuracy!.b).toBeLessThan(a!.accuracy!.w!);
     expect(b!.accuracy).toEqual(a!.accuracy);
     expect(a!.done).toBe(a!.total);
+  });
+
+  it('refresh adds new games on top and keeps analyzed ones', async () => {
+    useGame.getState().closeGame();
+    await until(() => useRecent.getState().entries.slice(0, 2).every((e) => e.status === 'done'));
+    const before = useRecent.getState().entries;
+    let fresh: boolean | undefined;
+    recentDeps.fetch = async (_name, opts) => {
+      fresh = opts?.fresh;
+      return [recent('new', 4), ...before.map((e) => e.info)];
+    };
+    await useRecent.getState().refresh();
+    const after = useRecent.getState();
+    expect(fresh).toBe(true);
+    expect(after.refreshing).toBe(false);
+    expect(after.entries.map((e) => e.info.id)).toEqual(['new', 'a', 'b', 'bad']);
+    // Same objects: their analysis survives.
+    expect(after.entries[1]).toBe(before[0]);
+    expect(after.entries[2]).toBe(before[1]);
+    await until(() => useRecent.getState().entries[0]!.status === 'done');
+  });
+
+  it('a failed refresh keeps the list and reports why', async () => {
+    const before = useRecent.getState().entries;
+    recentDeps.fetch = async () => {
+      throw new Error('Couldn’t reach Chess.com.');
+    };
+    await useRecent.getState().refresh();
+    const s = useRecent.getState();
+    expect(s.entries).toBe(before);
+    expect(s.status).toBe('ready');
+    expect(s.refreshError).toMatch('reach');
+  });
+});
+
+describe('mergeEntries', () => {
+  it('returns the same array when nothing changed', () => {
+    const list = [toEntry(recent('a', 2)), toEntry(recent('b', 1))];
+    expect(mergeEntries(list, list.map((e) => e.info))).toBe(list);
   });
 });

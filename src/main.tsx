@@ -3,8 +3,10 @@ import { createRoot } from 'react-dom/client';
 import './index.css';
 import App from './App';
 import { initAccount } from './store/account';
+import { startAutoRefresh } from './store/recent';
 
 initAccount();
+startAutoRefresh();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

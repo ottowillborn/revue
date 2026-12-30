@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { QUICK_SETTINGS, useRecent, type RecentEntry } from '../store/recent';
 import { isValidUsername } from '../lib/chesscom';
+import { Icon } from './icons';
 import { SPRING } from './motion';
 import { useAccount } from '../store/account';
 
@@ -113,23 +114,50 @@ export function RecentList({ title, own = false, note = true }: { title?: string
   const entries = useRecent((s) => s.entries);
   const listedFor = useRecent((s) => s.listedFor);
   const open = useRecent((s) => s.open);
+  const refresh = useRecent((s) => s.refresh);
+  const refreshing = useRecent((s) => s.refreshing);
+  const refreshError = useRecent((s) => s.refreshError);
+  const checkedAt = useRecent((s) => s.checkedAt);
   const analyzed = entries.filter((e) => e.status === 'done').length;
   const analyzable = entries.filter((e) => e.game).length;
 
   if (status === 'loading') return <p className="mt-4 text-sm text-ink-400">Loading games from Chess.com…</p>;
   if (status !== 'ready') return null;
+  const refreshButton = (
+    <button
+      type="button"
+      onClick={() => void refresh()}
+      disabled={refreshing}
+      title={checkedAt ? `Checked ${new Date(checkedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. Checks again every 5 minutes.` : undefined}
+      className="-my-1 flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-ink-400 hover:bg-ink-800 hover:text-ink-100 disabled:hover:bg-transparent pointer-coarse:min-h-11"
+    >
+      <Icon name="refresh" className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin motion-reduce:animate-none' : ''}`} />
+      {refreshing ? 'Checking…' : 'Refresh'}
+    </button>
+  );
   return (
     <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={SPRING} className="mt-4">
       {entries.length === 0 ? (
-        <p className="text-sm text-ink-400">No recent standard games for {listedFor}.</p>
+        <div className="flex items-center gap-2">
+          <p className="text-sm text-ink-400">No recent standard games for {listedFor}.</p>
+          {refreshButton}
+        </div>
       ) : (
         <>
           <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
             <h2 className="text-sm font-medium text-ink-300">{title ?? `Recent games · ${listedFor}`}</h2>
-            <span className="text-xs text-ink-400 tabular">
-              {analyzed < analyzable ? `quick analysis ${analyzed}/${analyzable}` : `accuracy: ${own ? 'you' : listedFor} · opponent`}
+            <span className="flex items-center gap-2">
+              <span className="text-xs text-ink-400 tabular">
+                {analyzed < analyzable ? `quick analysis ${analyzed}/${analyzable}` : `accuracy: ${own ? 'you' : listedFor} · opponent`}
+              </span>
+              {refreshButton}
             </span>
           </div>
+          {refreshError && (
+            <p role="alert" className="mt-1 text-xs text-rose-300">
+              Couldn’t check for new games: {refreshError}
+            </p>
+          )}
           <ul className="scrollbar-thin mt-2 max-h-[28rem] overflow-y-auto rounded-xl border border-ink-700 bg-ink-900">
             {entries.map((e) => (
               <Row key={e.info.id} entry={e} onOpen={() => open(e.info.id)} who={own ? 'you' : (listedFor ?? '')} />

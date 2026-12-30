@@ -12,6 +12,7 @@ const PATHS: Record<string, string> = {
   play: 'M8 5l11 7-11 7z',
   target: 'M12 21a9 9 0 100-18 9 9 0 000 18zm0-5a4 4 0 100-8 4 4 0 000 8z',
   back: 'M15 18l-6-6 6-6',
+  refresh: 'M20 11a8 8 0 00-14.6-4.5M4 4v3h3M4 13a8 8 0 0014.6 4.5M20 20v-3h-3',
   user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 20c1.5-3.5 4.4-5 8-5s6.5 1.5 8 5',
   sliders: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
 };
