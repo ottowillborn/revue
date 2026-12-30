@@ -17,6 +17,7 @@
   "type": "module",
   "dependencies": {
     "@lichess-org/chessground": "^10.1.1",
+    "@supabase/supabase-js": "^2.121.0",
     "chess.js": "^1.4.0",
     "motion": "^15.0.3",
     "react": "^19.3.1",

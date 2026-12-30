@@ -148,3 +148,16 @@ export async function fetchRecentGames(
   }
   return games.slice(0, limit);
 }
+
+/** The player's canonical username, or a ChessComError when there is no such player. */
+export async function fetchPlayer(username: string, signal?: AbortSignal): Promise<string> {
+  const name = normalizeUsername(username);
+  if (!isValidUsername(name)) throw new ChessComError('That doesn’t look like a Chess.com username.');
+  try {
+    const p = await getJson<{ username?: string }>(`${API}/${encodeURIComponent(name)}`, signal);
+    return normalizeUsername(p.username ?? name);
+  } catch (e) {
+    if (e instanceof ChessComError && e.message === 'NOT_FOUND') throw new ChessComError(`No Chess.com player named “${name}”.`);
+    throw e;
+  }
+}

@@ -9,6 +9,7 @@ import { getPool } from '../engine/instance';
 import type { EnginePool } from '../engine/pool';
 import type { EngineSettings, PositionEval } from '../engine/types';
 import { useGame } from './game';
+import { summarizeGame, type GameStat } from '../lib/stats';
 
 /**
  * Settings for the list's preemptive pass: shallow and single-line, enough for
@@ -16,6 +17,8 @@ import { useGame } from './game';
  * full review with the user's engine settings.
  */
 export const QUICK_SETTINGS: EngineSettings = { depth: 12, movetimeMs: 250, multiPv: 1 };
+/** Tag stored with stats rows produced by the quick pass. */
+export const QUICK_ENGINE_TAG = `quick-d${QUICK_SETTINGS.depth}`;
 
 const USERNAME_KEY = 'revue.chesscom.username';
 
@@ -28,6 +31,8 @@ export interface RecentEntry {
   done: number;
   total: number;
   accuracy: Record<Side, number | null> | null;
+  /** The listed player's summary of the game, once analyzed. */
+  stat?: GameStat;
   error?: string;
 }
 
@@ -150,7 +155,12 @@ function analyzeEntry(entry: RecentEntry, my: number): Promise<void> {
         patch(id, { done });
       },
       onDone(full) {
-        if (my === token) patch(id, { status: 'done', done: full.length, accuracy: quickAccuracy(game, full) });
+        if (my === token) {
+          const review = buildReview(game, full, EMPTY_BOOK);
+          const username = useRecent.getState().listedFor ?? entry.info[entry.info.userColor === 'w' ? 'white' : 'black'].username;
+          const stat = summarizeGame(entry.info, username, game, review, QUICK_ENGINE_TAG);
+          patch(id, { status: 'done', done: full.length, accuracy: review.accuracy, stat });
+        }
         finish();
       },
       onError(err) {

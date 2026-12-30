@@ -8,39 +8,52 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { Settings } from './components/Settings';
 import { OfflineBadge } from './components/OfflineBadge';
 import { Icon } from './components/icons';
+import { AccountMenu } from './components/Account';
+import { StatsView } from './components/StatsView';
+import { useAccount } from './store/account';
 
 export default function App() {
   const game = useGame((s) => s.game);
   const closeGame = useGame((s) => s.closeGame);
+  const view = useAccount((s) => s.view);
+  const setView = useAccount((s) => s.setView);
+  const goHome = () => {
+    closeGame();
+    setView('home');
+  };
   return (
     <MotionConfig reducedMotion="user">
       <div className="flex min-h-screen flex-col">
         <header className="sticky top-0 z-40 flex items-center justify-between border-b border-ink-800 bg-ink-950/90 px-4 py-2.5 backdrop-blur pointer-coarse:py-1 short:py-1">
-          <div className="flex items-center gap-1">
-            {game && (
+          <div className="flex min-w-0 shrink-0 items-center gap-1 whitespace-nowrap">
+            {(game || view !== 'home') && (
               <button
                 type="button"
-                onClick={closeGame}
-                className="-ml-2 flex items-center gap-0.5 rounded-md py-1.5 pl-1 pr-2.5 text-sm pointer-coarse:min-h-11 text-ink-300 hover:bg-ink-800 hover:text-ink-100"
+                onClick={goHome}
+                aria-label="Back"
+                className="-ml-2 flex items-center gap-0.5 rounded-md py-1.5 pl-1 pr-1.5 text-sm pointer-coarse:min-h-11 pointer-coarse:min-w-11 justify-center text-ink-300 hover:bg-ink-800 hover:text-ink-100 sm:pr-2.5"
               >
                 <Icon name="back" className="h-4 w-4" />
-                Back
+                <span className="hidden sm:inline">Back</span>
               </button>
             )}
-            <button type="button" onClick={closeGame} className="flex items-center gap-2 pointer-coarse:min-h-11" aria-label="ReVue: home">
+            <button type="button" onClick={goHome} className="flex items-center gap-2 pointer-coarse:min-h-11" aria-label="ReVue: home">
               <img src="/favicon.svg" alt="" className="h-6 w-6" />
               <span className="font-semibold tracking-tight">ReVue</span>
             </button>
             {/* In the sticky header, so it's always visible without covering content. */}
-            <span className="ml-1.5 font-mono text-[11px] text-ink-400 tabular">v{__APP_VERSION__}</span>
+            <span className="ml-1 shrink-0 font-mono text-[11px] text-ink-400 tabular sm:ml-1.5">v{__APP_VERSION__}</span>
           </div>
           <div className="flex items-center gap-1">
             <OfflineBadge />
+            <AccountMenu />
             <Settings />
           </div>
         </header>
         <main className="flex-1">
-          <ErrorBoundary onReset={closeGame}>{game ? <ReviewScreen key={game.key} /> : <ImportView />}</ErrorBoundary>
+          <ErrorBoundary onReset={goHome}>
+            {game ? <ReviewScreen key={game.key} /> : view === 'stats' ? <StatsView /> : <ImportView />}
+          </ErrorBoundary>
         </main>
         <footer className="px-4 py-3 text-xs text-ink-400">
           <p className="text-center">Not affiliated with Chess.com or Lichess. · GPL-3.0 · Engine: Stockfish 19 (lite)</p>

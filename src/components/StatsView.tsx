@@ -1,0 +1,501 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useAccount } from '../store/account';
+import { QUICK_SETTINGS, useRecent } from '../store/recent';
+import { isValidUsername } from '../lib/chesscom';
+import {
+  ERROR_LABELS,
+  PHASES,
+  accuracyTrend,
+  applyFilter,
+  errorProfile,
+  headline,
+  openingTable,
+  type StatFilter,
+  type TrendPoint,
+} from '../lib/stats';
+import { LABEL_META, LabelIcon } from './labels';
+import { SignInForm } from './Account';
+
+const CARD = 'rounded-xl border border-ink-700 bg-ink-900 p-4';
+/** Chart ink: categorical slot 1 (dark), validated against the ink-900 surface. */
+const SERIES = '#338ced';
+
+const fmt = (x: number | null | undefined, digits = 1) => (x == null ? '—' : x.toFixed(digits));
+const date = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+
+function useWidth<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    setWidth(el.clientWidth);
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, width] as const;
+}
+
+// ---------------------------------------------------------------------------
+
+function LinkForm() {
+  const link = useAccount((s) => s.link);
+  const suggested = useRecent((s) => s.username);
+  const [name, setName] = useState(suggested);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!isValidUsername(name) || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await link(name);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className={CARD}>
+      <h2 className="font-medium">Link your Chess.com account</h2>
+      <p className="mt-1 text-sm text-ink-400">
+        ReVue analyzes your recent games in the background and keeps your stats here, private to your account.
+      </p>
+      <form onSubmit={submit} className="mt-3 flex gap-2">
+        <label htmlFor="link-user" className="sr-only">
+          Chess.com username
+        </label>
+        <input
+          id="link-user"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Chess.com username"
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          className="min-w-0 flex-1 rounded-lg border border-ink-700 bg-ink-950 px-3 py-2 text-ink-100 placeholder:text-ink-600 focus:border-ember focus:outline-none"
+        />
+        <button
+          type="submit"
+          disabled={!isValidUsername(name) || busy}
+          className="rounded-lg bg-ember px-4 py-2 font-medium text-ink-950 hover:opacity-90 disabled:opacity-40"
+        >
+          {busy ? 'Linking…' : 'Link'}
+        </button>
+      </form>
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-rose-300">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Chips<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: { value: T; label: string }[];
+  onChange: (v: T) => void;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="flex rounded-lg border border-ink-700 bg-ink-900 p-0.5">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          role="radio"
+          aria-checked={value === o.value}
+          onClick={() => onChange(o.value)}
+          className={`rounded-md px-2.5 py-1 text-sm capitalize pointer-coarse:py-2 ${
+            value === o.value ? 'bg-ink-700 text-ink-100' : 'text-ink-400 hover:text-ink-100'
+          }`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Tile({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  return (
+    <div className="rounded-xl border border-ink-700 bg-ink-900 px-4 py-3">
+      <p className="text-xs text-ink-400">{label}</p>
+      <p className="mt-0.5 font-mono text-2xl text-ink-100 tabular">{value}</p>
+      {sub && <p className="text-xs text-ink-400">{sub}</p>}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+const H = 220;
+const PAD = { l: 32, r: 12, t: 12, b: 24 };
+
+function AccuracyChart({ points }: { points: TrendPoint[] }) {
+  const [ref, width] = useWidth<HTMLDivElement>();
+  const [hover, setHover] = useState<number | null>(null);
+  const [table, setTable] = useState(false);
+
+  const min = Math.max(0, Math.floor((Math.min(...points.map((p) => p.accuracy)) - 5) / 10) * 10);
+  const iw = Math.max(0, width - PAD.l - PAD.r);
+  const ih = H - PAD.t - PAD.b;
+  const x = (i: number) => PAD.l + (points.length === 1 ? iw / 2 : (i / (points.length - 1)) * iw);
+  const y = (v: number) => PAD.t + ih - ((v - min) / (100 - min)) * ih;
+  const ticks = Array.from({ length: Math.floor((100 - min) / 10) + 1 }, (_, i) => min + i * 10);
+  const line = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.rolling).toFixed(1)}`).join('');
+  const h = hover != null ? points[hover] : null;
+
+  function onMove(e: React.PointerEvent<SVGSVGElement>) {
+    const r = e.currentTarget.getBoundingClientRect();
+    const px = e.clientX - r.left;
+    const i = points.length === 1 ? 0 : Math.round(((px - PAD.l) / iw) * (points.length - 1));
+    setHover(Math.max(0, Math.min(points.length - 1, i)));
+  }
+
+  return (
+    <section className={CARD} aria-labelledby="acc-title">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="acc-title" className="font-medium">
+          Accuracy
+        </h2>
+        <div className="flex items-center gap-3 whitespace-nowrap text-xs text-ink-400">
+          <span className="flex items-center gap-1.5">
+            <svg width="10" height="10" aria-hidden="true">
+              <circle cx="5" cy="5" r="4" fill="var(--color-ink-400)" />
+            </svg>
+            each game
+          </span>
+          <span className="flex items-center gap-1.5">
+            <svg width="16" height="10" aria-hidden="true">
+              <path d="M1 5h14" stroke={SERIES} strokeWidth="2" strokeLinecap="round" />
+            </svg>
+            10-game average
+          </span>
+          <button type="button" onClick={() => setTable((t) => !t)} className="underline-offset-2 hover:text-ink-100 hover:underline">
+            {table ? 'Chart' : 'Table'}
+          </button>
+        </div>
+      </div>
+      {table ? (
+        <div className="scrollbar-thin mt-3 max-h-64 overflow-y-auto">
+          <table className="w-full text-sm">
+            <thead className="text-left text-xs text-ink-400">
+              <tr>
+                <th className="py-1 font-normal">Date</th>
+                <th className="py-1 font-normal">Opponent</th>
+                <th className="py-1 text-right font-normal">Accuracy</th>
+                <th className="py-1 text-right font-normal">10-game avg</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[...points].reverse().map((p) => (
+                <tr key={p.stat.gameId} className="border-t border-ink-800">
+                  <td className="py-1 text-ink-300">{date(p.stat.playedAt)}</td>
+                  <td className="truncate py-1">{p.stat.opponent}</td>
+                  <td className="py-1 text-right font-mono tabular">{fmt(p.accuracy)}</td>
+                  <td className="py-1 text-right font-mono text-ink-300 tabular">{fmt(p.rolling)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div ref={ref} className="relative mt-3">
+          {width > 0 && (
+            <svg
+              width={width}
+              height={H}
+              role="img"
+              aria-label={`Accuracy over ${points.length} games; latest 10-game average ${fmt(points.at(-1)?.rolling)}`}
+              onPointerMove={onMove}
+              onPointerLeave={() => setHover(null)}
+              className="touch-pan-y"
+            >
+              {ticks.map((t) => (
+                <g key={t}>
+                  <line x1={PAD.l} x2={width - PAD.r} y1={y(t)} y2={y(t)} stroke="var(--color-ink-800)" strokeWidth="1" />
+                  <text x={PAD.l - 6} y={y(t) + 3.5} textAnchor="end" className="fill-ink-400 font-mono text-[10px]">
+                    {t}
+                  </text>
+                </g>
+              ))}
+              <text x={PAD.l} y={H - 6} className="fill-ink-400 text-[10px]">
+                {date(points[0]!.stat.playedAt)}
+              </text>
+              <text x={width - PAD.r} y={H - 6} textAnchor="end" className="fill-ink-400 text-[10px]">
+                {date(points.at(-1)!.stat.playedAt)}
+              </text>
+              {h && <line x1={x(hover!)} x2={x(hover!)} y1={PAD.t} y2={PAD.t + ih} stroke="var(--color-ink-600)" strokeWidth="1" />}
+              {points.map((p, i) => (
+                <circle
+                  key={p.stat.gameId}
+                  cx={x(i)}
+                  cy={y(p.accuracy)}
+                  r={hover === i ? 5 : 4}
+                  fill="var(--color-ink-400)"
+                  stroke="var(--color-ink-900)"
+                  strokeWidth="2"
+                  opacity={hover === null || hover === i ? 1 : 0.6}
+                />
+              ))}
+              <path d={line} fill="none" stroke={SERIES} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+              {h && <circle cx={x(hover!)} cy={y(h.rolling)} r="4" fill={SERIES} stroke="var(--color-ink-900)" strokeWidth="2" />}
+            </svg>
+          )}
+          {h && (
+            <div
+              className="pointer-events-none absolute top-0 z-10 w-44 rounded-lg border border-ink-700 bg-ink-950/95 px-3 py-2 text-xs shadow-xl"
+              style={{ left: Math.min(Math.max(0, x(hover!) - 88), Math.max(0, width - 176)) }}
+            >
+              <p className="text-ink-400">
+                {date(h.stat.playedAt)} · <span className="capitalize">{h.stat.timeClass}</span>
+              </p>
+              <p className="truncate text-ink-100">
+                vs {h.stat.opponent} · {h.stat.outcome === 'win' ? 'won' : h.stat.outcome === 'loss' ? 'lost' : 'draw'}
+              </p>
+              <p className="mt-1 flex justify-between">
+                <span className="text-ink-400">Accuracy</span>
+                <span className="font-mono tabular">{fmt(h.accuracy)}</span>
+              </p>
+              <p className="flex justify-between">
+                <span className="text-ink-400">10-game avg</span>
+                <span className="font-mono tabular">{fmt(h.rolling)}</span>
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function ErrorProfile({ profile }: { profile: ReturnType<typeof errorProfile> }) {
+  const max = Math.max(0.0001, ...PHASES.flatMap((p) => ERROR_LABELS.map((l) => profile[p][l])));
+  const cells = 'grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-4';
+  return (
+    <section className={CARD} aria-labelledby="err-title">
+      <h2 id="err-title" className="font-medium">
+        Mistake profile
+      </h2>
+      <p className="mt-0.5 text-xs text-ink-400">Per game, by phase. Opening is moves 1–10; endgame is 6 or fewer pieces left.</p>
+      <div className="mt-3 grid grid-cols-[5.5rem_1fr] gap-x-2 text-sm sm:grid-cols-[7rem_1fr]">
+        <span className="text-xs text-ink-400">Phase</span>
+        <div className={`${cells} text-xs text-ink-400`}>
+          {ERROR_LABELS.map((l) => (
+            <span key={l} className="flex items-center gap-1">
+              <LabelIcon label={l} size={12} />
+              {LABEL_META[l].name}
+            </span>
+          ))}
+        </div>
+        {PHASES.map((p) => (
+          <div key={p} className="col-span-2 grid grid-cols-subgrid border-t border-ink-800 py-2">
+            <span className="capitalize text-ink-300">{p}</span>
+            <div className={cells}>
+              {ERROR_LABELS.map((l) => {
+                const v = profile[p][l];
+                return (
+                  <span key={l} className="flex items-center gap-1.5" title={`${LABEL_META[l].name} per game in the ${p}: ${v.toFixed(2)}`}>
+                    <span className="sm:hidden">
+                      <LabelIcon label={l} size={10} />
+                    </span>
+                    <span className="h-2 flex-1 overflow-hidden rounded-r bg-ink-800">
+                      <span className="block h-full rounded-r" style={{ width: `${(v / max) * 100}%`, background: LABEL_META[l].color }} />
+                    </span>
+                    <span className="w-8 text-right font-mono text-xs tabular">{v.toFixed(2)}</span>
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Openings({ rows }: { rows: ReturnType<typeof openingTable> }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? rows : rows.slice(0, 8);
+  return (
+    <section className={CARD} aria-labelledby="open-title">
+      <h2 id="open-title" className="font-medium">
+        Openings
+      </h2>
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="text-left text-xs text-ink-400">
+            <tr>
+              <th className="py-1 font-normal">Opening</th>
+              <th className="py-1 pl-2 font-normal">As</th>
+              <th className="py-1 pl-2 sm:pl-3 text-right font-normal">
+                <span className="sm:hidden">#</span>
+                <span className="hidden sm:inline">Games</span>
+              </th>
+              <th className="hidden py-1 pl-2 sm:pl-3 text-right font-normal sm:table-cell">W–D–L</th>
+              <th className="py-1 pl-2 sm:pl-3 text-right font-normal">Score</th>
+              <th className="py-1 pl-2 sm:pl-3 text-right font-normal">
+                <span className="sm:hidden">Acc.</span>
+                <span className="hidden sm:inline">Accuracy</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {shown.map((r) => (
+              <tr key={`${r.color}${r.family}`} className="border-t border-ink-800">
+                <td className="max-w-[6.5rem] truncate py-1.5 pr-2 sm:max-w-[14rem]" title={r.family}>
+                  {r.family}
+                </td>
+                <td className="py-1.5 pl-2 text-ink-300">
+                  <span className="sm:hidden">{r.color === 'w' ? 'W' : 'B'}</span>
+                  <span className="hidden sm:inline">{r.color === 'w' ? 'White' : 'Black'}</span>
+                </td>
+                <td className="py-1.5 pl-2 sm:pl-3 text-right font-mono tabular">{r.games}</td>
+                <td className="hidden py-1.5 pl-2 sm:pl-3 text-right font-mono text-ink-300 tabular sm:table-cell">
+                  {r.wins}–{r.draws}–{r.losses}
+                </td>
+                <td className="py-1.5 pl-2 sm:pl-3 text-right font-mono tabular">{Math.round(((r.wins + r.draws / 2) / r.games) * 100)}%</td>
+                <td className="py-1.5 pl-2 sm:pl-3 text-right font-mono tabular">{fmt(r.accuracy)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {rows.length > 8 && (
+        <button type="button" onClick={() => setAll((a) => !a)} className="mt-2 text-xs text-ink-400 hover:text-ink-100">
+          {all ? 'Show fewer' : `Show all ${rows.length}`}
+        </button>
+      )}
+    </section>
+  );
+}
+
+function SyncStatus({ chesscom }: { chesscom: string }) {
+  const listedFor = useRecent((s) => s.listedFor);
+  const status = useRecent((s) => s.status);
+  const entries = useRecent((s) => s.entries);
+  const error = useAccount((s) => s.error);
+  if (error) return <p className="text-xs text-rose-300">{error}</p>;
+  if (listedFor !== chesscom) return null;
+  if (status === 'loading') return <p className="text-xs text-ink-400">Fetching recent games from Chess.com…</p>;
+  if (status === 'error') return <p className="text-xs text-rose-300">{useRecent.getState().error}</p>;
+  const analyzable = entries.filter((e) => e.game).length;
+  const done = entries.filter((e) => e.status === 'done').length;
+  return (
+    <p className="text-xs text-ink-400 tabular">
+      {done < analyzable ? `Syncing recent games: ${done}/${analyzable} analyzed…` : `Recent games synced (${analyzable}).`}
+    </p>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+export function StatsView() {
+  const status = useAccount((s) => s.status);
+  const chesscom = useAccount((s) => s.chesscom);
+  const stats = useAccount((s) => s.stats);
+  const statsStatus = useAccount((s) => s.statsStatus);
+  const unlink = useAccount((s) => s.unlink);
+  const [filter, setFilter] = useState<StatFilter>({ timeClass: 'all', color: 'both' });
+
+  const classes = useMemo(() => [...new Set(stats.map((s) => s.timeClass))].sort(), [stats]);
+  useEffect(() => {
+    if (filter.timeClass !== 'all' && !classes.includes(filter.timeClass)) setFilter((f) => ({ ...f, timeClass: 'all' }));
+  }, [classes, filter.timeClass]);
+
+  const shown = useMemo(() => applyFilter(stats, filter), [stats, filter]);
+  const head = useMemo(() => headline(shown), [shown]);
+  const trend = useMemo(() => accuracyTrend(shown), [shown]);
+  const profile = useMemo(() => errorProfile(shown), [shown]);
+  const openings = useMemo(() => openingTable(shown), [shown]);
+
+  return (
+    <div className="mx-auto w-full max-w-4xl px-4 py-6 sm:py-8">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h1 className="text-2xl font-semibold tracking-tight">Your stats</h1>
+        {chesscom && (
+          <p className="text-sm text-ink-400">
+            Chess.com: <span className="text-ink-100">{chesscom}</span> ·{' '}
+            <button type="button" onClick={() => void unlink()} className="hover:text-ink-100 hover:underline">
+              unlink
+            </button>
+          </p>
+        )}
+      </div>
+
+      <div className="mt-5 space-y-4">
+        {status !== 'signedIn' ? (
+          <div className={`${CARD} max-w-sm`}>
+            <h2 className="mb-3 font-medium">Sign in to keep stats</h2>
+            <SignInForm />
+          </div>
+        ) : !chesscom ? (
+          <LinkForm />
+        ) : (
+          <>
+            <SyncStatus chesscom={chesscom} />
+            {stats.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                <Chips
+                  label="Time control"
+                  value={filter.timeClass}
+                  options={[{ value: 'all', label: 'All' }, ...classes.map((c) => ({ value: c, label: c }))]}
+                  onChange={(timeClass) => setFilter((f) => ({ ...f, timeClass }))}
+                />
+                <Chips
+                  label="Colour"
+                  value={filter.color}
+                  options={[
+                    { value: 'both', label: 'Both' },
+                    { value: 'w', label: 'White' },
+                    { value: 'b', label: 'Black' },
+                  ]}
+                  onChange={(color) => setFilter((f) => ({ ...f, color }))}
+                />
+              </div>
+            )}
+            {statsStatus === 'loading' && stats.length === 0 ? (
+              <p className="text-sm text-ink-400">Loading your stats…</p>
+            ) : shown.length === 0 ? (
+              <p className="text-sm text-ink-400">
+                {stats.length ? 'No games match these filters.' : 'No games analyzed yet. They appear here as the sync finishes each one.'}
+              </p>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <Tile label="Games" value={String(head.games)} />
+                  <Tile label="Accuracy" value={fmt(head.accuracy)} sub={`opponents ${fmt(head.opponentAccuracy)}`} />
+                  <Tile label="Score" value={head.score == null ? '—' : `${Math.round(head.score * 100)}%`} />
+                  <Tile
+                    label="Blunders / game"
+                    value={fmt(head.perGame.blunder, 2)}
+                    sub={`misses ${fmt(head.perGame.miss, 2)} · mistakes ${fmt(head.perGame.mistake, 2)}`}
+                  />
+                </div>
+                {trend.length > 0 && <AccuracyChart points={trend} />}
+                <ErrorProfile profile={profile} />
+                <Openings rows={openings} />
+              </>
+            )}
+            <p className="text-xs text-ink-400">
+              Stats come from a quick pass (depth {QUICK_SETTINGS.depth}) of each game, run in your browser while ReVue is open, and are
+              saved to your account. Each visit adds your latest games.
+            </p>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

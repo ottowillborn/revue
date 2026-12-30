@@ -4,3 +4,6 @@ public/engine
 *.log
 .vite
 .vercel
+.env
+.env.local
+.env.*.local
