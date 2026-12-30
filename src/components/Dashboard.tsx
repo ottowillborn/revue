@@ -405,8 +405,8 @@ export function Dashboard() {
     if (chesscom) startSync();
   }, [chesscom]);
 
-  const ownEntries = listedFor === chesscom ? entries : [];
-  const timeClasses = [...stats.map((s) => s.timeClass), ...ownEntries.map((e) => e.info.timeClass)];
+  const timeClasses = [...new Set(stats.map((s) => s.timeClass))];
+  const listStatus = useRecent((s) => s.status);
   const shown = useMemo(() => filterStats(stats, filter, Date.now()), [stats, filter]);
   const head = useMemo(() => headline(shown), [shown]);
   const trend = useMemo(() => accuracyTrend(shown), [shown]);
@@ -430,7 +430,10 @@ export function Dashboard() {
         : [];
     return ratings([...stats, ...listed]);
   }, [stats, entries, listedFor, chesscom]);
-  const games = listedFor === chesscom ? <RecentList title="Your recent games" own note={false} /> : null;
+  const games = listedFor === chesscom ? <RecentList title="Your recent games" own note={false} timeClasses={timeClasses} /> : null;
+
+  // Without a list to carry the filters, the stats still get them.
+  const noList = listStatus === 'error' || (listStatus === 'ready' && entries.length === 0);
 
   if (!profileLoaded) return <p className="mx-auto max-w-4xl px-4 py-8 text-sm text-ink-400">Loading your account…</p>;
   if (!chesscom) {
@@ -469,12 +472,11 @@ export function Dashboard() {
           <TrainCard />
           <LadderCard />
         </div>
-        {timeClasses.length > 0 && <GameFilters timeClasses={timeClasses} />}
+        {/* The filters sit on the list, and the stats they also cover come after it. */}
+        {games}
+        {stats.length > 0 && noList && <GameFilters timeClasses={timeClasses} />}
         {statsStatus === 'loading' && stats.length === 0 ? (
-          <>
-            <p className="text-sm text-ink-400">Loading your stats…</p>
-            {games}
-          </>
+          <p className="text-sm text-ink-400">Loading your stats…</p>
         ) : shown.length === 0 ? (
           <>
             {stats.length ? (
@@ -483,12 +485,11 @@ export function Dashboard() {
               <div className={CARD}>
                 <p className="font-medium">Your stats are on their way</p>
                 <p className="mt-1 text-sm text-ink-400">
-                  Each game below gets a quick analysis in your browser. As they finish, your accuracy, mistakes and openings appear here.
+                  Each game above gets a quick analysis in your browser. As they finish, your accuracy, mistakes and openings appear here.
                   Keep this tab open.
                 </p>
               </div>
             )}
-            {games}
           </>
         ) : (
           <>
@@ -503,7 +504,6 @@ export function Dashboard() {
               />
             </div>
             <Patterns items={habits} />
-            {games}
             {trend.length > 0 && <AccuracyChart points={trend} />}
             {ratingLines.length > 0 && <RatingChart series={ratingLines} single={filter.timeClass !== 'all'} />}
             <div className="grid gap-4 md:grid-cols-2">

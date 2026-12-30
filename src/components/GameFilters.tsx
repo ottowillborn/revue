@@ -66,8 +66,8 @@ function Chips({ label, value, options, onChange }: { label: string; value: stri
 }
 
 /**
- * Time control and colour, with the other filters behind a button. On the
- * dashboard it sits on top and covers the stats and the list alike.
+ * Time control and colour, with the other filters behind a button. It sits
+ * right above the games list; on the dashboard it covers the stats below too.
  */
 export function GameFilters({ timeClasses, children }: { timeClasses: Iterable<string>; children?: ReactNode }) {
   const { filter, open, set, toggle, clear } = useGameFilter();

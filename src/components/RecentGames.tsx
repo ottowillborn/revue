@@ -133,9 +133,10 @@ function Row({ entry, onOpen, who }: { entry: RecentEntry; onOpen: () => void; w
 /** The listed player's games with their quick-pass accuracy; click one for the full review. */
 /**
  * `own`: the signed-in player's list (says "you"); otherwise the listed
- * player is named. `note`: show the quick-pass footnote.
+ * player is named. `note`: show the quick-pass footnote. `timeClasses`: more
+ * time controls to filter by, besides the listed games'.
  */
-export function RecentList({ title, own = false, note = true }: { title?: string; own?: boolean; note?: boolean }) {
+export function RecentList({ title, own = false, note = true, timeClasses = [] }: { title?: string; own?: boolean; note?: boolean; timeClasses?: string[] }) {
   const status = useRecent((s) => s.status);
   const entries = useRecent((s) => s.entries);
   const listedFor = useRecent((s) => s.listedFor);
@@ -154,7 +155,8 @@ export function RecentList({ title, own = false, note = true }: { title?: string
   const analyzed = entries.filter((e) => e.status === 'done').length;
   const analyzable = entries.filter((e) => e.game).length;
 
-  if (status === 'loading') return <p className="mt-4 text-sm text-ink-400">Loading games from Chess.com…</p>;
+  // On the dashboard the stats follow the list: hold about its height, so they don't jump when it arrives.
+  if (status === 'loading') return <p className={`mt-4 text-sm text-ink-400 ${own ? 'min-h-[33rem]' : ''}`}>Loading games from Chess.com…</p>;
   if (status !== 'ready') return null;
   const refreshButton = (
     <button
@@ -197,14 +199,9 @@ export function RecentList({ title, own = false, note = true }: { title?: string
             </p>
           )}
           <div className="mt-2">
-            {/* The dashboard has the filters at the top, where they cover its stats too. */}
-            {own ? (
+            <GameFilters timeClasses={[...timeClasses, ...entries.map((e) => e.info.timeClass)]}>
               <GameSortMenu shown={shown.length} total={entries.length} />
-            ) : (
-              <GameFilters timeClasses={entries.map((e) => e.info.timeClass)}>
-                <GameSortMenu shown={shown.length} total={entries.length} />
-              </GameFilters>
-            )}
+            </GameFilters>
           </div>
           {waiting && <p className="mt-2 text-xs text-ink-400">Games still being analyzed appear once their accuracy is known.</p>}
           <ul className="scrollbar-thin mt-2 max-h-[28rem] overflow-y-auto rounded-xl border border-ink-700 bg-ink-900">
