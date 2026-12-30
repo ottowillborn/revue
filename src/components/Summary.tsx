@@ -21,7 +21,7 @@ function CountUp({ value }: { value: number }) {
   return <motion.span>{text}</motion.span>;
 }
 
-const ORDER: Label[] = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'forced', 'inaccuracy', 'mistake', 'blunder'];
+const ORDER: Label[] = ['brilliant', 'great', 'best', 'excellent', 'good', 'book', 'forced', 'inaccuracy', 'mistake', 'miss', 'blunder'];
 
 /** "Findings": accuracy per player, label counts, opening. */
 export function Summary() {

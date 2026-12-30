@@ -38,6 +38,7 @@ export const LABEL_META: Record<Label, LabelMeta> = {
   forced: { name: 'Forced', color: '#8590a0', icon: 'M5 12h12M13 7l5 5-5 5', prominent: false },
   inaccuracy: { name: 'Inaccuracy', color: '#efcb45', icon: 'M4 13c2.7-3.5 5.3-3.5 8 0s5.3 3.5 8 0', prominent: true },
   mistake: { name: 'Mistake', color: '#f39237', icon: 'M6 9l6 6 6-6', prominent: true },
+  miss: { name: 'Miss', color: '#e2719e', icon: 'M12 18a6 6 0 100-12 6 6 0 000 12zM4 20L20 4', prominent: true },
   blunder: { name: 'Blunder', color: '#f0506e', icon: 'M7 7l10 10M17 7L7 17', prominent: true },
 };
 

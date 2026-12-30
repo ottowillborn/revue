@@ -60,14 +60,15 @@ export function bestCaptureGain(board: Board, side: Side): Exposure | null {
  * that is actually legal: answering a check, respecting pins, and with the
  * king only taking undefended pieces. After that first capture the exchange
  * on the square is played out with SEE, so the other side may recapture.
- * 0 when no capture wins anything.
+ * 0 when no capture wins anything. Captures of pieces worth less than
+ * `minTargetValue` are ignored.
  */
-export function bestLegalCaptureGain(fen: string): number {
+export function bestLegalCaptureGain(fen: string, minTargetValue = 0): number {
   const chess = new Chess(fen);
   const side = chess.turn();
   let best = 0;
   for (const m of chess.moves({ verbose: true })) {
-    if (!m.captured) continue;
+    if (!m.captured || VALUE[m.captured] < minTargetValue) continue;
     const after = parseBoard(m.after);
     // What the capture took (plus any promotion gain), minus the best recapture sequence.
     const gained = VALUE[m.captured] + (m.promotion ? VALUE[m.promotion] - VALUE.p : 0);

@@ -8,7 +8,7 @@ import { bestLegalCaptureGain } from './see';
 import { classify } from './classify';
 import { LABELS, KEY_LABELS, type Label } from './config';
 import { gameAccuracy, moveAccuracy, winLoss } from './accuracy';
-import { winFor, winPercent } from './win';
+import { pointsFor, winFor, winPercent } from './win';
 import type { Opening, OpeningBook } from './book';
 
 export interface MoveReview {
@@ -17,8 +17,10 @@ export interface MoveReview {
   san: string;
   uci: string;
   label: Label;
-  /** Win% lost, mover POV. */
+  /** Win% lost, mover POV (drives accuracy). */
   loss: number;
+  /** Expected points lost, mover POV (drives the label). */
+  pointsLost: number;
   accuracy: number;
   /** Mover POV win% before/after. */
   winBefore: number;
@@ -29,7 +31,7 @@ export interface MoveReview {
   bestLine: { san: string; uci: string }[];
   bestWin: number;
   secondWin?: number;
-  /** Net material the opponent can win by SEE after this move. */
+  /** Net material the opponent can win by SEE after this move, taking a piece rather than a pawn. */
   sacrifice: number;
 }
 
@@ -59,12 +61,29 @@ export function emptyCounts(): LabelCounts {
  * minus what the move itself captured.
  */
 export function sacrificeAmount(ply: Ply): number {
-  const gain = bestLegalCaptureGain(ply.after);
+  const gain = bestLegalCaptureGain(ply.after, VALUE.n);
   const captured = ply.captured ? VALUE[ply.captured] : 0;
   return gain - captured;
 }
 
-export function reviewMove(game: Game, i: number, before: PositionEval, after: PositionEval, inBook: boolean): MoveReview {
+/** Expected points the mover gave up with `ply` (0 for the engine's choice). */
+function pointsLost(ply: Ply, before: PositionEval, after: PositionEval): number {
+  if (before.lines[0]?.pv[0] === ply.uci) return 0;
+  return Math.max(0, pointsFor(before.score, ply.color) - pointsFor(after.score, ply.color));
+}
+
+/**
+ * `prevBefore` is the evaluation before the opponent's previous move, so the
+ * label can see whether this move punished, or missed, that move's error.
+ */
+export function reviewMove(
+  game: Game,
+  i: number,
+  before: PositionEval,
+  after: PositionEval,
+  inBook: boolean,
+  prevBefore?: PositionEval,
+): MoveReview {
   const ply = game.plies[i]!;
   const side = ply.color;
   const bestUci = before.lines[0]?.pv[0];
@@ -74,11 +93,26 @@ export function reviewMove(game: Game, i: number, before: PositionEval, after: P
   const loss = winLoss(winBefore, winAfter, playedBest);
   const bestWin = before.lines[0] ? winFor(before.lines[0].score, side) : winBefore;
   const secondWin = before.lines[1] ? winFor(before.lines[1].score, side) : undefined;
+  const lost = pointsLost(ply, before, after);
+  const bestPoints = pointsFor((before.lines[0] ?? before).score, side);
+  const secondPoints = before.lines[1] ? pointsFor(before.lines[1].score, side) : undefined;
+  const opponentLoss = i > 0 && prevBefore ? pointsLost(game.plies[i - 1]!, prevBefore, before) : 0;
   const prev = i > 0 ? game.plies[i - 1] : undefined;
   const simpleRecapture = Boolean(prev?.captured && ply.captured && prev.to === ply.to);
   const legalMoves = new Chess(ply.before).moves().length;
   const sacrifice = sacrificeAmount(ply);
-  const label = classify({ inBook, legalMoves, playedBest, loss, winAfter, bestWin, secondWin, sacrifice, simpleRecapture });
+  const label = classify({
+    inBook,
+    legalMoves,
+    playedBest,
+    loss: lost,
+    winAfter,
+    bestWin: bestPoints,
+    secondWin: secondPoints,
+    sacrifice,
+    simpleRecapture,
+    opponentLoss,
+  });
   const bestLine = before.lines[0] ? uciLineToSan(ply.before, before.lines[0].pv.slice(0, 10)) : [];
   return {
     ply: ply.ply,
@@ -87,6 +121,7 @@ export function reviewMove(game: Game, i: number, before: PositionEval, after: P
     uci: ply.uci,
     label,
     loss,
+    pointsLost: lost,
     accuracy: moveAccuracy(loss),
     winBefore,
     winAfter,
@@ -100,7 +135,10 @@ export function reviewMove(game: Game, i: number, before: PositionEval, after: P
 }
 
 /** Per-ply cache so streaming updates only recompute moves whose evaluations changed. */
-export type ReviewMemo = Map<number, { before: PositionEval; after: PositionEval; inBook: boolean; review: MoveReview }>;
+export type ReviewMemo = Map<
+  number,
+  { prevBefore?: PositionEval; before: PositionEval; after: PositionEval; inBook: boolean; review: MoveReview }
+>;
 
 /** Builds the review from whatever evaluations exist so far (streaming-safe). */
 export function buildReview(
@@ -133,10 +171,13 @@ export function buildReview(
     const before = evals[i];
     const after = evals[i + 1];
     if (!before || !after) return undefined;
+    const prevBefore = i > 0 ? evals[i - 1] : undefined;
     const hit = memo?.get(i);
-    if (hit && hit.before === before && hit.after === after && hit.inBook === bookFlags[i]) return hit.review;
-    const review = reviewMove(game, i, before, after, bookFlags[i]!);
-    memo?.set(i, { before, after, inBook: bookFlags[i]!, review });
+    if (hit && hit.prevBefore === prevBefore && hit.before === before && hit.after === after && hit.inBook === bookFlags[i]) {
+      return hit.review;
+    }
+    const review = reviewMove(game, i, before, after, bookFlags[i]!, prevBefore);
+    memo?.set(i, { prevBefore, before, after, inBook: bookFlags[i]!, review });
     return review;
   });
 

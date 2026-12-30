@@ -69,36 +69,50 @@ describe('label boundaries', () => {
     simpleRecapture: false,
   };
   const at = (o: Partial<ClassifyInput>) => classify({ ...base, ...o });
-  it('loss thresholds', () => {
+  it('loss thresholds (expected points)', () => {
     expect(at({ loss: 1.99 })).toBe('excellent');
     expect(at({ loss: 2 })).toBe('good');
-    expect(at({ loss: 4.99 })).toBe('good');
-    expect(at({ loss: 5 })).toBe('inaccuracy');
-    expect(at({ loss: 9.99 })).toBe('inaccuracy');
-    expect(at({ loss: 10 })).toBe('mistake');
+    expect(at({ loss: 5.99 })).toBe('good');
+    expect(at({ loss: 6 })).toBe('inaccuracy');
+    expect(at({ loss: 7.39 })).toBe('inaccuracy');
+    expect(at({ loss: 7.4 })).toBe('mistake');
     expect(at({ loss: 14.99 })).toBe('mistake');
     expect(at({ loss: 15 })).toBe('blunder');
     expect(at({ loss: 80 })).toBe('blunder');
   });
   it('best and great', () => {
     expect(at({ playedBest: true })).toBe('best');
-    expect(at({ playedBest: true, bestWin: 60, secondWin: 50 })).toBe('great');
-    expect(at({ playedBest: true, bestWin: 60, secondWin: 50.01 })).toBe('best');
-    expect(at({ playedBest: true, bestWin: 60, secondWin: 40, simpleRecapture: true })).toBe('best');
-    expect(at({ playedBest: true, bestWin: 60, secondWin: undefined })).toBe('best');
+    expect(at({ playedBest: true, bestWin: 63, secondWin: 50 })).toBe('great');
+    expect(at({ playedBest: true, bestWin: 63, secondWin: 50.01 })).toBe('best');
+    expect(at({ playedBest: true, bestWin: 63, secondWin: 40, simpleRecapture: true })).toBe('best');
+    expect(at({ playedBest: true, bestWin: 63, secondWin: undefined })).toBe('best');
     // Great needs the first choice: a non-best move with a big gap is graded by loss.
     expect(at({ playedBest: false, loss: 1, bestWin: 60, secondWin: 40 })).toBe('excellent');
   });
+  it('great: the best move punishing an opponent blunder', () => {
+    expect(at({ playedBest: true, opponentLoss: 20 })).toBe('great');
+    expect(at({ playedBest: true, opponentLoss: 19.9 })).toBe('best');
+    // Even a recapture counts when it punishes (5...Bxd4 after 5. Nxd4??).
+    expect(at({ playedBest: true, opponentLoss: 24, simpleRecapture: true })).toBe('great');
+  });
+  it('miss: letting the opponent’s error go', () => {
+    const m = { opponentLoss: 11, bestWin: 65, loss: 13 };
+    expect(at(m)).toBe('miss');
+    expect(at({ ...m, loss: 21 })).toBe('miss');
+    expect(at({ ...m, loss: 5.99 })).toBe('good');
+    expect(at({ ...m, opponentLoss: 9.9 })).toBe('mistake');
+    expect(at({ ...m, bestWin: 53.9 })).toBe('mistake');
+  });
   it('brilliant conditions', () => {
-    const b = { sacrifice: 2, loss: 0, playedBest: true, winAfter: 60, bestWin: 99.5, secondWin: 80 };
+    const b = { sacrifice: 1, loss: 0, playedBest: true, winAfter: 60, bestWin: 92, secondWin: 70 };
     expect(at(b)).toBe('brilliant');
-    expect(at({ ...b, sacrifice: 1 })).toBe('great');
+    expect(at({ ...b, sacrifice: 0 })).toBe('great');
     expect(at({ ...b, loss: 2, playedBest: false })).toBe('good');
     expect(at({ ...b, loss: 1.99, playedBest: false })).toBe('brilliant');
     expect(at({ ...b, winAfter: 49.9 })).toBe('great');
     expect(at({ ...b, winAfter: LABEL_CONFIG.brilliantMinWinAfter })).toBe('brilliant');
-    expect(at({ ...b, secondWin: 89.9 })).toBe('brilliant');
-    expect(at({ ...b, secondWin: 90 })).toBe('best'); // gap 9.5 < 10, not great either
+    expect(at({ ...b, secondWin: 79.9 })).toBe('brilliant');
+    expect(at({ ...b, secondWin: 80 })).toBe('best'); // gap 12 < 13, not great either
     expect(at({ ...b, secondWin: undefined })).toBe('best');
   });
   it('book and forced take priority', () => {
@@ -181,8 +195,22 @@ describe('the sample game (recorded engine output)', () => {
     expect(sacrificeAmount(game.plies[30]!)).toBe(9); // Qb8+ captures nothing
     expect(sacrificeAmount(game.plies[28]!)).toBeLessThan(2); // 15. Bxd7+ wins a rook for a bishop
   });
-  it('10. Nxb5 gives a knight for two pawns: net 1, so Great rather than Brilliant', () => {
+  it('10. Nxb5 gives a knight for two pawns: net 1', () => {
     expect(sacrificeAmount(game.plies[18]!)).toBe(1);
+  });
+});
+
+describe('Chess.com-style grading on the user game', () => {
+  it('11. g3 and 12. Nxg4 miss the punishment; 14. Bf3 is a blunder; 13. exf5 punishes', () => {
+    const g = parsePgn(CHECK_GAME_PGN);
+    const r = buildReview(g, checkGameEvals(), EMPTY_BOOK);
+    const w = (san: string) => r.moves.find((m) => m?.color === 'w' && m.san === san)!.label;
+    expect(w('g3')).toBe('miss');
+    expect(w('Nxg4')).toBe('miss');
+    expect(w('Bf3')).toBe('blunder');
+    expect(w('Nb6')).toBe('mistake');
+    expect(w('exf5')).toBe('great');
+    expect(r.keyMoments.length).toBeGreaterThan(0);
   });
 });
 
@@ -205,16 +233,16 @@ describe('sacrifices only count legal captures', () => {
     // Remove the defender and the pawn is simply won.
     expect(bestLegalCaptureGain('4k3/8/5n2/3P4/8/8/8/4K3 b - - 0 1')).toBe(1);
   });
-  it('the user game: 21. Qxe5+ is not Brilliant; 20. Nxe5 is Great', () => {
+  it('the user game: 21. Qxe5+ is not Brilliant; 20. Nxe5 is (a knight for a pawn)', () => {
     const g = parsePgn(CHECK_GAME_PGN);
     const r = buildReview(g, checkGameEvals(), EMPTY_BOOK);
     const at = (san: string) => r.moves.find((m) => m?.color === 'w' && m.san === san)!;
     expect(g.plies[40]!.san).toBe('Qxe5+');
     expect(at('Qxe5+').sacrifice).toBeLessThan(LABEL_CONFIG.brilliantMinSacrifice);
     expect(at('Qxe5+').label).not.toBe('brilliant');
-    expect(at('Nxe5').label).toBe('great');
+    expect(at('Nxe5').label).toBe('brilliant');
     expect(at('Nxe5').sacrifice).toBe(1);
-    expect(r.counts.w.brilliant).toBe(0);
+    expect(r.counts.w.brilliant).toBe(1);
   });
 });
 

@@ -110,13 +110,18 @@ src/
   `moveAccuracy = clamp(103.1668·e^(−0.04354·loss) − 3.1669, 0, 100)`. Game
   accuracy is the mean of the volatility-weighted mean and the harmonic mean
   of move accuracies.
-- **Labels** (thresholds in `src/lib/review/config.ts`, checked in order):
-  Book → Forced → Brilliant → Great → Best → Excellent (<2) / Good (<5) /
-  Inaccuracy (<10) / Mistake (<15) / Blunder. A Brilliant move needs loss < 2,
-  a real sacrifice (SEE says the opponent can win ≥ 2 points, net of what the
-  move captured), win% after ≥ 50, and a second-best line below 90%. A Great
-  move is the engine's first choice with the second-best ≥ 10 win% worse, and
-  not a simple recapture.
+- **Labels** (thresholds in `src/lib/review/config.ts`, checked in order) are
+  graded in expected points, `100 / (1 + e^(−0.0025·cp))`, a flatter curve
+  than win% that was tuned against Chess.com Game Review on club games.
+  Book → Forced → Brilliant → Great → Best → Excellent (<2) / Good (<6) /
+  Miss / Inaccuracy (<7.4) / Mistake (<15) / Blunder. A Brilliant move needs
+  loss < 2, a piece sacrifice (SEE says the opponent can win ≥ 1 point by
+  taking a piece, net of what the move captured), win% after ≥ 50, and a
+  second-best line below 80 points. A Great move is the engine's first choice
+  that either punishes an opponent move that lost ≥ 20 points, or has the
+  second-best ≥ 13 points worse and is not a simple recapture. A Miss is a
+  move losing ≥ 6 points right after the opponent lost ≥ 10, when the mover's
+  best line was worth ≥ 54.
 - **Explanations** come from templates that state only facts checked in code:
   missed mate, allowed mate, hanging piece (SEE), material lost along the engine
   line (measured at a quiet point), fork, and missed better move, with the

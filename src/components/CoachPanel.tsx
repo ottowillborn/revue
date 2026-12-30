@@ -24,6 +24,7 @@ const VERDICT: Record<Label, string> = {
   forced: 'is forced',
   inaccuracy: 'is an inaccuracy',
   mistake: 'is a mistake',
+  miss: 'is a missed chance',
   blunder: 'is a blunder',
 };
 
