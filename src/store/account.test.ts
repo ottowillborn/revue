@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { accountDeps, initAccount, saveFinished, useAccount } from './account';
 import { useRecent } from './recent';
+import { useTutorial } from './tutorial';
 import { STATS_VERSION, type GameStat } from '../lib/stats';
 
 /** Just enough of the Supabase client for the account store. */
@@ -98,6 +99,9 @@ describe('account store', () => {
     fake.emit({ user: { id: 'u1', email: 'a@b.c' } });
     await until(() => useAccount.getState().status === 'signedIn');
     expect(useAccount.getState().chesscom).toBeNull();
+    // A new account is offered the tutorial.
+    await until(() => useAccount.getState().profileLoaded);
+    expect(useTutorial.getState().welcome).toBe('u1');
 
     await useAccount.getState().link('MrFish');
     expect(fake.tables.profiles).toEqual([expect.objectContaining({ id: 'u1', chesscom_username: 'mrfish' })]);

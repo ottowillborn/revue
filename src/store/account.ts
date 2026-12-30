@@ -5,6 +5,7 @@ import { fetchPlayer } from '../lib/chesscom';
 import { STATS_VERSION, fromRow, toRow, type GameStat, type GameStatRow } from '../lib/stats';
 import { useRecent } from './recent';
 import { useGame } from './game';
+import { useTutorial } from './tutorial';
 
 /**
  * Accounts (Supabase auth, email + password) and the player's saved stats.
@@ -149,6 +150,7 @@ export const useAccount = create<AccountState>((set, get) => ({
 async function onSession(user: AccountUser | null) {
   if (!user) {
     sent.clear();
+    useTutorial.getState().reset();
     useAccount.setState({
       status: 'signedOut',
       user: null,
@@ -171,6 +173,8 @@ async function onSession(user: AccountUser | null) {
   }
   const chesscom = (data?.chesscom_username as string | null | undefined) ?? null;
   useAccount.setState({ chesscom, profileLoaded: true });
+  // No profile row yet: a brand-new account (unlinking keeps the row).
+  if (!data) useTutorial.getState().offer(user.id);
   if (chesscom) {
     await useAccount.getState().loadStats();
     startSync();

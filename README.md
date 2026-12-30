@@ -44,6 +44,9 @@ the WASM by name). No other Stockfish build is shipped.
   colour. **Analyze** in the header looks up any other player or takes a PGN.
   Setup: [docs/supabase.md](docs/supabase.md). Without a project, home is the
   plain search-and-paste page.
+- **Tutorial:** a new account gets a five-step tutorial on its first visit home,
+  with a board to step through and a mate to find. It is shown once per
+  browser; Settings → **How ReVue works** replays it.
 - **Dashboard analytics:** rating per time control over time, accuracy by
   result and by opponent strength (±50), accuracy per phase beside the mistake
   profile, time management from the PGN clocks (how often you reach time

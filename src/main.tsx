@@ -7,6 +7,7 @@ import { restoreSavedGamesIfOffline, startAutoRefresh, useRecent } from './store
 import { useSaved } from './store/saved';
 import { initInstall } from './store/install';
 import './store/prefs';
+import { Tutorial } from './components/tutorial/Tutorial';
 import { AutoplayChip, ShortcutsHelp } from './components/ShortcutsHelp';
 
 initInstall();
@@ -22,6 +23,7 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
     <ShortcutsHelp />
+    <Tutorial />
     <AutoplayChip />
   </StrictMode>,
 );

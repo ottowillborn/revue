@@ -9,6 +9,8 @@ import { Icon } from './icons';
 import { BOARD_THEMES } from '../lib/boardTheme';
 import { usePrefs } from '../store/prefs';
 import { useInstall } from '../store/install';
+import { useAccount } from '../store/account';
+import { useTutorial } from '../store/tutorial';
 
 /** Board colours, each shown as a small checkerboard preview. Applied at once and remembered. */
 function BoardThemePicker() {
@@ -80,6 +82,7 @@ export function Settings() {
   const setSettings = useAnalysis((s) => s.setSettings);
   const backgroundReview = useAnalysis((s) => s.backgroundReview);
   const setBackgroundReview = useAnalysis((s) => s.setBackgroundReview);
+  const signedIn = useAccount((s) => s.status === 'signedIn');
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(settings);
   const [cleared, setCleared] = useState(false);
@@ -225,6 +228,20 @@ export function Settings() {
                 {cleared ? 'Saved reviews cleared' : 'Clear saved reviews'}
               </button>
             </div>
+            {signedIn && (
+              <div className="mt-3 border-t border-ink-800 pt-3">
+                <button
+                  type="button"
+                  className="text-xs text-ink-400 underline-offset-4 hover:text-ink-100 hover:underline pointer-coarse:py-3"
+                  onClick={() => {
+                    setOpen(false);
+                    useTutorial.getState().start();
+                  }}
+                >
+                  How ReVue works
+                </button>
+              </div>
+            )}
             <InstallApp />
           </motion.div>
         )}
