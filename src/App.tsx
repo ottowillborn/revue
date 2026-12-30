@@ -44,23 +44,24 @@ export default function App() {
       <div className="flex min-h-screen flex-col">
         <header className="sticky top-0 z-40 flex items-center justify-between border-b border-ink-800 bg-ink-950/90 px-3 py-2.5 backdrop-blur sm:px-4 pointer-coarse:py-1 short:py-1">
           <div className="flex min-w-0 shrink-0 items-center gap-1 whitespace-nowrap">
-            {(game || view !== 'home') && (
-              <button
-                type="button"
-                onClick={back}
-                aria-label="Back"
-                title="Back"
-                className="group -ml-2 flex items-center justify-center rounded-md p-1.5 text-ink-300 hover:bg-ink-800 hover:text-ink-100 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-              >
-                <Icon name="back" className="h-5 w-5 transition-transform duration-150 group-hover:-translate-x-0.5" />
-              </button>
-            )}
+            {/* Always takes its space, so the header doesn't shift when it appears. */}
+            <button
+              type="button"
+              onClick={back}
+              aria-label="Back"
+              title="Back"
+              className={`group -ml-2 flex items-center justify-center rounded-md p-1.5 text-ink-300 hover:bg-ink-800 hover:text-ink-100 pointer-coarse:min-h-11 pointer-coarse:min-w-11 ${
+                game || view !== 'home' ? '' : 'invisible opacity-0'
+              }`}
+            >
+              <Icon name="back" className="h-5 w-5 transition-transform duration-150 group-hover:-translate-x-0.5" />
+            </button>
             <button type="button" onClick={goHome} className="flex items-center gap-2 pointer-coarse:min-h-11" aria-label="ReVue: home">
               <img src="/favicon.svg" alt="" className="h-6 w-6" />
               <span className={`hidden font-semibold tracking-tight ${status === 'signedIn' ? 'sm:inline' : 'min-[380px]:inline'}`}>ReVue</span>
             </button>
-            {/* In the sticky header, so it's always visible without covering content. */}
-            <span className="ml-1 shrink-0 font-mono text-[11px] text-ink-400 tabular sm:ml-1.5">v{__APP_VERSION__}</span>
+            {/* In the sticky header, so it's visible without covering content. Phones under 360px have no room for it. */}
+            <span className="ml-1 hidden shrink-0 min-[360px]:inline font-mono text-[11px] text-ink-400 tabular sm:ml-1.5">v{__APP_VERSION__}</span>
           </div>
           <div className="flex items-center sm:gap-1">
             <OfflineBadge />
