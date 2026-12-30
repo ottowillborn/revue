@@ -5,6 +5,7 @@ import { isValidUsername } from '../lib/chesscom';
 import { Icon } from './icons';
 import { SPRING } from './motion';
 import { useAccount } from '../store/account';
+import { useSaved } from '../store/saved';
 
 const OUTCOME_STYLE = {
   win: 'bg-emerald-500/15 text-emerald-300',
@@ -118,6 +119,8 @@ export function RecentList({ title, own = false, note = true }: { title?: string
   const refreshing = useRecent((s) => s.refreshing);
   const refreshError = useRecent((s) => s.refreshError);
   const checkedAt = useRecent((s) => s.checkedAt);
+  const showingSaved = useSaved((s) => s.showingSaved);
+  const savedAt = useSaved((s) => s.savedAt);
   const analyzed = entries.filter((e) => e.status === 'done').length;
   const analyzable = entries.filter((e) => e.game).length;
 
@@ -153,6 +156,11 @@ export function RecentList({ title, own = false, note = true }: { title?: string
               {refreshButton}
             </span>
           </div>
+          {showingSaved && (
+            <p className="mt-1 text-xs text-ink-400" title={savedAt ? `Saved ${new Date(savedAt).toLocaleString()}` : undefined}>
+              Offline — showing saved games. Reviews open with saved evaluations; the engine runs on this device.
+            </p>
+          )}
           {refreshError && (
             <p role="alert" className="mt-1 text-xs text-rose-300">
               Couldn’t check for new games: {refreshError}

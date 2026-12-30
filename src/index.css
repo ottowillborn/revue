@@ -65,6 +65,39 @@ body {
 cg-board {
   filter: saturate(0.85) brightness(0.96);
 }
+
+/* Board themes (ids and colours mirror src/lib/boardTheme.ts). The squares are
+   a conic-gradient checker: a8 (top left) is light in either orientation. */
+:root,
+[data-board-theme='brown'] {
+  --board-light: #f0d9b5;
+  --board-dark: #c0ae91;
+}
+[data-board-theme='blue'] {
+  --board-light: #dee3e6;
+  --board-dark: #8ca2ad;
+}
+[data-board-theme='green'] {
+  --board-light: #ebecd0;
+  --board-dark: #86a666;
+}
+[data-board-theme='slate'] {
+  --board-light: #c9ced4;
+  --board-dark: #7d8794;
+}
+[data-board-theme='purple'] {
+  --board-light: #e4dcef;
+  --board-dark: #9b86b8;
+}
+.cg-wrap cg-board,
+.board-swatch {
+  background-color: var(--board-light);
+  background-image: repeating-conic-gradient(var(--board-dark) 0 25%, var(--board-light) 0 50%);
+  background-size: 25% 25%;
+}
+.board-swatch {
+  background-size: 50% 50%;
+}
 .cg-wrap coords {
   font-size: 10px;
   font-weight: 600;

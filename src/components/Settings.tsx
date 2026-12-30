@@ -6,8 +6,75 @@ import { defaultPoolSize } from '../engine/pool';
 import { DEFAULT_ENGINE_SETTINGS } from '../engine/types';
 import { SPRING } from './motion';
 import { Icon } from './icons';
+import { BOARD_THEMES } from '../lib/boardTheme';
+import { usePrefs } from '../store/prefs';
+import { useInstall } from '../store/install';
 
-/** Engine settings popover. Changing a setting re-analyzes (different cache key). */
+/** Board colours, each shown as a small checkerboard preview. Applied at once and remembered. */
+function BoardThemePicker() {
+  const theme = usePrefs((s) => s.boardTheme);
+  const setTheme = usePrefs((s) => s.setBoardTheme);
+  return (
+    <fieldset>
+      <legend className="text-xs text-ink-400">Board</legend>
+      <div role="radiogroup" aria-label="Board theme" className="mt-2 grid grid-cols-5 gap-1.5">
+        {BOARD_THEMES.map((t) => {
+          const on = t.id === theme;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              title={t.name}
+              onClick={() => setTheme(t.id)}
+              className={`flex flex-col items-center gap-1 rounded-lg p-1 text-[11px] pointer-coarse:min-h-11 ${
+                on ? 'bg-ink-800 text-ink-100' : 'text-ink-400 hover:bg-ink-800 hover:text-ink-100'
+              }`}
+            >
+              <span
+                data-board-theme={t.id}
+                aria-hidden="true"
+                className={`board-swatch block aspect-square w-full rounded-md ${on ? 'ring-2 ring-ember' : 'ring-1 ring-ink-700'}`}
+              />
+              {t.name}
+            </button>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
+
+/** "Install app" when the browser offers it; on iOS Safari, how to add it to the home screen. */
+function InstallApp() {
+  const canInstall = useInstall((s) => s.canInstall);
+  const iosHint = useInstall((s) => s.iosHint);
+  const installed = useInstall((s) => s.installed);
+  const install = useInstall((s) => s.install);
+  if (installed) return <p className="mt-3 border-t border-ink-800 pt-3 text-xs text-ink-400">ReVue is installed.</p>;
+  if (!canInstall && !iosHint) return null;
+  return (
+    <div className="mt-3 border-t border-ink-800 pt-3">
+      {canInstall ? (
+        <button
+          type="button"
+          onClick={() => void install()}
+          className="flex w-full items-center justify-center gap-1.5 rounded-md border border-ink-700 px-3 py-1.5 text-sm text-ink-100 hover:bg-ink-800 pointer-coarse:min-h-11"
+        >
+          Install app
+        </button>
+      ) : (
+        <p className="text-xs text-ink-400">
+          Install: tap <span className="text-ink-100">Share</span> → <span className="text-ink-100">Add to Home Screen</span>.
+        </p>
+      )}
+      <p className="mt-1.5 text-xs text-ink-400">Opens in its own window and works offline.</p>
+    </div>
+  );
+}
+
+/** Settings popover: engine (changing it re-analyzes: different cache key), board theme, install. */
 export function Settings() {
   const settings = useAnalysis((s) => s.settings);
   const setSettings = useAnalysis((s) => s.setSettings);
@@ -47,24 +114,26 @@ export function Settings() {
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        aria-label="Engine settings"
+        aria-label="Settings"
         className="flex items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5 text-sm text-ink-300 hover:bg-ink-800 hover:text-ink-100 pointer-coarse:min-h-11 sm:px-3"
       >
         <Icon name="sliders" className="h-4 w-4 sm:hidden" />
-        <span className="hidden sm:inline">Engine</span>
+        <span className="hidden sm:inline">Settings</span>
       </button>
       <AnimatePresence>
         {open && (
           <motion.div
             role="dialog"
-            aria-label="Engine settings"
+            aria-label="Settings"
             initial={{ opacity: 0, y: -4 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={SPRING}
-            className="absolute right-0 z-30 mt-1 w-72 rounded-xl border border-ink-700 bg-ink-900 p-4 shadow-2xl"
+            className="scrollbar-thin absolute right-0 z-30 mt-1 max-h-[calc(100dvh-4rem)] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-xl border border-ink-700 bg-ink-900 p-4 shadow-2xl"
           >
-            <p className="text-xs text-ink-400">
+            <BoardThemePicker />
+            <p className="mt-3 border-t border-ink-800 pt-3 text-xs text-ink-400">Engine</p>
+            <p className="mt-1 text-xs text-ink-400">
               Stockfish 19 lite · {defaultPoolSize()} worker{defaultPoolSize() > 1 ? 's' : ''} · runs locally
             </p>
             <form
@@ -141,6 +210,7 @@ export function Settings() {
                 {cleared ? 'Saved reviews cleared' : 'Clear saved reviews'}
               </button>
             </div>
+            <InstallApp />
           </motion.div>
         )}
       </AnimatePresence>

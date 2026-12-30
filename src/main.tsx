@@ -3,14 +3,26 @@ import { createRoot } from 'react-dom/client';
 import './index.css';
 import App from './App';
 import { initAccount } from './store/account';
-import { startAutoRefresh } from './store/recent';
+import { restoreSavedGamesIfOffline, startAutoRefresh, useRecent } from './store/recent';
+import { useSaved } from './store/saved';
+import { initInstall } from './store/install';
+import './store/prefs';
+import { AutoplayChip, ShortcutsHelp } from './components/ShortcutsHelp';
 
+initInstall();
 initAccount();
 startAutoRefresh();
+restoreSavedGamesIfOffline();
+// Back online while the saved list is shown: fetch the live one.
+window.addEventListener('online', () => {
+  if (useSaved.getState().showingSaved) void useRecent.getState().refresh();
+});
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
+    <ShortcutsHelp />
+    <AutoplayChip />
   </StrictMode>,
 );
 
