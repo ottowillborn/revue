@@ -1,10 +1,10 @@
 # Mobile layout audit
 
-Date: 2026-12-30. Build: production build of `main` at 3f73ea6 (v0.1.2 + Chess.com search, Back
-button, sticky header). The live site (revue-kappa.vercel.app) still serves the v0.1.2 release
-from before those changes, and this session's network can't reach it, so this audit ran the same
-production build locally (`npm run build && npm run preview`) in Chromium with device emulation.
-The Chess.com API was mocked with two games, one with a 25-character opponent name.
+Date: 2026-12-30. Build: v0.1.3, the live release at revue-kappa.vercel.app. This session's network
+can't reach the live site, so the audit ran the same code (commit 3f73ea6; v0.1.3 differs from it
+only by the version number in `package.json`) as a local production build (`npm run build && npm
+run preview`) in Chromium with device emulation. The Chess.com API was mocked with two games, one
+with a 25-character opponent name.
 
 Devices: iPhone SE (320×568), iPhone 13 (390×664), Pixel 7 (412×839), iPhone 13 landscape
 (750×342), iPad Mini (768×1024), desktop 1024×768 and 1440×900.
