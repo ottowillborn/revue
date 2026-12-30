@@ -65,9 +65,20 @@ the WASM by name). No other Stockfish build is shipped.
   piece), Show answer, Next mistake.
 - **Explore:** drag any legal move to branch a side line with a live
   evaluation. **Back to game** (or Esc) returns.
-- **Keys:** ← → step · Home/End · F flip · Space next key moment · Esc leave line/retry.
-- **Engine settings** (header): depth, time per move, MultiPV. Defaults are
-  `go depth 16 movetime 1500`, MultiPV 2. Changing them re-analyzes.
+- **Keys** (review screen; `?` lists them): ← → step · Home/End first/last ·
+  ↑ ↓ previous/next mistake (the side at the bottom, or either side if it made
+  none) · k / Shift+K next/previous key moment · Space auto-play on/off (in
+  retry: next mistake) · F flip · Esc leaves a side line or retry, else goes
+  back to the list. Off while typing in a field or while a dialog is open.
+- **Settings** (header): board theme (Brown, Blue, Green, Slate, Purple;
+  applied at once, remembered in `localStorage`), engine depth, time per move,
+  MultiPV (defaults `go depth 16 movetime 1500`, MultiPV 2; changing them
+  re-analyzes), and **Install app** when the browser offers it (on iOS Safari:
+  Share → Add to Home Screen).
+- **Offline:** the last fetched list and every game you open or paste are kept
+  in `localStorage`. Without a connection (or when Chess.com doesn't answer)
+  the list shows those saved games, marked *Offline — showing saved games*;
+  they open with their cached evaluations and the local engine.
 
 ## Deploy
 
@@ -151,6 +162,12 @@ src/
   queues animations.
 - **Offline.** At build time a small Vite plugin writes `dist/sw.js`, which
   precaches every emitted file, including the engine and the opening book.
+  `public/manifest.webmanifest` (id, scope, 192/512 icons plus maskable
+  variants) makes it installable; `public/icon-maskable.svg` is the source of
+  the maskable PNGs (the eye inside the 80% safe zone).
+- **Board themes** are two CSS custom properties per theme on
+  `[data-board-theme]` (`src/index.css`, mirrored in `src/lib/boardTheme.ts`)
+  painted as a conic-gradient checker, so no images are loaded.
 
 ## Tests
 
@@ -173,3 +190,12 @@ To rebuild the opening book: `npm run build:book` (downloads the TSVs once).
 
 GPL-3.0-or-later (see `LICENSE`), as required by Stockfish and chessground.
 The opening names come from lichess-org/chess-openings (CC0).
+
+- **Pieces:** only cburnett, as shipped inside `@lichess-org/chessground`
+  (Colin M.L. Burnett, GPLv2+ / CC BY-SA 3.0, compatible with this GPL-3.0
+  app). No second set is bundled: the npm piece-set packages checked either
+  carry non-commercial licences (Staunty in `cm-chessboard`, CC BY-NC-SA 4.0),
+  repackage cburnett, or redistribute sets with unclear provenance under a
+  blanket MIT licence.
+- **Board themes and icons** are this project's own (CSS colours; the eye
+  icon), under the same licence.

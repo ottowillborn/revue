@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { Game, Side } from '../lib/types';
 import { parsePgn } from '../lib/pgn';
-import { fetchRecentGames, normalizeUsername, type RecentGame } from '../lib/chesscom';
+import { ChessComError, fetchRecentGames, normalizeUsername, type RecentGame } from '../lib/chesscom';
 import { buildReview } from '../lib/review/review';
 import { EMPTY_BOOK } from '../lib/review/book';
 import { analyzeGame, type Analysis } from '../engine/analyze';
@@ -10,6 +10,8 @@ import type { EnginePool } from '../engine/pool';
 import type { EngineSettings, PositionEval } from '../engine/types';
 import { useGame } from './game';
 import { summarizeGame, type GameStat } from '../lib/stats';
+import { localRecentGame } from '../lib/saved';
+import { saveOpened, saveSavedList, savedGamesFor, useSaved } from './saved';
 
 /**
  * Settings for the list's preemptive pass: shallow and single-line, enough for
@@ -146,9 +148,11 @@ export const useRecent = create<RecentState>((set, get) => ({
       const games = await recentDeps.fetch(name, { signal: abort.signal });
       if (searchAbort !== abort) return;
       set({ status: 'ready', entries: games.map(toEntry), checkedAt: Date.now() });
+      rememberList(name, games);
       pump();
     } catch (e) {
       if (searchAbort !== abort) return;
+      if (unreachable(e) && showSavedGames(name)) return;
       set({ status: 'error', error: e instanceof Error ? e.message : String(e) });
     }
   },
@@ -163,6 +167,7 @@ export const useRecent = create<RecentState>((set, get) => ({
       const games = await recentDeps.fetch(listedFor, { signal: abort.signal, fresh: true });
       if (searchAbort !== abort) return;
       set({ entries: mergeEntries(get().entries, games), refreshing: false, checkedAt: Date.now() });
+      rememberList(listedFor, games);
       pump();
     } catch (e) {
       if (searchAbort !== abort) return;
@@ -183,6 +188,54 @@ export const useRecent = create<RecentState>((set, get) => ({
     useGame.getState().openGame(entry.game, entry.info.userColor === 'b' ? 'black' : 'white');
   },
 }));
+
+// ---------------------------------------------------------------------------
+// Saved games for offline review (storage in ./saved.ts). The last fetched
+// list and every opened or pasted game are kept; when Chess.com can't be
+// reached they are listed instead, and open with their cached evaluations.
+
+/** Saves a freshly fetched list; the shown list is live again. */
+function rememberList(username: string, games: RecentGame[]) {
+  saveSavedList(username, games);
+  useSaved.setState({ showingSaved: false, savedAt: null });
+}
+
+/** Offline, or Chess.com didn't answer (not: no such player). */
+function unreachable(e: unknown): boolean {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
+  return !(e instanceof ChessComError) || !/^No Chess\.com player|doesn’t look like/.test(e.message);
+}
+
+/** Lists the saved games (for `username`, if given). Returns false when there are none. */
+export function showSavedGames(username?: string): boolean {
+  const saved = savedGamesFor(username);
+  if (!saved) return false;
+  useRecent.setState({
+    status: 'ready',
+    error: null,
+    listedFor: saved.username,
+    entries: saved.games.map(toEntry),
+    checkedAt: null,
+    refreshing: false,
+    refreshError: null,
+  });
+  useSaved.setState({ showingSaved: true, savedAt: saved.savedAt });
+  pump();
+  return true;
+}
+
+/** At startup without a connection: show the saved list straight away. */
+export function restoreSavedGamesIfOffline() {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false && useRecent.getState().status === 'idle') showSavedGames();
+}
+
+// Every opened game is remembered: list games by their Chess.com info, others (pasted, files) as local entries.
+useGame.subscribe((s, prev) => {
+  if (!s.game || s.game === prev.game) return;
+  const key = s.game.key;
+  const listed = useRecent.getState().entries.find((e) => e.game?.key === key);
+  saveOpened(listed ? listed.info : localRecentGame(s.game));
+});
 
 // ---------------------------------------------------------------------------
 // Background queue: one game at a time, newest first, only while no game is

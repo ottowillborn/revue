@@ -1,0 +1,5 @@
+/** iPhone/iPad Safari (iPadOS reports itself as a Mac with touch). Other iOS browsers are excluded. */
+export function isIosSafari(ua: string, platform = '', maxTouchPoints = 0): boolean {
+  const ios = /iPhone|iPad|iPod/.test(ua) || (platform === 'MacIntel' && maxTouchPoints > 1);
+  return ios && /Safari\//.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(ua);
+}
