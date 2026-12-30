@@ -6,6 +6,15 @@ import { DEFAULT_ENGINE_SETTINGS, type EngineSettings, type PositionEval } from 
 import { onGameLoaded, useGame } from './game';
 
 const SETTINGS_KEY = 'revue.engine';
+const BACKGROUND_KEY = 'revue.backgroundReview';
+
+function loadBackground(): boolean {
+  try {
+    return localStorage.getItem(BACKGROUND_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
 
 function loadSettings(): EngineSettings {
   try {
@@ -26,9 +35,12 @@ interface AnalysisState {
   fromCache: boolean;
   error: string | null;
   settings: EngineSettings;
+  /** Run the full review of listed games in the background, after their quick pass. */
+  backgroundReview: boolean;
   start: (game: Game) => void;
   stop: () => void;
   setSettings: (s: Partial<EngineSettings>) => void;
+  setBackgroundReview: (on: boolean) => void;
 }
 
 let current: Analysis | null = null;
@@ -42,6 +54,7 @@ export const useAnalysis = create<AnalysisState>((set, get) => ({
   fromCache: false,
   error: null,
   settings: typeof localStorage === 'undefined' ? DEFAULT_ENGINE_SETTINGS : loadSettings(),
+  backgroundReview: typeof localStorage === 'undefined' ? true : loadBackground(),
 
   start(game) {
     void current?.cancel();
@@ -85,6 +98,15 @@ export const useAnalysis = create<AnalysisState>((set, get) => ({
     set({ settings });
     const g = useGame.getState().game;
     if (g) get().start(g);
+  },
+
+  setBackgroundReview(on) {
+    try {
+      localStorage.setItem(BACKGROUND_KEY, on ? 'on' : 'off');
+    } catch {
+      /* ignore */
+    }
+    set({ backgroundReview: on });
   },
 }));
 

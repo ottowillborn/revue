@@ -276,7 +276,7 @@ describe('template explanations', () => {
     };
     const { e } = explainGame(`[FEN "${fen}"]\n\n1. h3`, before, cp('6k1/5ppp/8/8/8/7P/5PP1/R5K1 b - - 0 1', [500], [['h7h6']]));
     expect(e.kind).toBe('missed-mate');
-    expect(e.text).toContain('Missed mate in 1: 1.Ra8#');
+    expect(e.text).toContain('Misses mate in 1: 1.Ra8#');
   });
 
   it('allowed mate', () => {
@@ -290,8 +290,9 @@ describe('template explanations', () => {
     };
     const { e, review } = explainGame(`[FEN "${fen}"]\n\n1. Kh1`, cp(fen, [0, -20], [['h2h3'], ['g2g3']]), after);
     expect(review.label).toBe('blunder');
-    expect(e.kind).toBe('allowed-mate');
-    expect(e.text).toContain('mate in 1: 1…Ra1#');
+    // King boxed in by its own pawns, rook mates on the first rank.
+    expect(e.kind).toBe('back-rank');
+    expect(e.text).toBe('Back-rank weakness: this allows mate in 1: 1…Ra1#.');
   });
 
   it('hanging piece', () => {
@@ -300,7 +301,7 @@ describe('template explanations', () => {
     const afterFen = '4k3/8/4p3/3N4/8/8/8/4K3 b - - 1 1';
     const { e } = explainGame(`[FEN "${fen}"]\n\n1. Nd5`, cp(fen, [300, 290], [['e1d2'], ['e1e2']]), cp(afterFen, [0], [['e6d5']]));
     expect(e.kind).toBe('hanging-piece');
-    expect(e.text).toBe('Your knight on d5 is undefended and can be taken for free.');
+    expect(e.text).toBe('Hangs the knight on d5: exd5 takes it for free.');
   });
 
   it('fork by the opponent’s best reply', () => {
@@ -309,7 +310,7 @@ describe('template explanations', () => {
     const after = '4k3/8/8/8/1n6/7R/8/R3K3 b - - 1 1';
     const { e } = explainGame(`[FEN "${fen}"]\n\n1. Rh3`, cp(fen, [500, 480], [['a1a4'], ['e1d2']]), cp(after, [-100], [['b4c2', 'e1d2', 'c2a1']]));
     expect(e.kind).toBe('fork');
-    expect(e.text).toMatch(/Nc2\+ forks your (king and rook|rook and king)/);
+    expect(e.text).toMatch(/^Allows a fork: Nc2\+ hits the (king and rook|rook and king)\.$/);
     expect(detectFork(parseBoard('4k3/8/8/8/8/7R/2n5/R3K3 w - - 2 2'), sqIndex('c2'))?.targets).toHaveLength(2);
     // Not a fork if the forker can just be taken: the rook on h2 covers c2.
     expect(detectFork(parseBoard('4k3/8/8/8/8/8/2n4R/R3K3 w - - 2 2'), sqIndex('c2'))).toBeNull();

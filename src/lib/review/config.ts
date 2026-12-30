@@ -50,7 +50,7 @@ export const LABELS = [
 ] as const;
 export type Label = (typeof LABELS)[number];
 
-/** Labels that count as key moments (graph dots, Space to jump). */
+/** Labels marked on the eval graph (dots). Key moments to jump to are Review.moments. */
 export const KEY_LABELS: ReadonlySet<Label> = new Set<Label>(['brilliant', 'great', 'inaccuracy', 'mistake', 'miss', 'blunder']);
 /** Labels offered in retry mode. */
 export const RETRY_LABELS: ReadonlySet<Label> = new Set<Label>(['inaccuracy', 'mistake', 'miss', 'blunder']);

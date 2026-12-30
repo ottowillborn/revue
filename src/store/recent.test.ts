@@ -6,6 +6,10 @@ import { SAMPLE_PGN } from '../lib/sample';
 import type { RecentGame } from '../lib/chesscom';
 import { mergeEntries, recentDeps, toEntry, useRecent } from './recent';
 import { useGame } from './game';
+import { useAnalysis } from './analysis';
+
+// The quick pass on its own; the background full review is covered in recentFull.test.ts.
+useAnalysis.setState({ backgroundReview: false });
 
 function recent(id: string, endTime: number, pgn = SAMPLE_PGN): RecentGame {
   return {

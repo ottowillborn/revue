@@ -7,3 +7,6 @@ public/engine
 .env
 .env.local
 .env.*.local
+
+# Parallel agent worktrees
+.claude/worktrees/

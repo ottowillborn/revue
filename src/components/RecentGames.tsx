@@ -35,10 +35,13 @@ function AccuracyCell({ entry }: { entry: RecentEntry }) {
   const them = me === 'w' ? 'b' : 'w';
   if (entry.status === 'done' && entry.accuracy) {
     return (
-      <span className="flex items-baseline gap-1 text-sm sm:gap-1.5" title="Player’s accuracy · opponent’s accuracy (quick pass)">
-        <Accuracy value={entry.accuracy[me]} />
-        <span className="text-ink-600">·</span>
-        <Accuracy value={entry.accuracy[them]} dim />
+      <span className="flex flex-col items-end">
+        <span className="flex items-baseline gap-1 text-sm sm:gap-1.5" title="Player’s accuracy · opponent’s accuracy (quick pass)">
+          <Accuracy value={entry.accuracy[me]} />
+          <span className="text-ink-600">·</span>
+          <Accuracy value={entry.accuracy[them]} dim />
+        </span>
+        <FullReviewMark entry={entry} />
       </span>
     );
   }
@@ -56,6 +59,23 @@ function AccuracyCell({ entry }: { entry: RecentEntry }) {
       <span className="h-1 w-full overflow-hidden rounded-full bg-ink-800">
         <span className="block h-full bg-ember transition-[width] duration-200" style={{ width: `${pct}%` }} />
       </span>
+    </span>
+  );
+}
+
+/** Background full review: progress while it runs, a quiet tick once the review opens instantly. */
+function FullReviewMark({ entry }: { entry: RecentEntry }) {
+  if (entry.full === 'running') {
+    const pct = entry.total ? Math.round(((entry.fullDone ?? 0) / entry.total) * 100) : 0;
+    return <span className="text-[11px] text-ink-400 tabular">reviewing {pct}%</span>;
+  }
+  if (entry.full !== 'done') return null;
+  return (
+    <span className="flex items-center gap-0.5 text-[11px] text-ink-400" title="Full review ready: opens instantly">
+      <svg viewBox="0 0 24 24" className="h-3 w-3" aria-hidden="true">
+        <path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+      reviewed
     </span>
   );
 }
@@ -88,15 +108,17 @@ function Row({ entry, onOpen, who }: { entry: RecentEntry; onOpen: () => void; w
               title={`Opponent played ${info.userColor === 'w' ? 'Black' : 'White'}`}
             />
             <span className="truncate">{opp.username}</span>
-            <span className="shrink-0 font-mono text-xs text-ink-400 tabular">({opp.rating})</span>
+            {opp.rating > 0 && <span className="shrink-0 font-mono text-xs text-ink-400 tabular">({opp.rating})</span>}
           </span>
           <span className="mt-0.5 block truncate text-xs text-ink-400">
             <span className="capitalize">{info.timeClass}</span>
             {info.rated ? '' : ' · unrated'} · {formatDate(info.endTime)}
-            <span className="hidden sm:inline">
-              {' '}
-              · {who} {mine.rating}
-            </span>
+            {mine.rating > 0 && info.timeClass !== 'imported' && (
+              <span className="hidden sm:inline">
+                {' '}
+                · {who} {mine.rating}
+              </span>
+            )}
           </span>
         </span>
         <AccuracyCell entry={entry} />

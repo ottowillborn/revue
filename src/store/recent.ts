@@ -9,6 +9,7 @@ import { getPool } from '../engine/instance';
 import type { EnginePool } from '../engine/pool';
 import type { EngineSettings, PositionEval } from '../engine/types';
 import { useGame } from './game';
+import { useAnalysis } from './analysis';
 import { summarizeGame, type GameStat } from '../lib/stats';
 import { localRecentGame } from '../lib/saved';
 import { saveOpened, saveSavedList, savedGamesFor, useSaved } from './saved';
@@ -37,6 +38,13 @@ export interface RecentEntry {
   /** The listed player's summary of the game, once analyzed. */
   stat?: GameStat;
   error?: string;
+  /**
+   * Background full review at the user's engine settings, after the quick
+   * pass: its evaluations land in the cache, so opening the game is instant. Missing means pending.
+   */
+  full?: 'pending' | 'running' | 'done' | 'error';
+  /** Positions of the full review analyzed so far (of `total`). */
+  fullDone?: number;
 }
 
 interface RecentState {
@@ -70,9 +78,10 @@ function savedUsername(): string {
 export function toEntry(info: RecentGame): RecentEntry {
   try {
     const game = parsePgn(info.pgn);
-    return { info, game, status: 'queued', done: 0, total: game.plies.length + 1, accuracy: null };
+    return { info, game, status: 'queued', done: 0, total: game.plies.length + 1, accuracy: null, full: 'pending', fullDone: 0 };
   } catch (e) {
-    return { info, game: null, status: 'error', done: 0, total: 0, accuracy: null, error: e instanceof Error ? e.message : String(e) };
+    const error = e instanceof Error ? e.message : String(e);
+    return { info, game: null, status: 'error', done: 0, total: 0, accuracy: null, error, full: 'error', fullDone: 0 };
   }
 }
 
@@ -240,16 +249,36 @@ useGame.subscribe((s, prev) => {
 
 // ---------------------------------------------------------------------------
 // Background queue: one game at a time, newest first, only while no game is
-// open (the open review owns the engine pool). Results are cached in
-// IndexedDB under QUICK_SETTINGS, so a revisited list fills in at once.
+// open (the open review owns the engine pool). Two passes per game:
+//  1. quick: QUICK_SETTINGS, for the list's accuracy. Always first: a newly
+//     listed game preempts any full review in progress.
+//  2. full: the user's engine settings, so the evaluations are cached and
+//     opening the game shows its review at once. Only while the tab is
+//     visible and the setting is on.
+// Both are cached in IndexedDB under their settings, so a revisited list
+// fills in at once.
+
+type Kind = 'quick' | 'full';
 
 let token = 0;
 /** Token of the loop that is running, if any. */
 let looping = -1;
-let active: { analysis: Analysis; finish: () => void } | null = null;
+let active: { analysis: Analysis; finish: () => void; kind: Kind } | null = null;
 
 function patch(id: string, p: Partial<RecentEntry>) {
   useRecent.setState((s) => ({ entries: s.entries.map((e) => (e.info.id === id ? { ...e, ...p } : e)) }));
+}
+
+const visible = () => typeof document === 'undefined' || document.visibilityState === 'visible';
+const fullAllowed = () => useAnalysis.getState().backgroundReview && visible();
+
+/** The next job: any game still waiting for its quick pass, else (if allowed) the newest full review. */
+export function nextJob(entries: readonly RecentEntry[], allowFull: boolean): { entry: RecentEntry; kind: Kind } | null {
+  const quick = entries.find((e) => e.status === 'queued');
+  if (quick) return { entry: quick, kind: 'quick' };
+  if (!allowFull) return null;
+  const full = entries.find((e) => e.status === 'done' && e.game && (e.full ?? 'pending') === 'pending');
+  return full ? { entry: full, kind: 'full' } : null;
 }
 
 function analyzeEntry(entry: RecentEntry, my: number): Promise<void> {
@@ -285,21 +314,55 @@ function analyzeEntry(entry: RecentEntry, my: number): Promise<void> {
         finish();
       },
     });
-    active = { analysis, finish };
+    active = { analysis, finish, kind: 'quick' };
+  });
+}
+
+/** The full review at the user's settings; only its cache entry and progress are kept here. */
+function reviewEntry(entry: RecentEntry, my: number): Promise<void> {
+  const id = entry.info.id;
+  return new Promise((resolve) => {
+    const finish = () => {
+      if (active?.finish === finish) active = null;
+      resolve();
+    };
+    const seen = new Set<number>();
+    patch(id, { full: 'running', fullDone: 0 });
+    const analysis = analyzeGame(recentDeps.pool(), entry.game!, useAnalysis.getState().settings, {
+      onEval(i) {
+        if (my !== token || seen.has(i)) return;
+        seen.add(i);
+        patch(id, { fullDone: seen.size });
+      },
+      onDone(evals) {
+        if (my === token) patch(id, { full: 'done', fullDone: evals.length });
+        finish();
+      },
+      onError() {
+        if (my === token) patch(id, { full: 'error' });
+        finish();
+      },
+    });
+    active = { analysis, finish, kind: 'full' };
   });
 }
 
 /** Starts (or resumes) the queue. Safe to call repeatedly. */
 export function pump() {
-  if (looping === token) return; // a live loop will pick up new work
+  if (looping === token) {
+    // A live loop picks up new work, but a game still waiting for its quick pass
+    // shouldn't wait for a whole full review to finish first.
+    if (active?.kind !== 'full' || !useRecent.getState().entries.some((e) => e.status === 'queued')) return;
+    pause();
+  }
   const my = ++token;
   looping = my;
   void (async () => {
     try {
       while (my === token && !useGame.getState().game) {
-        const next = useRecent.getState().entries.find((e) => e.status === 'queued');
-        if (!next) return;
-        await analyzeEntry(next, my);
+        const job = nextJob(useRecent.getState().entries, fullAllowed());
+        if (!job) return;
+        await (job.kind === 'quick' ? analyzeEntry(job.entry, my) : reviewEntry(job.entry, my));
       }
     } finally {
       if (looping === my) looping = -1;
@@ -307,7 +370,7 @@ export function pump() {
   })();
 }
 
-/** Stops the queue; a half-analyzed game goes back to queued. */
+/** Stops the queue; a half-analyzed game goes back to waiting. */
 export function pause() {
   token++;
   const a = active;
@@ -317,12 +380,51 @@ export function pause() {
     a.finish();
   }
   useRecent.setState((s) => ({
-    entries: s.entries.map((e) => (e.status === 'running' ? { ...e, status: 'queued', done: 0 } : e)),
+    entries: s.entries.map((e) =>
+      e.status === 'running'
+        ? { ...e, status: 'queued', done: 0 }
+        : e.full === 'running'
+          ? { ...e, full: 'pending', fullDone: 0 }
+          : e,
+    ),
   }));
 }
+
+const resume = () => {
+  if (!useGame.getState().game && useRecent.getState().entries.length) pump();
+};
 
 // Opening a game hands the pool to the full review; closing it resumes the list.
 useGame.subscribe((s, prev) => {
   if (s.game && !prev.game) pause();
   else if (!s.game && prev.game && useRecent.getState().entries.length) pump();
 });
+
+useAnalysis.subscribe((s, prev) => {
+  // New engine settings: earlier full reviews are under another cache key.
+  if (s.settings !== prev.settings) {
+    if (active?.kind === 'full') pause();
+    useRecent.setState((st) => ({
+      entries: st.entries.map((e) => (e.full === 'done' || e.full === 'error') && e.game ? { ...e, full: 'pending', fullDone: 0 } : e),
+    }));
+    resume();
+  }
+  if (s.backgroundReview !== prev.backgroundReview) {
+    if (!s.backgroundReview && active?.kind === 'full') pause();
+    resume();
+  }
+  // A game reviewed in the foreground is just as ready.
+  if (s.status === 'done' && prev.status !== 'done' && s.gameKey) {
+    const hit = useRecent.getState().entries.find((e) => e.game?.key === s.gameKey && e.full !== 'done');
+    if (hit) patch(hit.info.id, { full: 'done', fullDone: hit.total });
+  }
+});
+
+// Full reviews only run while the tab is visible.
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (!visible()) {
+      if (active?.kind === 'full') pause();
+    } else resume();
+  });
+}

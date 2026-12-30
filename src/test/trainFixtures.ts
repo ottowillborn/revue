@@ -56,6 +56,7 @@ export function fakeReview(game: Game, over: Record<number, Partial<MoveReview> 
     opening: null,
     complete: true,
     keyMoments: [],
+    moments: [],
   };
 }
 

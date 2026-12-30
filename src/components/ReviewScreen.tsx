@@ -1,7 +1,6 @@
 import { useMemo } from 'react';
 import type { Key } from '@lichess-org/chessground/types';
 import { useGame } from '../store/game';
-import { nextKeyMoment } from '../store/actions';
 import { useUi } from '../store/ui';
 import { useRetry } from '../store/retry';
 import { useKeyboard } from '../hooks/useKeyboard';
@@ -14,6 +13,8 @@ import { NavBar } from './NavBar';
 import { EvalGraph } from './EvalGraph';
 import { CoachPanel } from './CoachPanel';
 import { Summary } from './Summary';
+import { KeyMoments } from './KeyMoments';
+import { jumpMoment } from '../store/keyMoments';
 import { RetryBoard, RetryPanel } from './Retry';
 import { ModeSwitch } from './ModeSwitch';
 
@@ -91,9 +92,14 @@ export function ReviewScreen() {
       if (useRetry.getState().active) {
         const r = useRetry.getState();
         if (r.status === 'correct' || r.status === 'revealed') r.next();
-        return;
       }
-      nextKeyMoment();
+      // Outside retry, Space is auto-play (useKeyboard's default).
+    },
+    momentNext: () => {
+      if (!useRetry.getState().active) jumpMoment(1);
+    },
+    momentPrev: () => {
+      if (!useRetry.getState().active) jumpMoment(-1);
     },
     escape: () => {
       if (useRetry.getState().active) useRetry.getState().exit();
@@ -136,13 +142,16 @@ export function ReviewScreen() {
             <div className="order-3 lg:order-1">
               <Summary />
             </div>
+            <div className="order-3 empty:hidden lg:order-4">
+              <KeyMoments />
+            </div>
             <div className="order-2 lg:order-2">
               <EvalGraph />
             </div>
             <div className="order-1 lg:order-3">
               <CoachPanel />
             </div>
-            <div className="order-5 lg:order-4">
+            <div className="order-5 lg:order-5">
               <MoveList />
             </div>
           </>

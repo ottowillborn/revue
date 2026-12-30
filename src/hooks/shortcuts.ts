@@ -12,7 +12,9 @@ export type ShortcutName =
   | 'flip'
   | 'space'
   | 'escape'
-  | 'help';
+  | 'help'
+  | 'momentNext'
+  | 'momentPrev';
 
 /** KeyboardEvent.key → shortcut. Letters are matched case-insensitively except where Shift changes the meaning. */
 export const KEY_MAP: Readonly<Record<string, ShortcutName>> = {
@@ -27,6 +29,8 @@ export const KEY_MAP: Readonly<Record<string, ShortcutName>> = {
   ' ': 'space',
   Escape: 'escape',
   '?': 'help',
+  k: 'momentNext',
+  K: 'momentPrev',
 };
 
 /** Shown in the help dialog, in this order. */

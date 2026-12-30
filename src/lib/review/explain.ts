@@ -3,6 +3,7 @@ import type { PositionEval } from '../../engine/types';
 import { uciLineToSan } from '../chessutil';
 import { NAME, VALUE, attacksFrom, attackersOf, material, parseBoard, sqIndex, sqName, type Board } from './board';
 import { seeSquare } from './see';
+import { describeGain, describePin, findHanging, findNewPin, isBackRankMate, isEndgame } from './motifs';
 import type { MoveReview } from './review';
 import type { Opening } from './book';
 
@@ -24,6 +25,10 @@ export type ExplanationKind =
   | 'fork'
   | 'missed-fork'
   | 'missed-better'
+  | 'missed-material'
+  | 'pin'
+  | 'back-rank'
+  | 'lost-endgame'
   | 'sacrifice'
   | 'only-move'
   | 'book'
@@ -117,7 +122,7 @@ export function materialAlongLine(
   maxPlies = 6,
   /** Position to measure against; defaults to `fen`. Pass the pre-move position to include the move itself. */
   baseFen = fen,
-): { delta: number; plies: number } {
+): { delta: number; plies: number; end: string } {
   const line = uciLineToSan(fen, pv.slice(0, maxPlies + 1));
   const start = parseBoard(baseFen);
   const base = material(start, side) - material(start, other(side));
@@ -126,9 +131,9 @@ export function materialAlongLine(
   for (let L = Math.min(maxPlies, line.length); L > 0; L--) {
     if (!quiet(L)) continue;
     const end = parseBoard(line[L - 1]!.after);
-    return { delta: material(end, side) - material(end, other(side)) - base, plies: L };
+    return { delta: material(end, side) - material(end, other(side)) - base, plies: L, end: line[L - 1]!.after };
   }
-  return { delta: 0, plies: 0 };
+  return { delta: 0, plies: 0, end: baseFen };
 }
 
 export class TemplateExplainer implements Explainer {
@@ -137,7 +142,6 @@ export class TemplateExplainer implements Explainer {
     const opp = other(side);
     const bestLine = review.bestLine;
     const bestMate = before.lines[0]?.score;
-    const afterBoard = parseBoard(ply.after);
 
     if (review.label === 'book') {
       return { kind: 'book', text: opening ? `Book move: ${opening.name} (${opening.eco}).` : 'A known opening move.' };
@@ -154,7 +158,7 @@ export class TemplateExplainer implements Explainer {
     ) {
       return {
         kind: 'missed-mate',
-        text: `Missed mate in ${bestMate.moves}: ${formatLine(ply.before, bestLine, bestMate.moves * 2)}.`,
+        text: `Misses mate in ${bestMate.moves}: ${formatLine(ply.before, bestLine, bestMate.moves * 2)}.`,
         line: bestLine,
         lineFrom: ply.before,
       };
@@ -167,10 +171,20 @@ export class TemplateExplainer implements Explainer {
       after.score.moves > 0 &&
       !(before.score.type === 'mate' && before.score.winner === opp)
     ) {
-      const reply = after.lines[0] ? uciLineToSan(ply.after, after.lines[0].pv) : [];
+      const pv = after.lines[0]?.pv ?? [];
+      const reply = uciLineToSan(ply.after, pv);
+      const shown = formatLine(ply.after, reply, after.score.moves * 2);
+      if (isBackRankMate(ply.after, pv.slice(0, after.score.moves * 2 - 1))) {
+        return {
+          kind: 'back-rank',
+          text: `Back-rank weakness: this allows mate in ${after.score.moves}: ${shown}.`,
+          line: reply,
+          lineFrom: ply.after,
+        };
+      }
       return {
         kind: 'allowed-mate',
-        text: `This allows mate in ${after.score.moves}: ${formatLine(ply.after, reply, after.score.moves * 2)}.`,
+        text: `Allows mate in ${after.score.moves}: ${shown}.`,
         line: reply,
         lineFrom: ply.after,
       };
@@ -195,81 +209,78 @@ export class TemplateExplainer implements Explainer {
 
     const bad = review.loss >= 2 && !review.playedBest;
     if (bad) {
-      // 3. Hanging piece: a piece of the mover's can be won by SEE right now. Prefer the moved piece.
-      const candidates: number[] = [sqIndex(ply.to)];
-      for (let i = 0; i < 64; i++) if (i !== sqIndex(ply.to)) candidates.push(i);
-      for (const sq of candidates) {
-        const p = afterBoard[sq];
-        if (!p || p.color !== side || p.type === 'k') continue;
-        // A piece that just captured is only "hanging" net of what it took.
-        const took = sq === sqIndex(ply.to) && ply.captured ? VALUE[ply.captured] : 0;
-        const gain = seeSquare(afterBoard, sq, opp);
-        if (gain - took >= 2) {
-          const free = attackersOf(afterBoard, sq, side).length === 0;
-          const reply = after.lines[0] ? uciLineToSan(ply.after, after.lines[0].pv) : [];
-          return {
-            kind: 'hanging-piece',
-            text: free
-              ? `Your ${NAME[p.type]} on ${sqName(sq)} is undefended and can be taken for free.`
-              : `Your ${NAME[p.type]} on ${sqName(sq)} is under-protected: ${colorName(opp)} can win ${gain} points of material there.`,
-            line: reply,
-            lineFrom: ply.after,
-          };
-        }
-      }
-
-      // 5a. Fork: the opponent's best reply forks two pieces.
-      const reply = after.lines[0]?.pv[0];
-      if (reply) {
-        const r = boardAfter(ply.after, reply);
-        const fork = r && detectFork(r.board, r.to);
-        if (r && fork) {
-          const line = uciLineToSan(ply.after, after.lines[0]!.pv);
-          return {
-            kind: 'fork',
-            text: `${colorName(opp)}’s best reply ${r.san} forks your ${listTargets(fork.targets)}.`,
-            line,
-            lineFrom: ply.after,
-          };
-        }
-      }
-
-      // 4. Material lost along the engine's main line.
-      if (after.lines[0]) {
-        const { delta, plies } = materialAlongLine(ply.after, after.lines[0].pv, side, 6, ply.before);
-        if (delta <= -2) {
-          const line = uciLineToSan(ply.after, after.lines[0].pv);
-          return {
-            kind: 'material-line',
-            text: `The engine line costs you ${-delta} points of material: ${formatLine(ply.after, line, plies)}.`,
-            line,
-            lineFrom: ply.after,
-          };
-        }
-      }
-
-      // 5b. Missed fork: the best move would have forked.
-      if (review.best) {
+      const replyPv = after.lines[0]?.pv ?? [];
+      const replyLine = replyPv.length ? uciLineToSan(ply.after, replyPv) : [];
+      const fromAfter = (kind: ExplanationKind, text: string): Explanation => ({ kind, text, line: replyLine, lineFrom: ply.after });
+      const fromBefore = (kind: ExplanationKind, text: string): Explanation => ({ kind, text, line: bestLine, lineFrom: ply.before });
+      const lost = replyPv.length ? materialAlongLine(ply.after, replyPv, side, 6, ply.before) : { delta: 0, plies: 0, end: ply.before };
+      const gained = review.best && before.lines[0] ? materialAlongLine(ply.before, before.lines[0].pv, side, 6) : { delta: 0, plies: 0, end: ply.before };
+      const missed = () => {
+        if (!review.best) return null;
+        // Missed fork: the best move itself forks.
         const r = boardAfter(ply.before, review.best.uci);
         const fork = r && detectFork(r.board, r.to);
-        if (r && fork) {
-          return {
-            kind: 'missed-fork',
-            text: `${review.best.san} was stronger, forking the ${listTargets(fork.targets)}.`,
-            line: bestLine,
-            lineFrom: ply.before,
-          };
+        if (r && fork) return fromBefore('missed-fork', `Misses ${review.best.san}, forking the ${listTargets(fork.targets)}.`);
+        // Missed material: the best line wins material, the game line wins less (or loses some).
+        if (gained.delta >= 1 && gained.delta > lost.delta) {
+          return fromBefore('missed-material', `Misses ${review.best.san}, winning ${describeGain(ply.before, gained.end, side)}.`);
         }
+        return null;
+      };
+
+      // A missed chance is first of all about what wasn't played.
+      if (review.label === 'miss') {
+        const m = missed();
+        if (m) return m;
       }
 
-      // 6. Missed better move.
+      // 3. Hanging piece: a piece of the mover's can be won with a legal capture. The moved piece first.
+      const took = ply.captured ? VALUE[ply.captured] : 0;
+      const hang = findHanging(ply.after, side, ply.to, took, replyPv[0]);
+      if (hang) {
+        const name = NAME[hang.type];
+        return fromAfter(
+          'hanging-piece',
+          hang.free
+            ? `Hangs the ${name} on ${hang.square}: ${hang.capture} takes it for free.`
+            : `Leaves the ${name} on ${hang.square} under-protected: ${hang.capture} wins ${hang.gain} points of material.`,
+        );
+      }
+
+      // 4. Fork: the opponent's best reply forks two pieces.
+      if (replyPv[0]) {
+        const r = boardAfter(ply.after, replyPv[0]);
+        const fork = r && detectFork(r.board, r.to);
+        if (r && fork) return fromAfter('fork', `Allows a fork: ${r.san} hits the ${listTargets(fork.targets)}.`);
+      }
+
+      // 5. Pin: the moved piece walks into one, or the reply creates one.
+      const pin = findNewPin(ply.before, ply.after, side, ply.to, replyPv[0], lost.delta <= -2);
+      if (pin) return fromAfter('pin', describePin(pin));
+
+      // 6. Material lost along the engine's main line.
+      if (lost.delta <= -2) {
+        return fromAfter(
+          'material-line',
+          `Loses ${describeGain(ply.before, lost.end, opp)} by force: ${formatLine(ply.after, replyLine, lost.plies)}.`,
+        );
+      }
+
+      // 7. Missed material or a missed fork.
+      const m = missed();
+      if (m) return m;
+
+      // 8. Trading down into a lost endgame.
+      if (ply.captured && isEndgame(ply.after) && review.winAfter <= 25 && review.winBefore >= 35) {
+        return fromBefore(
+          'lost-endgame',
+          review.best ? `Trades into a lost endgame; ${review.best.san} kept more chances.` : 'Trades into a lost endgame.',
+        );
+      }
+
+      // 9. Missed better move.
       if (review.best) {
-        return {
-          kind: 'missed-better',
-          text: `${review.best.san} was better: ${pct(review.bestWin)} win chance instead of ${pct(review.winAfter)}.`,
-          line: bestLine,
-          lineFrom: ply.before,
-        };
+        return fromBefore('missed-better', `${review.best.san} was better: ${pct(review.bestWin)} win chance instead of ${pct(review.winAfter)}.`);
       }
     }
 

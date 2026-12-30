@@ -59,6 +59,14 @@ the WASM by name). No other Stockfish build is shipped.
   arrow, graph (hover to preview, click to jump), labelled move list, **Debrief**
   panel (explanation and a playable engine line) and **Findings** (accuracy,
   label counts, opening).
+- **Ready before you open it:** once every listed game has its quick pass,
+  the queue runs the full review at your engine settings (newest first, only
+  while no game is open and the tab is visible; new games' quick passes go
+  first), so a game marked *reviewed* opens instantly. Turn it off in Engine
+  settings. Bad moves are explained by rule-checked motifs (hanging piece,
+  fork, pin, back-rank mate, material lost or missed, lost endgame), and
+  **Key moments** lists the 3–5 plies where the game turned (rings on the
+  graph; K / Shift+K to jump).
 - **Retry mistakes:** choose a side; for each of its inaccuracies, mistakes and
   blunders you get the position before the move. Your move is checked live and
   accepted if it loses less than 5 win-percentage points. Hint (highlights the

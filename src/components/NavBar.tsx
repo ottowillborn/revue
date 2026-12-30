@@ -2,13 +2,13 @@ import { useGame } from '../store/game';
 import { useUi } from '../store/ui';
 import { useReview } from '../store/review';
 import { Icon } from './icons';
-import { nextKeyMoment } from '../store/actions';
+import { jumpMoment } from '../store/keyMoments';
 
 export function NavBar() {
   const game = useGame((s) => s.game)!;
   const index = useGame((s) => s.index);
   const line = useUi((s) => s.sideline);
-  const hasNextKey = useReview((s) => s.review?.keyMoments.some((p) => p > index) ?? false);
+  const hasNextKey = useReview((s) => s.review?.moments.some((m) => m.ply > index) ?? false);
   const { step, goto, flip } = useGame.getState();
   const ui = useUi.getState;
   const n = game.plies.length;
@@ -37,7 +37,7 @@ export function NavBar() {
       <button type="button" className={btn} onClick={() => (ui().exitLine(), goto(n))} disabled={!line && index === n} aria-label="Last move" title="Last (End)">
         <Icon name="last" />
       </button>
-      <button type="button" className={btn} onClick={nextKeyMoment} disabled={!hasNextKey} aria-label="Next key moment" title="Next key moment (Space)">
+      <button type="button" className={btn} onClick={() => jumpMoment(1)} disabled={!hasNextKey} aria-label="Next key moment" title="Next key moment (K)">
         <Icon name="skip" />
       </button>
       <button type="button" className={btn} onClick={flip} aria-label="Flip board" title="Flip board (F)">

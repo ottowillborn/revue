@@ -120,8 +120,8 @@ function StartView() {
     <div className="text-sm text-ink-300">
       <h2 className="text-base font-semibold text-ink-100">Starting position</h2>
       <p className="mt-1.5">
-        Step with <kbd className="rounded bg-ink-700 px-1">→</kbd>, or press <kbd className="rounded bg-ink-700 px-1">Space</kbd> to jump
-        to the next key moment.
+        Step with <kbd className="rounded bg-ink-700 px-1">→</kbd>, or press <kbd className="rounded bg-ink-700 px-1">K</kbd> to jump
+        to the next key moment. <kbd className="rounded bg-ink-700 px-1">?</kbd> lists all shortcuts.
       </p>
       {review?.opening && <p className="mt-1.5 text-ink-400">Opening: {review.opening.name}</p>}
       {status === 'running' && <p className="mt-1.5 text-ink-400">The engine is still working; labels fill in as it goes.</p>}
