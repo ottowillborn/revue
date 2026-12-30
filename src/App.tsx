@@ -7,6 +7,7 @@ import { ReviewScreen } from './components/ReviewScreen';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Settings } from './components/Settings';
 import { OfflineBadge } from './components/OfflineBadge';
+import { Eye, Loading } from './components/Eye';
 import { Icon } from './components/icons';
 import { AccountMenu } from './components/Account';
 import { Dashboard } from './components/Dashboard';
@@ -83,7 +84,9 @@ export default function App() {
     <ImportView />
   ) : view === 'analyze' ? (
     <ImportView mode="analyze" />
-  ) : status === 'loading' ? null : status === 'signedOut' ? (
+  ) : status === 'loading' ? (
+    <Loading className="mt-16" />
+  ) : status === 'signedOut' ? (
     <Landing />
   ) : (
     <Dashboard />
@@ -105,8 +108,8 @@ export default function App() {
             >
               <Icon name="back" className="h-5 w-5 shrink-0 transition-transform duration-150 group-hover:-translate-x-0.5" />
             </button>
-            <button type="button" onClick={goHome} className="flex items-center gap-2 pointer-coarse:min-h-11" aria-label="ReVue: home">
-              <img src="/favicon.svg" alt="" className="h-6 w-6" />
+            <button type="button" onClick={goHome} className="eye-host flex items-center gap-2 pointer-coarse:min-h-11" aria-label="ReVue: home">
+              <Eye size={24} />
               <span className={`hidden font-semibold tracking-tight ${status === 'signedIn' ? 'sm:inline' : 'min-[380px]:inline'}`}>ReVue</span>
             </button>
             {/* In the sticky header, so it's visible without covering content. Phones under 360px have no room for it. */}

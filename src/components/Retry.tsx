@@ -11,6 +11,7 @@ import { formatScore } from '../engine/score';
 import { LABEL_CONFIG } from '../lib/review/config';
 import { BoardArea } from './BoardArea';
 import { LABEL_META, LabelIcon, badgeSvg } from './labels';
+import { Loading } from './Eye';
 import { Icon } from './icons';
 import { SPRING } from './motion';
 
@@ -173,7 +174,7 @@ export function RetryPanel() {
               </div>
             </div>
           ) : (
-            <p className="text-sm text-ink-400">Waiting for the analysis…</p>
+            <Loading label="Waiting for the analysis…" />
           )}
         </motion.div>
       </AnimatePresence>

@@ -10,6 +10,7 @@ import './store/prefs';
 import './store/newGames';
 import './store/streak';
 import { initNav } from './store/nav';
+import { liftSplash } from './splash';
 import { Tutorial } from './components/tutorial/Tutorial';
 import { AutoplayChip, ShortcutsHelp } from './components/ShortcutsHelp';
 
@@ -31,6 +32,8 @@ createRoot(document.getElementById('root')!).render(
     <AutoplayChip />
   </StrictMode>,
 );
+
+void liftSplash();
 
 // Dev-only handle for inspecting state from the console.
 if (import.meta.env.DEV) {

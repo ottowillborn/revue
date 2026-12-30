@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Loading } from '../Eye';
 import { Icon } from '../icons';
 import { useLadder } from '../../store/ladder';
 import { COMPLETION_POINTS, MAX_POINTS, MISTAKE_MS, RUNG_SIZE, SPEED_POINTS, rungs, type Rung } from '../../lib/ladder/score';
@@ -147,9 +148,7 @@ export function LadderPage() {
           </button>
         </div>
       ) : status !== 'ready' ? (
-        <p className="mt-5 text-sm text-ink-400" role="status">
-          Loading your progress…
-        </p>
+        <Loading label="Loading your progress…" className="mt-5" />
       ) : (
         <>
           <section className={`${CARD} mt-5 flex flex-wrap items-center justify-between gap-4`} aria-label="Your progress">

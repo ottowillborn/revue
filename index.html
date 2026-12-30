@@ -12,9 +12,104 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <meta name="description" content="ReVue: local-first chess game review" />
     <title>ReVue</title>
+    <style>
+      /* The blinking eye (src/components/Eye.tsx). Here, so the loading screen shows before anything else has loaded. */
+      .eye { fill: none; stroke: #e6e9ed; stroke-linecap: round; }
+      .eye path { vector-effect: non-scaling-stroke; }
+      .eye circle { stroke-width: 3.5; }
+      .eye circle + circle { fill: #f2a65a; stroke: none; }
+      .eye-top, .eye-low, .eye-iris { transform-origin: 32px 32px; animation: 0s ease-in-out both; }
+      .eye-open .eye-top { animation-name: eye-open-top; }
+      .eye-open .eye-low { animation-name: eye-open-low; }
+      .eye-open .eye-iris { animation-name: eye-open-iris; }
+      .eye-open * { animation-duration: 800ms; }
+      .eye-loop .eye-top { animation-name: eye-loop-top; }
+      .eye-loop .eye-low { animation-name: eye-loop-low; }
+      .eye-loop .eye-iris { animation-name: eye-loop-iris; }
+      .eye-loop * { animation-duration: 2600ms; animation-iteration-count: infinite; }
+      .eye-host:hover .eye-top, .eye-host:focus-visible .eye-top { animation-name: eye-once-top; }
+      .eye-host:hover .eye-low, .eye-host:focus-visible .eye-low { animation-name: eye-once-low; }
+      .eye-host:hover .eye-iris, .eye-host:focus-visible .eye-iris { animation-name: eye-once-iris; }
+      .eye-hover * { animation-duration: 320ms; }
+      /* Opens, looks, blinks. */
+      @keyframes eye-open-top {
+        0% { transform: scaleY(-0.45); }
+        32%, 62% { transform: scaleY(1); }
+        75%, 78% { transform: scaleY(-0.45); }
+        100% { transform: scaleY(1); }
+      }
+      @keyframes eye-open-low {
+        0% { transform: scaleY(0.45); }
+        32%, 62% { transform: scaleY(1); }
+        75%, 78% { transform: scaleY(0.45); }
+        100% { transform: scaleY(1); }
+      }
+      @keyframes eye-open-iris {
+        0% { transform: translateY(5.85px) scaleY(0); }
+        32%, 62% { transform: none; }
+        75%, 78% { transform: translateY(5.85px) scaleY(0); }
+        100% { transform: none; }
+      }
+      /* One blink, then two quick ones. */
+      @keyframes eye-loop-top {
+        0%, 12% { transform: scaleY(1); }
+        16%, 17% { transform: scaleY(-0.45); }
+        24%, 62% { transform: scaleY(1); }
+        66%, 67% { transform: scaleY(-0.45); }
+        73%, 75% { transform: scaleY(1); }
+        79%, 80% { transform: scaleY(-0.45); }
+        87%, 100% { transform: scaleY(1); }
+      }
+      @keyframes eye-loop-low {
+        0%, 12% { transform: scaleY(1); }
+        16%, 17% { transform: scaleY(0.45); }
+        24%, 62% { transform: scaleY(1); }
+        66%, 67% { transform: scaleY(0.45); }
+        73%, 75% { transform: scaleY(1); }
+        79%, 80% { transform: scaleY(0.45); }
+        87%, 100% { transform: scaleY(1); }
+      }
+      @keyframes eye-loop-iris {
+        0%, 12% { transform: none; }
+        16%, 17% { transform: translateY(5.85px) scaleY(0); }
+        24%, 62% { transform: none; }
+        66%, 67% { transform: translateY(5.85px) scaleY(0); }
+        73%, 75% { transform: none; }
+        79%, 80% { transform: translateY(5.85px) scaleY(0); }
+        87%, 100% { transform: none; }
+      }
+      @keyframes eye-once-top {
+        0%, 100% { transform: scaleY(1); }
+        38%, 46% { transform: scaleY(-0.45); }
+      }
+      @keyframes eye-once-low {
+        0%, 100% { transform: scaleY(1); }
+        38%, 46% { transform: scaleY(0.45); }
+      }
+      @keyframes eye-once-iris {
+        0%, 100% { transform: none; }
+        38%, 46% { transform: translateY(5.85px) scaleY(0); }
+      }
+      #splash { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: #0b0d10; }
+      #splash.splash-out { opacity: 0; pointer-events: none; transition: opacity 200ms ease-out; }
+      @media (prefers-reduced-motion: reduce) {
+        .eye * { animation: none !important; }
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <!-- Lifted by src/splash.ts. -->
+    <div id="splash" aria-hidden="true">
+      <svg viewBox="0 0 64 64" width="88" height="88" class="eye eye-open" style="stroke-width: 5.5">
+        <path class="eye-top" d="M5 32Q32 6 59 32" />
+        <path class="eye-low" d="M5 32Q32 58 59 32" />
+        <g class="eye-iris">
+          <circle cx="32" cy="32" r="9" />
+          <circle cx="32" cy="32" r="4" />
+        </g>
+      </svg>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

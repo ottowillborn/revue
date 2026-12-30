@@ -33,6 +33,7 @@ import { useTrain, useTrainPlayer } from '../store/train';
 import { drillsByOpening, openingKey } from '../lib/train/openings';
 import { findOpening } from '../lib/learn/lines';
 import { useLearn } from '../store/learn';
+import { Loading } from './Eye';
 import { Icon } from './icons';
 import { TrainCard } from './train/TrainCard';
 import { LadderCard } from './ladder/LadderCard';
@@ -464,7 +465,7 @@ export function Dashboard() {
   // Without a list to carry the filters, the stats still get them.
   const noList = listStatus === 'error' || (listStatus === 'ready' && entries.length === 0);
 
-  if (!profileLoaded) return <p className="mx-auto max-w-4xl px-4 py-8 text-sm text-ink-400">Loading your account…</p>;
+  if (!profileLoaded) return <Loading label="Loading your account…" className="mt-16" />;
   if (!chesscom) {
     return (
       <div className="enter mx-auto w-full max-w-4xl px-4 py-8 sm:py-14">
@@ -515,7 +516,7 @@ export function Dashboard() {
         {games}
         {stats.length > 0 && noList && <GameFilters timeClasses={timeClasses} />}
         {statsStatus === 'loading' && stats.length === 0 ? (
-          <p className="text-sm text-ink-400">Loading your stats…</p>
+          <Loading label="Loading your stats…" />
         ) : shown.length === 0 ? (
           <>
             {stats.length ? (

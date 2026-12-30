@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent }
 import { AnimatePresence, motion } from 'motion/react';
 import { QUICK_SETTINGS, setListView, useRecent, type RecentEntry } from '../store/recent';
 import { isValidUsername } from '../lib/chesscom';
+import { Loading } from './Eye';
 import { Icon } from './icons';
 import { SPRING } from './motion';
 import { useAccount } from '../store/account';
@@ -223,7 +224,7 @@ export function RecentList({ title, own = false, note = true, timeClasses = [] }
   const analyzable = entries.filter((e) => e.game).length;
 
   // On the dashboard the stats follow the list: hold about its height, so they don't jump when it arrives.
-  if (status === 'loading') return <p className={`mt-4 text-sm text-ink-400 ${own ? 'min-h-[33rem]' : ''}`}>Loading games from Chess.com…</p>;
+  if (status === 'loading') return <Loading label="Loading games from Chess.com…" className={`mt-4 ${own ? 'min-h-[33rem] pt-24' : ''}`} />;
   if (status !== 'ready') return null;
   const refreshButton = (
     <button
