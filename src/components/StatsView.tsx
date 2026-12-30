@@ -415,6 +415,7 @@ export function StatsView() {
   const trend = useMemo(() => accuracyTrend(shown), [shown]);
   const profile = useMemo(() => errorProfile(shown), [shown]);
   const openings = useMemo(() => openingTable(shown), [shown]);
+  const games = listedFor === chesscom ? <RecentList title="Your recent games" /> : null;
 
   return (
     <div className="mx-auto w-full max-w-4xl px-4 py-6 sm:py-8">
@@ -464,9 +465,12 @@ export function StatsView() {
             {statsStatus === 'loading' && stats.length === 0 ? (
               <p className="text-sm text-ink-400">Loading your stats…</p>
             ) : shown.length === 0 ? (
-              <p className="text-sm text-ink-400">
-                {stats.length ? 'No games match these filters.' : 'No games analyzed yet. Stats fill in as each game below finishes its quick analysis.'}
-              </p>
+              <>
+                <p className="text-sm text-ink-400">
+                  {stats.length ? 'No games match these filters.' : 'No games analyzed yet. Stats fill in as each game below finishes its quick analysis.'}
+                </p>
+                {games}
+              </>
             ) : (
               <>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -479,12 +483,12 @@ export function StatsView() {
                     sub={`misses ${fmt(head.perGame.miss, 2)} · mistakes ${fmt(head.perGame.mistake, 2)}`}
                   />
                 </div>
+                {games}
                 {trend.length > 0 && <AccuracyChart points={trend} />}
                 <ErrorProfile profile={profile} />
                 <Openings rows={openings} />
               </>
             )}
-            {listedFor === chesscom && <RecentList title="Your recent games" />}
             <p className="text-xs text-ink-400">
               Stats come from a quick pass (depth {QUICK_SETTINGS.depth}) of each game, run in your browser while ReVue is open, and are
               saved to your account. Each visit adds your latest games.
