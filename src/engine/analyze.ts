@@ -21,6 +21,27 @@ export interface Analysis {
 let analysisCounter = 0;
 
 /**
+ * Positions already evaluated for analyses that stopped before finishing
+ * (cancelled, or replaced by a newer one), by cache key. A later analysis of
+ * the same game and settings starts from them instead of from zero, so
+ * pausing a background review to open another game loses nothing. Kept for
+ * this page load only; the full result goes to the IndexedDB cache.
+ */
+const partials = new Map<string, (PositionEval | undefined)[]>();
+const MAX_PARTIALS = 40;
+
+function rememberPartial(key: string, evals: (PositionEval | undefined)[]) {
+  partials.delete(key);
+  partials.set(key, evals);
+  if (partials.size > MAX_PARTIALS) partials.delete(partials.keys().next().value!);
+}
+
+/** For tests. */
+export function clearPartials() {
+  partials.clear();
+}
+
+/**
  * Analyzes every position of the game, streaming results. Cache first;
  * terminal positions are assigned directly; the rest go to the pool.
  * After `cancel()` (or a newer analysis) no callback fires again.
@@ -49,9 +70,16 @@ export function analyzeGame(
         cb.onDone(cached, true);
         return;
       }
-      const evals: (PositionEval | undefined)[] = new Array(total);
+      const prior = partials.get(key);
+      const evals: (PositionEval | undefined)[] = prior?.length === total ? prior : new Array(total);
+      rememberPartial(key, evals);
       const jobs: PoolJob[] = [];
       for (let i = 0; i < total; i++) {
+        const known = evals[i];
+        if (known) {
+          cb.onEval(i, known);
+          continue;
+        }
         const fen = fenAt(game, i);
         const t = terminalEval(fen);
         if (t) {
@@ -60,8 +88,10 @@ export function analyzeGame(
         } else jobs.push({ id: i, fen });
       }
       const run = pool.run(jobs, settings, (i, ev) => {
-        if (!alive()) return;
+        // Keep the result even when this analysis is no longer the live one:
+        // the next analysis of this game picks it up.
         evals[i] = ev;
+        if (!alive()) return;
         cb.onEval(i, ev);
       });
       runCancel = run.cancel;
@@ -69,6 +99,7 @@ export function analyzeGame(
       if (!alive()) return;
       if (evals.every(Boolean)) {
         const full = evals as PositionEval[];
+        partials.delete(key);
         await cache.save(key, full);
         if (alive()) cb.onDone(full, false);
       }

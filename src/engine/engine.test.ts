@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto';
 import { parseInfo, UciEngine } from './uci';
 import { toWhitePov, scoreToCp, formatScore } from './score';
 import { EnginePool, defaultPoolSize } from './pool';
-import { analyzeGame } from './analyze';
+import { analyzeGame, clearPartials } from './analyze';
 import { loadReview, reviewCacheKey, saveReview } from './cache';
 import { terminalEval, toPositionEval } from './evaluate';
 import { DEFAULT_ENGINE_SETTINGS, type PositionEval } from './types';
@@ -137,6 +137,40 @@ describe('EnginePool + analyzeGame', () => {
     expect(oldDone).toBe(false);
     expect(fresh.sort((x, y) => x - y)).toEqual([0, 1, 2, 3]);
     expect(transports.some((t) => t.sent.includes('stop'))).toBe(true);
+  });
+
+  it('resumes a paused analysis from the positions it already finished', async () => {
+    clearPartials();
+    const transports: FakeTransport[] = [];
+    const pool = new EnginePool(() => {
+      const t = new FakeTransport(undefined, 20);
+      transports.push(t);
+      return t;
+    }, 2);
+    const goes = () => transports.reduce((n, t) => n + t.sent.filter((c) => c.startsWith('go')).length, 0);
+    const first = new Set<number>();
+    const a = analyzeGame(pool, game, DEFAULT_ENGINE_SETTINGS, { onEval: (i) => first.add(i), onDone: () => {} }, noCache);
+    await new Promise((r) => setTimeout(r, 120));
+    await a.cancel();
+    const finished = first.size;
+    expect(finished).toBeGreaterThan(2);
+    expect(finished).toBeLessThan(34);
+
+    // Another game runs in between, as when the user opens one from the list.
+    await new Promise<void>((resolve) =>
+      analyzeGame(pool, parsePgn('1. d4 d5 2. c4 *'), DEFAULT_ENGINE_SETTINGS, { onEval: () => {}, onDone: () => resolve() }, noCache),
+    );
+
+    const before = goes();
+    const resumed: number[] = [];
+    const result = await new Promise<PositionEval[]>((resolve) =>
+      analyzeGame(pool, game, DEFAULT_ENGINE_SETTINGS, { onEval: (i) => resumed.push(i), onDone: (e) => resolve(e) }, noCache),
+    );
+    expect(result).toHaveLength(34);
+    // Everything finished before the pause comes back at once, without the engine.
+    expect(resumed.slice(0, finished).sort((x, y) => x - y)).toEqual([...first].sort((x, y) => x - y));
+    // Only the rest is searched (the final mate needs no search).
+    expect(goes() - before).toBeLessThanOrEqual(34 - finished);
   });
 
   it('uses the IndexedDB cache keyed by moves and settings', async () => {
