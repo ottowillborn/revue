@@ -158,7 +158,7 @@ export function Settings() {
             {sound && (
               <label className="flex min-h-11 items-center justify-between gap-3 text-sm">
                 <span>
-                  Meme sounds
+                  Extra sounds
                   <span className="block text-xs text-ink-400">For checks, mates, wins and losses</span>
                 </span>
                 <input
