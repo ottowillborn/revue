@@ -32,8 +32,7 @@ export function Summary() {
   const status = useAnalysis((s) => s.status);
   const error = useAnalysis((s) => s.error);
   const acc = review?.accuracy;
-  // Breakdown starts open on wide screens, folded on phones.
-  const [wide] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 1024px)').matches);
+  const [meanings, setMeanings] = useState(false);
   const counts = review?.counts;
 
   return (
@@ -65,17 +64,25 @@ export function Summary() {
         ))}
       </div>
       {counts && (
-        <details className="group mt-2" open={wide}>
+        <details className="group mt-2">
           <summary className="cursor-pointer list-none text-xs text-ink-400 hover:text-ink-300 pointer-coarse:py-3">
             <span className="group-open:hidden">Show move breakdown</span>
             <span className="hidden group-open:inline">Move breakdown</span>
           </summary>
+          <button
+            type="button"
+            onClick={() => setMeanings((m) => !m)}
+            aria-expanded={meanings}
+            className="mt-1 text-xs text-ink-400 underline-offset-4 hover:text-ink-100 hover:underline pointer-coarse:py-2.5"
+          >
+            {meanings ? 'Hide what the labels mean' : 'What do the labels mean?'}
+          </button>
           <table className="mt-1 w-full text-xs">
             <tbody>
               {ORDER.filter((l) => LABELS.includes(l)).map((l) => {
                 const w = counts.w[l];
                 const b = counts.b[l];
-                if (w === 0 && b === 0 && !LABEL_META[l].prominent) return null;
+                if (w === 0 && b === 0 && !LABEL_META[l].prominent && !meanings) return null;
                 return (
                   <tr key={l} className="border-t border-ink-800/70">
                     <td className="w-10 py-[3px] text-center font-mono tabular" style={{ color: w ? LABEL_META[l].color : undefined }}>
@@ -86,6 +93,7 @@ export function Summary() {
                         <LabelIcon label={l} size={14} />
                         {LABEL_META[l].name}
                       </span>
+                      {meanings && <span className="block pb-1 text-center text-ink-400">{LABEL_META[l].means}</span>}
                     </td>
                     <td className="w-10 py-[3px] text-center font-mono tabular" style={{ color: b ? LABEL_META[l].color : undefined }}>
                       {b || <span className="text-ink-600">0</span>}

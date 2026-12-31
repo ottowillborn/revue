@@ -1,6 +1,7 @@
 import { useRetry } from '../store/retry';
 import { useReview } from '../store/review';
 import { useAnalysis } from '../store/analysis';
+import { playerSide } from '../store/player';
 import { RETRY_LABELS } from '../lib/review/config';
 
 /** Review ⇄ Retry. Retry unlocks once the analysis is complete. */
@@ -26,8 +27,8 @@ export function ModeSwitch() {
         title={complete ? undefined : status === 'running' ? 'Available when the analysis finishes' : undefined}
         onClick={() => {
           if (active) return;
-          // Default to the side with more to retry.
-          useRetry.getState().start(n('b') > n('w') ? 'b' : 'w');
+          // Your own mistakes; when we can't tell which side is yours, the side with more to retry.
+          useRetry.getState().start(playerSide() ?? (n('b') > n('w') ? 'b' : 'w'));
         }}
       >
         Retry<span className="hidden min-[360px]:inline"> mistakes</span>{complete ? ` (${n('w')} · ${n('b')})` : ''}

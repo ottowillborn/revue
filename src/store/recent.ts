@@ -227,7 +227,7 @@ export const useRecent = create<RecentState>((set, get) => ({
     const entry = get().entries.find((e) => e.info.id === id);
     if (!entry?.game) return;
     openedFrom = { key: entry.game.key, id };
-    useGame.getState().openGame(entry.game, entry.info.userColor === 'b' ? 'black' : 'white');
+    useGame.getState().openGame(entry.game, entry.info.userColor === 'b' ? 'black' : 'white', playerOf(entry.info));
   },
 }));
 
@@ -273,6 +273,9 @@ export function restoreSavedGamesIfOffline() {
   if (typeof navigator !== 'undefined' && navigator.onLine === false && useRecent.getState().status === 'idle') showSavedGames();
 }
 
+/** The listed player's side; unknown for pasted games, whose list info just says White. */
+const playerOf = (info: RecentGame) => (info.id.startsWith('local:') ? null : info.userColor);
+
 /** The saved game being reopened, so it keeps its list info. */
 let reopening: RecentGame | null = null;
 
@@ -285,7 +288,7 @@ export function reopen(id: string) {
   if (!game) return;
   reopening = info;
   openedFrom = { key: game.key, id };
-  useGame.getState().openGame(game, info.userColor === 'b' ? 'black' : 'white');
+  useGame.getState().openGame(game, info.userColor === 'b' ? 'black' : 'white', playerOf(info));
   reopening = null;
 }
 

@@ -137,19 +137,19 @@ export function ReviewScreen() {
           </>
         ) : (
           <>
-            {/* Phones: the Debrief sits right under the board (it changes with every move);
-                desktop: findings first. */}
-            <div className="order-3 lg:order-1">
-              <Summary />
-            </div>
-            <div className="order-3 empty:hidden lg:order-4">
+            {/* The moments that mattered come first; numbers further down. Phones: the
+                Debrief sits right under the board (it changes with every move). */}
+            <div className="order-2 empty:hidden lg:order-1">
               <KeyMoments />
             </div>
-            <div className="order-2 lg:order-2">
+            <div className="order-1 lg:order-2">
+              <CoachPanel />
+            </div>
+            <div className="order-3">
               <EvalGraph />
             </div>
-            <div className="order-1 lg:order-3">
-              <CoachPanel />
+            <div className="order-3 lg:order-4">
+              <Summary />
             </div>
             <div className="order-5 lg:order-5">
               <MoveList />

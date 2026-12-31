@@ -1,7 +1,7 @@
 import { Chess } from 'chess.js';
 import type { PositionEval } from '../../engine/types';
 import type { Game, Ply } from '../types';
-import type { OpeningBook } from './book';
+import { EMPTY_BOOK, type OpeningBook } from './book';
 import { LABEL_CONFIG } from './config';
 import { defaultExplainer, type Explanation } from './explain';
 import { reviewMove, type MoveReview } from './review';
@@ -44,17 +44,17 @@ export function lineGame(startFen: string, ucis: readonly string[]): Game {
 }
 
 /** Labels and explains the last move of a tried line, as a game review would. */
-export async function moveFeedback(
+export function tryFeedback(
   line: Game,
   before: PositionEval,
   after: PositionEval,
-  book: OpeningBook,
+  book: OpeningBook = EMPTY_BOOK,
   prevBefore?: PositionEval,
-): Promise<MoveFeedback> {
+): MoveFeedback {
   const i = line.plies.length - 1;
   const ply = line.plies[i]!;
   const review = reviewMove(line, i, before, after, book.has(ply.after), prevBefore);
-  const explanation = await defaultExplainer.explain({ ply, review, before, after, opening: book.name(ply.after) });
+  const explanation = defaultExplainer.explain({ ply, review, before, after, opening: book.name(ply.after) });
   return { ply, review, explanation, after };
 }
 
@@ -62,7 +62,7 @@ export async function moveFeedback(
  * Why a wrong try in an unsolved puzzle is wrong, without naming the answer:
  * what the reply does to it, else how much it costs.
  */
-export function whyWrong({ ply, review, explanation }: MoveFeedback): string {
+export function whyWrong({ ply, review, explanation }: Pick<MoveFeedback, 'ply' | 'review' | 'explanation'>): string {
   if (explanation.lineFrom === ply.after && explanation.kind !== 'engine-line') return explanation.text;
   if (review.pointsLost < LABEL_CONFIG.goodMaxLoss) return 'It’s playable, but not the move to find.';
   return `Win chance drops from ${Math.round(review.winBefore)}% to ${Math.round(review.winAfter)}%.`;

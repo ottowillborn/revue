@@ -1,10 +1,31 @@
+import { Chess } from 'chess.js';
 import type { Ply, Side } from '../types';
 import type { PositionEval } from '../../engine/types';
 import { uciLineToSan } from '../chessutil';
-import { NAME, VALUE, attacksFrom, attackersOf, material, parseBoard, sqIndex, sqName, type Board } from './board';
+import { NAME, VALUE, parseBoard, sqIndex } from './board';
 import { seeSquare } from './see';
-import { describeGain, describePin, findHanging, findNewPin, isBackRankMate, isEndgame } from './motifs';
-import type { MoveReview } from './review';
+import {
+  boardAfter,
+  captureHolds,
+  alreadyHanging,
+  describeGain,
+  describePin,
+  detectFork,
+  findHanging,
+  findNewPin,
+  givesUpCastling,
+  isBackRankMate,
+  isEndgame,
+  listTargets,
+  materialAlongLine,
+  newAttack,
+  settledAlongLine,
+} from './motifs';
+import { purposeOf } from './purpose';
+import { TAKEAWAY } from './causes';
+import { RETRY_LABELS } from './config';
+import type { MoveReview, Review } from './review';
+import type { Game } from '../types';
 import type { Opening } from './book';
 
 export interface ExplainContext {
@@ -27,6 +48,9 @@ export type ExplanationKind =
   | 'missed-better'
   | 'missed-material'
   | 'pin'
+  | 'lost-pawn'
+  | 'attacked-piece'
+  | 'lost-castling'
   | 'back-rank'
   | 'lost-endgame'
   | 'sacrifice'
@@ -43,19 +67,23 @@ export interface Explanation {
   /** A line worth showing/playing, in SAN with UCI, starting from `lineFrom`. */
   line?: { san: string; uci: string }[];
   lineFrom?: string;
+  /** How many moves of `line` it takes to make the point (the rest is follow-up). */
+  plies?: number;
+  /** The better move and, when it can be checked, what it does ("wins a pawn"). Bad moves only. */
+  better?: { san: string; does: string | null };
+  /** One thing to remember. Only when a concrete cause was found. */
+  takeaway?: string;
+  /** False when a bad move has no cause the rules can name; `text` says so. */
+  found?: boolean;
 }
 
-/**
- * Turns a reviewed move into prose. The template version states only facts
- * checked in code; an LLM-backed implementation can be added behind this.
- */
+/** Turns a reviewed move into prose, stating only facts checked in code. */
 export interface Explainer {
-  explain(ctx: ExplainContext): Explanation | Promise<Explanation>;
+  explain(ctx: ExplainContext): Explanation;
 }
 
 const other = (s: Side): Side => (s === 'w' ? 'b' : 'w');
 const colorName = (s: Side) => (s === 'w' ? 'White' : 'Black');
-const pct = (x: number) => `${Math.round(x)}%`;
 
 function formatLine(fen: string, line: { san: string }[], max = 6): string {
   const parts = fen.split(' ');
@@ -71,73 +99,26 @@ function formatLine(fen: string, line: { san: string }[], max = 6): string {
   return out.join(' ');
 }
 
-export interface ForkFact {
-  forker: { square: string; type: keyof typeof NAME };
-  targets: { square: string; type: keyof typeof NAME }[];
-}
-
-/**
- * After a move to `to`, does that piece attack two or more enemy pieces that
- * are each either the king, worth more than the forker, or undefended (by SEE)?
- */
-export function detectFork(board: Board, to: number): ForkFact | null {
-  const p = board[to];
-  if (!p) return null;
-  const enemy = other(p.color);
-  // A forker that can simply be taken for free is not a real fork.
-  if (p.type !== 'k' && seeSquare(board, to, enemy) >= VALUE[p.type]) return null;
-  const targets = attacksFrom(board, to)
-    .filter((sq) => {
-      const t = board[sq];
-      if (!t || t.color !== enemy) return false;
-      if (t.type === 'k') return true;
-      if (VALUE[t.type] > VALUE[p.type]) return true;
-      return attackersOf(board, sq, enemy).length === 0 && t.type !== 'p';
-    })
-    .map((sq) => ({ square: sqName(sq), type: board[sq]!.type }));
-  if (targets.length < 2) return null;
-  return { forker: { square: sqName(to), type: p.type }, targets };
-}
-
-function boardAfter(fen: string, uci: string): { board: Board; to: number; san: string; fen: string } | null {
-  const mv = uciLineToSan(fen, [uci])[0];
-  if (!mv) return null;
-  return { board: parseBoard(mv.after), to: sqIndex(uci.slice(2, 4)), san: mv.san, fen: mv.after };
-}
-
-const listTargets = (ts: ForkFact['targets']) => {
-  const names = ts.map((t) => NAME[t.type]);
-  return names.length === 2 ? `${names[0]} and ${names[1]}` : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
-};
-
-/**
- * Material change for `side` along the engine line (positive = gained),
- * measured at the latest quiet point within `maxPlies`: the move there is not
- * a capture or check and the next move is not a capture (or the PV ends there).
- */
-export function materialAlongLine(
-  fen: string,
-  pv: string[],
-  side: Side,
-  maxPlies = 6,
-  /** Position to measure against; defaults to `fen`. Pass the pre-move position to include the move itself. */
-  baseFen = fen,
-): { delta: number; plies: number; end: string } {
-  const line = uciLineToSan(fen, pv.slice(0, maxPlies + 1));
-  const start = parseBoard(baseFen);
-  const base = material(start, side) - material(start, other(side));
-  // The end of the engine's own PV counts as quiet: it chose to stop there.
-  const quiet = (L: number) => L >= line.length || (!/[x+#]/.test(line[L - 1]!.san) && !/x/.test(line[L]!.san));
-  for (let L = Math.min(maxPlies, line.length); L > 0; L--) {
-    if (!quiet(L)) continue;
-    const end = parseBoard(line[L - 1]!.after);
-    return { delta: material(end, side) - material(end, other(side)) - base, plies: L, end: line[L - 1]!.after };
-  }
-  return { delta: 0, plies: 0, end: baseFen };
-}
+/** The best move is "the only good one" when the second-best is at least this much win% worse. */
+const ONLY_MOVE_GAP = 13;
 
 export class TemplateExplainer implements Explainer {
-  explain({ ply, review, before, after, opening }: ExplainContext): Explanation {
+  /** What happened, plus (for bad moves) the better move and a takeaway. */
+  explain(ctx: ExplainContext): Explanation {
+    const e = this.cause(ctx);
+    const { review, before, ply } = ctx;
+    if (!RETRY_LABELS.has(review.label) || review.playedBest || !review.best) return e;
+    const does = purposeOf(ply.before, before.lines[0]?.pv ?? [], before.lines[0]?.score);
+    const { san } = review.best;
+    if (e.kind === 'missed-better') {
+      return does ? { ...e, found: true, text: `${san} was stronger: it ${does}.` } : { ...e, found: false };
+    }
+    // Texts about a missed chance already name the better move.
+    const named = e.text.includes(san);
+    return { ...e, found: true, better: named ? undefined : { san, does }, takeaway: TAKEAWAY[e.kind] };
+  }
+
+  private cause({ ply, review, before, after, opening }: ExplainContext): Explanation {
     const side = ply.color;
     const opp = other(side);
     const bestLine = review.bestLine;
@@ -161,6 +142,7 @@ export class TemplateExplainer implements Explainer {
         text: `Misses mate in ${bestMate.moves}: ${formatLine(ply.before, bestLine, bestMate.moves * 2)}.`,
         line: bestLine,
         lineFrom: ply.before,
+        plies: bestMate.moves * 2 - 1,
       };
     }
 
@@ -180,6 +162,7 @@ export class TemplateExplainer implements Explainer {
           text: `Back-rank weakness: this allows mate in ${after.score.moves}: ${shown}.`,
           line: reply,
           lineFrom: ply.after,
+          plies: after.score.moves * 2 - 1,
         };
       }
       return {
@@ -187,6 +170,7 @@ export class TemplateExplainer implements Explainer {
         text: `Allows mate in ${after.score.moves}: ${shown}.`,
         line: reply,
         lineFrom: ply.after,
+        plies: after.score.moves * 2 - 1,
       };
     }
 
@@ -198,11 +182,14 @@ export class TemplateExplainer implements Explainer {
         lineFrom: ply.before,
       };
     }
-    if (review.label === 'great' && review.secondWin !== undefined) {
+    if (review.label === 'great' || review.label === 'best') {
+      const does = purposeOf(ply.before, before.lines[0]?.pv ?? [], before.lines[0]?.score);
+      const only = review.secondWin !== undefined && review.bestWin - review.secondWin >= ONLY_MOVE_GAP;
+      const lead = only ? 'The only good move here: anything else is clearly worse' : 'The engine’s first choice';
       return {
-        kind: 'only-move',
-        text: `The only good move: the next-best option drops your win chance from ${pct(review.bestWin)} to ${pct(review.secondWin)}.`,
-        line: bestLine,
+        kind: only ? 'only-move' : 'engine-line',
+        text: does ? `${lead}. It ${does}.` : `${lead}.`,
+        line: bestLine.length ? bestLine : undefined,
         lineFrom: ply.before,
       };
     }
@@ -237,40 +224,79 @@ export class TemplateExplainer implements Explainer {
       // 3. Hanging piece: a piece of the mover's can be won with a legal capture. The moved piece first.
       const took = ply.captured ? VALUE[ply.captured] : 0;
       const hang = findHanging(ply.after, side, ply.to, took, replyPv[0]);
-      if (hang) {
+      const hangs = (): Explanation | null => {
+        if (!hang) return null;
         const name = NAME[hang.type];
-        return fromAfter(
-          'hanging-piece',
-          hang.free
+        // Was it there to be taken before this move, too?
+        const was = hang.square !== ply.to && alreadyHanging(ply.before, side)?.square === hang.square;
+        const text = was
+          ? `Doesn’t deal with the attack on the ${name} on ${hang.square}: ${hang.capture} ${hang.free ? 'takes it for free' : `wins ${hang.gain} points of material`}.`
+          : hang.free
             ? `Hangs the ${name} on ${hang.square}: ${hang.capture} takes it for free.`
-            : `Leaves the ${name} on ${hang.square} under-protected: ${hang.capture} wins ${hang.gain} points of material.`,
-        );
-      }
+            : `Leaves the ${name} on ${hang.square} under-protected: ${hang.capture} wins ${hang.gain} points of material.`;
+        if (replyLine[0]?.san === hang.capture) return { ...fromAfter('hanging-piece', text), plies: hang.free ? 1 : 3 };
+        // The engine prefers something else, so show the capture the text is about.
+        const capture = legalCapture(ply.after, hang.capture);
+        return { kind: 'hanging-piece', text, line: [capture], lineFrom: ply.after, plies: 1 };
+      };
+      // The engine's own reply takes it: no doubt about it.
+      if (hang && replyLine[0]?.san === hang.capture) return hangs()!;
 
       // 4. Fork: the opponent's best reply forks two pieces.
       if (replyPv[0]) {
         const r = boardAfter(ply.after, replyPv[0]);
         const fork = r && detectFork(r.board, r.to);
-        if (r && fork) return fromAfter('fork', `Allows a fork: ${r.san} hits the ${listTargets(fork.targets)}.`);
+        if (r && fork) return { ...fromAfter('fork', `Allows a fork: ${r.san} hits the ${listTargets(fork.targets)}.`), plies: 3 };
       }
 
       // 5. Pin: the moved piece walks into one, or the reply creates one.
-      const pin = findNewPin(ply.before, ply.after, side, ply.to, replyPv[0], lost.delta <= -2);
-      if (pin) return fromAfter('pin', describePin(pin));
+      // (A reply that takes something is about what it takes.)
+      const takes = replyLine[0]?.san.includes('x') ?? false;
+      const pin = takes ? null : findNewPin(ply.before, ply.after, side, ply.to, replyPv[0], lost.delta <= -2);
+      if (pin) return { ...fromAfter('pin', describePin(pin)), plies: 3 };
 
-      // 6. Material lost along the engine's main line.
-      if (lost.delta <= -2) {
-        return fromAfter(
-          'material-line',
-          `Loses ${describeGain(ply.before, lost.end, opp)} by force: ${formatLine(ply.after, replyLine, lost.plies)}.`,
-        );
+      // 6. Material lost along the engine's main line, and not lost anyway.
+      const near = settledAlongLine(ply.after, replyPv, side, 6, ply.before);
+      if (lost.delta <= -2 && near.delta <= -2 && lost.delta < gained.delta) {
+        return {
+          ...fromAfter(
+            'material-line',
+            `Loses ${describeGain(ply.before, lost.end, opp)} by force: ${formatLine(ply.after, replyLine, lost.plies)}.`,
+          ),
+          plies: lost.plies,
+        };
       }
+
+      // A piece the engine's reply leaves alone, if taking it really works.
+      if (hang && captureHolds(ply.after, hang.capture)) return hangs()!;
 
       // 7. Missed material or a missed fork.
       const m = missed();
       if (m) return m;
 
-      // 8. Trading down into a lost endgame.
+      // 8. A pawn, or material that goes a little later in the line.
+      const later = near.delta <= -1 ? near : settledAlongLine(ply.after, replyPv, side, 8, ply.before);
+      if (later.delta <= -1 && later.delta < gained.delta) {
+        const first = replyLine[0]!;
+        const square = first.uci.slice(2, 4);
+        const pawn = parseBoard(ply.after)[sqIndex(square)];
+        const taken = later.delta === -1 && pawn?.type === 'p' && pawn.color === side && seeSquare(parseBoard(ply.after), sqIndex(square), opp) > 0;
+        const what = describeGain(ply.before, later.end, opp);
+        if (taken) return { ...fromAfter('lost-pawn', `Loses the pawn on ${square}: ${first.san} takes it.`), plies: 1 };
+        // Only name what the line itself shows, not recaptures still to come.
+        // A lone point left over from uneven trades isn't a lost pawn.
+        if (later.delta === later.shown && (later.delta < -1 || what === 'a pawn')) {
+          return {
+            ...fromAfter(
+              later.delta === -1 ? 'lost-pawn' : 'material-line',
+              `Loses ${what} a few moves later: ${formatLine(ply.after, replyLine, later.plies)}.`,
+            ),
+            plies: later.plies,
+          };
+        }
+      }
+
+      // 9. Trading down into a lost endgame.
       if (ply.captured && isEndgame(ply.after) && review.winAfter <= 25 && review.winBefore >= 35) {
         return fromBefore(
           'lost-endgame',
@@ -278,23 +304,58 @@ export class TemplateExplainer implements Explainer {
         );
       }
 
-      // 9. Missed better move.
+      // 10. The king moves while castling was still possible.
+      if (givesUpCastling(ply.before, ply.after, side, ply.piece, ply.san)) {
+        return fromAfter('lost-castling', 'Gives up the right to castle, so the king is harder to keep safe.');
+      }
+
+      // 11. The reply hits a piece, winning time.
+      const hit = replyPv[0] && !takes ? newAttack(ply.after, replyPv[0]) : null;
+      if (hit) {
+        const t = hit.target;
+        return {
+          ...fromAfter('attacked-piece', `Lets ${colorName(opp)} play ${replyLine[0]!.san}, attacking the ${NAME[t.type]} on ${t.square}.`),
+          plies: 1,
+        };
+      }
+
+      // 12. Nothing the rules can name: say so rather than invent a reason.
       if (review.best) {
-        return fromBefore('missed-better', `${review.best.san} was better: ${pct(review.bestWin)} win chance instead of ${pct(review.winAfter)}.`);
+        const minor = !RETRY_LABELS.has(review.label);
+        return fromBefore(
+          'missed-better',
+          minor
+            ? `A fine move; ${review.best.san} was a little better.`
+            : `No single tactic explains this one: ${review.best.san} just leads to a better position.`,
+        );
       }
     }
 
-    // Fallback: the engine line and the win% change.
+    // Fallback: a sound move with nothing to point out.
+    const close = review.best && !review.playedBest ? `, about as good as ${review.best.san}` : '';
     return {
       kind: 'engine-line',
-      text: bestLine.length
-        ? `Engine line: ${formatLine(ply.before, bestLine)}. Win chance ${pct(review.winBefore)} → ${pct(review.winAfter)}.`
-        : `Win chance ${pct(review.winBefore)} → ${pct(review.winAfter)}.`,
+      text: `A sound move${close}.`,
       line: bestLine.length ? bestLine : undefined,
       lineFrom: ply.before,
     };
   }
 }
 
-export const defaultExplainer: Explainer = new TemplateExplainer();
-export { formatLine };
+function legalCapture(fen: string, san: string): { san: string; uci: string } {
+  const mv = new Chess(fen).move(san);
+  return { san: mv.san, uci: mv.from + mv.to + (mv.promotion ?? '') };
+}
+
+/** Explains the move at index `i` from the evaluations the review was built from; null until both are there. */
+export function explainAt(game: Game, review: Review, i: number): Explanation | null {
+  const ply = game.plies[i];
+  const move = review.moves[i];
+  const before = review.evals?.[i];
+  const after = review.evals?.[i + 1];
+  if (!ply || !move || !before || !after) return null;
+  return defaultExplainer.explain({ ply, review: move, before, after, opening: review.opening });
+}
+
+export const defaultExplainer = new TemplateExplainer();
+export { formatLine, detectFork, materialAlongLine };

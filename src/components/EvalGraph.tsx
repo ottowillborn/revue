@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { useGame } from '../store/game';
 import { useReview } from '../store/review';
 import { useAnalysis } from '../store/analysis';
+import { useMoments } from '../store/keyMoments';
 import { useUi } from '../store/ui';
 import { LABEL_META } from './labels';
 import { formatScore } from '../engine/score';
@@ -16,6 +17,7 @@ export function EvalGraph() {
   const index = useGame((s) => s.index);
   const goto = useGame((s) => s.goto);
   const review = useReview((s) => s.review);
+  const moments = useMoments();
   const evals = useAnalysis((s) => s.evals);
   const done = useAnalysis((s) => s.done);
   const total = useAnalysis((s) => s.total);
@@ -122,7 +124,7 @@ export function EvalGraph() {
             );
           })}
           {/* Key moments (where the game turned): a ring around their dot. */}
-          {review?.moments.map((km) => {
+          {moments.map((km) => {
             const w = wins[km.ply];
             if (w === undefined) return null;
             return (

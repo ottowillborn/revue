@@ -6,6 +6,8 @@ import { winLoss } from '../lib/review/accuracy';
 import { playFromTo, type PlayedMove } from '../lib/chessutil';
 import { getLiveEngine } from '../engine/instance';
 import type { PositionEval } from '../engine/types';
+import { explainAt } from '../lib/review/explain';
+import { lineGame, tryFeedback, whyWrong } from '../lib/review/feedback';
 import { useGame } from './game';
 import { useReview } from './review';
 import { useAnalysis } from './analysis';
@@ -17,6 +19,8 @@ export interface Attempt extends PlayedMove {
   loss: number | null;
   /** Live evaluation of the position after the attempt (streams while checking). */
   ev: PositionEval | null;
+  /** Why a wrong try is wrong, without giving the answer away. */
+  why?: string;
 }
 
 interface RetryState {
@@ -119,7 +123,18 @@ export const useRetry = create<RetryState>((set, get) => ({
       return;
     }
     if (mv.uci === ply.uci) {
-      set({ checkId, tries, status: 'wrong', attempt: { ...mv, loss: review.loss, ev: useAnalysis.getState().evals[plyNo] ?? null } });
+      const explanation = explainAt(game, useReview.getState().review!, plyNo - 1);
+      set({
+        checkId,
+        tries,
+        status: 'wrong',
+        attempt: {
+          ...mv,
+          loss: review.loss,
+          ev: useAnalysis.getState().evals[plyNo] ?? null,
+          why: explanation ? whyWrong({ ply, review, explanation }) : undefined,
+        },
+      });
       return;
     }
 
@@ -135,9 +150,10 @@ export const useRetry = create<RetryState>((set, get) => ({
       const loss = winLoss(winBefore, winFor(ev.score, ply.color), false);
       const ok = loss < LABEL_CONFIG.retryAcceptLoss;
       const cur = get();
+      const why = ok ? undefined : whyWrong(tryFeedback(lineGame(ply.before, [mv.uci]), beforeEval, ev));
       set({
         status: ok ? 'correct' : 'wrong',
-        attempt: { ...mv, loss, ev },
+        attempt: { ...mv, loss, ev, why },
         clean: ok ? cleanAfter(cur, plyNo, tries) : cur.clean,
       });
     }).then((ev) => {

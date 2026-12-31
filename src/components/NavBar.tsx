@@ -1,14 +1,14 @@
 import { useGame } from '../store/game';
 import { useUi } from '../store/ui';
-import { useReview } from '../store/review';
+import { useShortcuts } from '../store/shortcuts';
 import { Icon } from './icons';
-import { jumpMoment } from '../store/keyMoments';
+import { jumpMoment, useMoments } from '../store/keyMoments';
 
 export function NavBar() {
   const game = useGame((s) => s.game)!;
   const index = useGame((s) => s.index);
   const line = useUi((s) => s.sideline);
-  const hasNextKey = useReview((s) => s.review?.moments.some((m) => m.ply > index) ?? false);
+  const hasNextKey = useMoments().some((m) => m.ply > index);
   const { step, goto, flip } = useGame.getState();
   const ui = useUi.getState;
   const n = game.plies.length;
@@ -20,7 +20,7 @@ export function NavBar() {
   const back = `${btn} enabled:hover:[&_svg]:-translate-x-0.5`;
   const forward = `${btn} enabled:hover:[&_svg]:translate-x-0.5`;
   return (
-    <div className="mt-2 flex items-center gap-1 short:mt-1" role="toolbar" aria-label="Move navigation">
+    <div className="mt-2 flex items-center gap-1 short:mt-1" role="toolbar" aria-label="Move navigation" onClickCapture={() => useShortcuts.getState().stopAutoplay()}>
       <button type="button" className={back} onClick={() => (ui().exitLine(), goto(0))} disabled={atStart} aria-label="First move" title="First (Home)">
         <Icon name="first" />
       </button>

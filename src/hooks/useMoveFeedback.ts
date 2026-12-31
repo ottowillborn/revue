@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getLiveEngine } from '../engine/instance';
 import type { PositionEval } from '../engine/types';
-import { lineGame, moveFeedback, type MoveFeedback } from '../lib/review/feedback';
+import { lineGame, tryFeedback, type MoveFeedback } from '../lib/review/feedback';
 import { useAnalysis } from '../store/analysis';
 import { useReview } from '../store/review';
 
@@ -46,7 +46,7 @@ export function useMoveFeedback(tried: Tried | null): FeedbackState | null {
       const prev = line.plies.at(-2);
       const state: FeedbackState =
         before && after
-          ? { status: 'ready', feedback: await moveFeedback(line, before, after, book, prev && evals.current.get(at(prev.before))) }
+          ? { status: 'ready', feedback: tryFeedback(line, before, after, book, prev && evals.current.get(at(prev.before))) }
           : { status: 'failed' };
       if (alive) setResult({ key: line.key, state });
     })();

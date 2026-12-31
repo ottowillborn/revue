@@ -51,6 +51,8 @@ export interface Review {
   keyMoments: number[];
   /** The 3–5 plies where the game turned (empty until every move is reviewed). */
   moments: KeyMoment[];
+  /** The evaluations it was built from, by position index. */
+  evals?: readonly (PositionEval | undefined)[];
 }
 
 
@@ -173,8 +175,11 @@ export function buildReview(
   const moves: (MoveReview | undefined)[] = game.plies.map((_, i) => {
     const before = evals[i];
     const after = evals[i + 1];
-    if (!before || !after) return undefined;
     const prevBefore = i > 0 ? evals[i - 1] : undefined;
+    if (!before || !after) return undefined;
+    // Positions finish out of order. Whether a move is a miss or a great reply
+    // depends on the move before it, so wait for that one: a label never changes once shown.
+    if (i > 0 && !prevBefore) return undefined;
     const hit = memo?.get(i);
     if (hit && hit.prevBefore === prevBefore && hit.before === before && hit.after === after && hit.inBook === bookFlags[i]) {
       return hit.review;
@@ -197,5 +202,5 @@ export function buildReview(
 
   const keyMoments = moves.filter((m): m is MoveReview => !!m && KEY_LABELS.has(m.label)).map((m) => m.ply);
   const moments = complete ? findKeyMoments(moves) : [];
-  return { moves, whiteWins, accuracy, counts, opening, complete, keyMoments, moments };
+  return { moves, whiteWins, accuracy, counts, opening, complete, keyMoments, moments, evals };
 }

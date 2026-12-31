@@ -8,7 +8,7 @@ import { useAnalysis } from '../store/analysis';
 import { currentPly, useRetry } from '../store/retry';
 import { legalDests } from '../lib/chessutil';
 import { formatScore } from '../engine/score';
-import { LABEL_CONFIG } from '../lib/review/config';
+import { explainAt } from '../lib/review/explain';
 import { BoardArea } from './BoardArea';
 import { LABEL_META, LabelIcon, badgeSvg } from './labels';
 import { Loading } from './Eye';
@@ -153,6 +153,7 @@ export function RetryPanel() {
                 </p>
               </div>
               <StatusLine />
+              {(r.status === 'correct' || r.status === 'revealed') && <Lesson index={plyNo! - 1} />}
               <div className="mt-3 flex flex-wrap gap-2">
                 {(r.status === 'thinking' || r.status === 'wrong') && (
                   <>
@@ -186,6 +187,28 @@ export function RetryPanel() {
   );
 }
 
+/** After solving (or giving up): what was wrong with the game move and what the better one does. */
+function Lesson({ index }: { index: number }) {
+  const game = useGame((s) => s.game)!;
+  const review = useReview((s) => s.review);
+  const e = useMemo(() => (review ? explainAt(game, review, index) : null), [game, review, index]);
+  const played = game.plies[index]?.san;
+  if (!e) return null;
+  return (
+    <div className="mt-2 space-y-1 text-sm leading-relaxed text-ink-300">
+      <p>
+        In the game, <span className="font-mono">{played}</span>: <span className="text-ink-100">{e.text}</span>
+      </p>
+      {e.better?.does && (
+        <p>
+          <span className="font-mono">{e.better.san}</span> {e.better.does}.
+        </p>
+      )}
+      {e.takeaway && <p>{e.takeaway}</p>}
+    </div>
+  );
+}
+
 function StatusLine() {
   const r = useRetry();
   const review = useReview((s) => s.review);
@@ -211,14 +234,14 @@ function StatusLine() {
       return (
         <p className="mt-2 text-sm text-emerald-300">
           <span className="font-mono">{a?.san}</span> works.{' '}
-          {a?.loss === 0 ? 'That’s the engine’s first choice.' : `It gives up only ${a!.loss!.toFixed(1)} points of win chance.`}
+          {a?.loss === 0 ? 'That’s the engine’s first choice.' : 'It’s about as good as the best move.'}
         </p>
       );
     case 'wrong':
       return (
         <p className="mt-2 text-sm text-rose-300">
-          <span className="font-mono">{a?.san}</span> still costs {a?.loss?.toFixed(1)} points of win chance (needs under{' '}
-          {LABEL_CONFIG.retryAcceptLoss}). Try again.
+          <span className="font-mono">{a?.san}</span> isn’t it. Try again.
+          {a?.why && <span className="mt-1 block text-ink-300">{a.why}</span>}
         </p>
       );
     case 'revealed':

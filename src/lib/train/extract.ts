@@ -4,6 +4,8 @@ import type { RecentGame } from '../chesscom';
 import type { Review } from '../review/review';
 import type { Label } from '../review/config';
 import { LABEL_CONFIG } from '../review/config';
+import { causeOf } from '../review/causes';
+import { explainAt } from '../review/explain';
 import { bookKey, type OpeningBook } from '../review/book';
 import { openingFamily, openingFromHeaders } from '../stats';
 import { newSchedule } from './schedule';
@@ -41,6 +43,8 @@ export function extractPuzzles(info: RecentGame, username: string, game: Game, r
     const ply = game.plies[i]!;
     const line = (m.bestLine.length ? m.bestLine : [m.best]).slice(0, LINE_MOVES);
     const prev = game.plies[i - 1];
+    const why = explainAt(game, review, i);
+    const cause = why && causeOf(why.kind);
     out.push({
       id: `p:${info.id}:${ply.ply}`,
       kind: 'puzzle',
@@ -54,6 +58,7 @@ export function extractPuzzles(info: RecentGame, username: string, game: Game, r
       line,
       accept: [m.best.uci],
       label: m.label,
+      ...(cause ? { cause } : {}),
       meta,
       createdAt: now,
       srs: newSchedule(now),

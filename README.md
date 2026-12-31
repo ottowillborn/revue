@@ -63,20 +63,25 @@ the WASM by name). No other Stockfish build is shipped.
 - **Review:** the board is usable immediately; the graph and labels fill in as
   positions finish. The eval bar, badges on the destination square, best-move
   arrow, graph (hover to preview, click to jump), labelled move list, **Debrief**
-  panel (explanation and a playable engine line) and **Findings** (accuracy,
-  label counts, opening).
+  panel (what went wrong, the better move, one takeaway, and buttons that play
+  either line on the board with arrows; win chances and full lines are under
+  **Details**) and **Findings** (accuracy, label counts, opening). A label is
+  shown only once it is final; tap it for what it means.
 - **Ready before you open it:** once the games on screen have their quick pass,
   the queue runs the full review at your engine settings from the top of the
   list down (only while the tab is visible; games you scroll to get their quick
   pass first), so a game marked *reviewed* opens instantly. Filtering or sorting
   by accuracy runs every quick pass first. Turn it off in Engine
   settings. Bad moves are explained by rule-checked motifs (hanging piece,
-  fork, pin, back-rank mate, material lost or missed, lost endgame), and
-  **Key moments** lists the 3–5 plies where the game turned (rings on the
-  graph; K / Shift+K to jump).
-- **Retry mistakes:** choose a side; for each of its inaccuracies, mistakes and
+  fork, pin, back-rank mate, material or a pawn lost or missed, a piece chased,
+  castling given up, lost endgame); when none applies, the review says so.
+  **Key moments** opens with your three biggest mistakes at most and one move
+  done well (rings on the graph; K / Shift+K to jump), with your opponent's a
+  click away. Your side is known for listed games, and for pasted ones when your
+  username is in the PGN.
+- **Retry mistakes:** starts on your side (or choose); for each of its inaccuracies, mistakes and
   blunders you get the position before the move. Your move is checked live and
-  accepted if it loses less than 5 win-percentage points. Hint (highlights the
+  accepted if it loses less than 5 win-percentage points; a wrong try says why. Hint (highlights the
   piece), Show answer, Next mistake.
 - **Train:** each listed game's quick pass (and a finished full review) turns
   the listed player's mistakes, misses and blunders into puzzles, and their
@@ -85,6 +90,9 @@ the WASM by name). No other Stockfish build is shipped.
   solution; the line then plays on. Leitner spaced repetition: wrong comes back
   tomorrow, right in 1, 3, 7, then 21 days; sessions of up to 10 due items.
   Kept in this browser's IndexedDB (`revue-train`), with or without an account.
+  Each puzzle records what went wrong; a kind of mistake found in three or more
+  games is listed under **Mistakes you repeat** with a session of just those, and
+  the most frequent one heads "What you keep doing" on the dashboard.
 - **Learn an opening:** under Train, or from the dashboard's Openings table.
   Pick any of the named openings and a side; each new line is shown move by
   move, then you play it from memory while the app answers. Lines come back on
@@ -216,9 +224,9 @@ src/
   best line was worth ≥ 54.
 - **Explanations** come from templates that state only facts checked in code:
   missed mate, allowed mate, hanging piece (SEE), material lost along the engine
-  line (measured at a quiet point), fork, and missed better move, with the
-  engine line and win% as a fallback. They sit behind the `Explainer` interface
-  (`src/lib/review/explain.ts`), so an LLM-backed version can be added later.
+  line (measured at a quiet point, and still lost after any recapture), fork and
+  so on (`src/lib/review/explain.ts`). What the better move does comes from
+  `purpose.ts`; takeaways and the kinds counted across games from `causes.ts`.
 - **Board.** chessground is created once and updated with `api.set()`.
   Auto-repeated keys disable piece animation, so holding an arrow key never
   queues animations.

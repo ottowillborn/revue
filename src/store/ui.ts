@@ -19,6 +19,10 @@ export interface Sideline {
   source: 'engine' | 'explore';
   /** What the line is about, for the coach panel. */
   title: string;
+  /** The point being shown, in words. */
+  note?: string;
+  /** `punish`: the opponent's reply to a mistake. `better`: what should have been played. */
+  shows?: 'punish' | 'better';
 }
 
 interface UiState {

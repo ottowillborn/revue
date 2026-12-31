@@ -1,6 +1,7 @@
 import type { Game, Side } from '../lib/types';
 import { playClip, preloadClips, stopClips } from '../lib/sound';
-import { useGame, type Orientation } from './game';
+import { useGame } from './game';
+import { playerSide } from './player';
 import { usePrefs } from './prefs';
 import { useUi } from './ui';
 
@@ -14,7 +15,6 @@ export function endingFor(game: Pick<Game, 'result'>, player: Side): 'win' | 'lo
   return (game.result === '1-0') === (player === 'w') ? 'win' : 'loss';
 }
 
-const side = (o: Orientation): Side => (o === 'white' ? 'w' : 'b');
 const memes = () => usePrefs.getState().sound && usePrefs.getState().memeSounds;
 
 // Stepping onto the game's last move plays its ending; going anywhere else cuts it off.
@@ -25,7 +25,7 @@ useGame.subscribe((s, p) => {
   if (s.game !== p.game) return preloadClips();
   const last = s.game.plies.length;
   if (!s.animate || s.index !== last || p.index !== last - 1) return;
-  const ending = endingFor(s.game, side(s.player ?? s.orientation));
+  const ending = endingFor(s.game, playerSide() ?? (s.orientation === 'white' ? 'w' : 'b'));
   if (ending) playClip(ending, s.game.plies[last - 1]!.san.endsWith('#') ? AFTER_MATE : AFTER_MOVE);
 });
 

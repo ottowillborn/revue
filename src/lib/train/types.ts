@@ -1,5 +1,6 @@
 import type { Side } from '../types';
 import type { Label } from '../review/config';
+import type { Cause } from '../review/causes';
 
 export type TrainKind = 'puzzle' | 'opening';
 
@@ -59,6 +60,8 @@ export interface TrainItem {
   accept: string[];
   /** The played move's label in the game. */
   label: Label;
+  /** What went wrong, when the rules can name it (puzzles only; missing on items saved before it existed). */
+  cause?: Cause;
   /** Opening drill: why it is a drill item. */
   reason?: 'left-book' | 'lost-ground';
   meta: TrainMeta;

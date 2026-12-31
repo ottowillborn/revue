@@ -12,6 +12,8 @@ interface ShortcutState {
   setHelp: (open: boolean) => void;
   toggleAutoplay: () => void;
   stopAutoplay: () => void;
+  /** Plays the open side line by itself, after a moment to see its first arrow. */
+  playLine: () => void;
 }
 
 export const AUTOPLAY_MS = 1100;
@@ -56,6 +58,14 @@ export const useShortcuts = create<ShortcutState>((set, get) => ({
       if (!tick()) get().stopAutoplay();
     }, AUTOPLAY_MS);
   },
+  playLine() {
+    if (!useUi.getState().sideline) return;
+    clearTimer();
+    set({ autoplay: true });
+    timer = setInterval(() => {
+      if (!tick()) get().stopAutoplay();
+    }, AUTOPLAY_MS);
+  },
   stopAutoplay() {
     clearTimer();
     if (get().autoplay) set({ autoplay: false });
@@ -68,6 +78,10 @@ useGame.subscribe((s, p) => {
     useShortcuts.getState().stopAutoplay();
     useShortcuts.getState().setHelp(false);
   }
+});
+// Leaving a side line stops it too, so the game doesn't start playing by itself.
+useUi.subscribe((s, p) => {
+  if (p.sideline && !s.sideline) useShortcuts.getState().stopAutoplay();
 });
 useRetry.subscribe((s) => {
   if (s.active) useShortcuts.getState().stopAutoplay();

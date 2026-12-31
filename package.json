@@ -1,6 +1,6 @@
 {
   "name": "revue",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "description": "Local-first chess game review with in-browser Stockfish",
   "scripts": {
     "copy-engine": "node scripts/copy-engine.mjs",

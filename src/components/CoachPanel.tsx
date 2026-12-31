@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useGame } from '../store/game';
 import { useAnalysis } from '../store/analysis';
@@ -7,7 +7,8 @@ import { lineFen, useUi, type Sideline } from '../store/ui';
 import { useLiveResult } from '../hooks/useLiveEval';
 import { formatScore } from '../engine/score';
 import { useDisplayed } from '../hooks/useDisplayed';
-import { defaultExplainer, type Explanation } from '../lib/review/explain';
+import { explainAt, type Explanation } from '../lib/review/explain';
+import { useShortcuts } from '../store/shortcuts';
 import { uciLineToSan } from '../lib/chessutil';
 import { LABEL_META, LabelIcon, VERDICT } from './labels';
 import { SPRING } from './motion';
@@ -19,31 +20,17 @@ const pct = (x: number) => `${Math.round(x)}%`;
 export function CoachPanel() {
   const game = useGame((s) => s.game)!;
   const review = useReview((s) => s.review);
-  const evals = useAnalysis((s) => s.evals);
   const line = useUi((s) => s.sideline);
   const animateOk = useGame((s) => s.animate);
   const d = useDisplayed();
-  const [explanation, setExplanation] = useState<Explanation | null>(null);
+  // Kept here so they stay as you left them from move to move.
+  const [details, setDetails] = useState(false);
+  const [meaning, setMeaning] = useState(false);
 
   const i = d.gameIndex;
   const ply = d.ply;
   const move = d.move;
-  const before = i !== null && i > 0 ? evals[i - 1] : undefined;
-  const after = i !== null ? evals[i] : undefined;
-
-  useEffect(() => {
-    if (!ply || !move || !before || !after) {
-      setExplanation(null);
-      return;
-    }
-    let alive = true;
-    const r = defaultExplainer.explain({ ply, review: move, before, after, opening: review?.opening });
-    if (r instanceof Promise) void r.then((e) => alive && setExplanation(e));
-    else setExplanation(r);
-    return () => {
-      alive = false;
-    };
-  }, [ply, move, before, after, review?.opening]);
+  const explanation = useMemo(() => (review && i ? explainAt(game, review, i - 1) : null), [review, game, i]);
 
   const key = line ? 'line' : `ply-${i}-${move ? 'r' : 'p'}`;
 
@@ -75,20 +62,55 @@ export function CoachPanel() {
                     {ply.moveNumber}
                     {ply.color === 'w' ? '.' : '…'} {ply.san}
                   </span>{' '}
-                  <span style={{ color: LABEL_META[move.label].color }}>{VERDICT[move.label]}</span>
+                  <button
+                    type="button"
+                    onClick={() => setMeaning((m) => !m)}
+                    aria-expanded={meaning}
+                    title={LABEL_META[move.label].means}
+                    className="underline decoration-dotted decoration-1 underline-offset-4 pointer-coarse:py-1.5"
+                    style={{ color: LABEL_META[move.label].color }}
+                  >
+                    {VERDICT[move.label]}
+                  </button>
                 </h2>
               </div>
-              {explanation && <p className="mt-2 text-sm leading-relaxed text-ink-100">{explanation.text}</p>}
-              <p className="mt-1.5 text-xs text-ink-400 tabular">
-                {ply.color === 'w' ? game.white : game.black}: win chance {pct(move.winBefore)} → {pct(move.winAfter)}
-              </p>
-              {explanation?.line && explanation.line.length > 0 && explanation.lineFrom && (
-                <PlayableLine
-                  fromFen={explanation.lineFrom}
+              {meaning && (
+                <p className="mt-1.5 text-xs text-ink-400">
+                  {LABEL_META[move.label].name}: {LABEL_META[move.label].means}
+                </p>
+              )}
+              {explanation && (
+                <Reason
+                  explanation={explanation}
                   baseIndex={explanation.lineFrom === ply.before ? i! - 1 : i!}
-                  moves={explanation.line.slice(0, 8)}
                   title={explanation.lineFrom === ply.before ? `Instead of ${ply.san}` : `After ${ply.san}`}
+                  shows={explanation.lineFrom === ply.before ? 'better' : 'punish'}
+                  bestLine={move.playedBest ? [] : move.bestLine}
+                  beforeFen={ply.before}
+                  beforeIndex={i! - 1}
+                  played={ply.san}
                 />
+              )}
+              <button
+                type="button"
+                onClick={() => setDetails((o) => !o)}
+                aria-expanded={details}
+                className="mt-2 text-xs text-ink-400 underline-offset-4 hover:text-ink-100 hover:underline pointer-coarse:py-2.5"
+              >
+                {details ? 'Hide details' : 'Details'}
+              </button>
+              {details && (
+                <div className="mt-1 space-y-1.5 text-xs text-ink-400">
+                  <p className="tabular">
+                    {ply.color === 'w' ? game.white : game.black}: win chance {pct(move.winBefore)} → {pct(move.winAfter)}
+                  </p>
+                  {explanation?.lineFrom === ply.after && explanation.line && (
+                    <LineMoves label={`After ${ply.san}`} fromFen={ply.after} baseIndex={i!} moves={explanation.line.slice(0, 8)} title={`After ${ply.san}`} shows="punish" />
+                  )}
+                  {move.bestLine.length > 0 && (
+                    <LineMoves label="Best line" fromFen={ply.before} baseIndex={i! - 1} moves={move.bestLine.slice(0, 8)} title={`Instead of ${ply.san}`} shows="better" />
+                  )}
+                </div>
               )}
             </>
           )}
@@ -109,46 +131,107 @@ function StartView() {
         to the next key moment. <kbd className="rounded bg-ink-700 px-1">?</kbd> lists all shortcuts.
       </p>
       {review?.opening && <p className="mt-1.5 text-ink-400">Opening: {review.opening.name}</p>}
-      {status === 'running' && <p className="mt-1.5 text-ink-400">The engine is still working; labels fill in as it goes.</p>}
+      {status === 'running' && <p className="mt-1.5 text-ink-400">The engine is still working; each label appears once it’s final.</p>}
     </div>
   );
 }
 
-function PlayableLine({ fromFen, baseIndex, moves, title }: { fromFen: string; baseIndex: number; moves: { san: string; uci: string }[]; title: string }) {
-  const startLine = useUi((s) => s.startLine);
-  const full = uciLineToSan(fromFen, moves.map((m) => m.uci));
-  const open = (cursor: number) =>
-    startLine({ baseIndex, startFen: fromFen, moves: full.map(({ san, uci, after }) => ({ san, uci, after })), source: 'engine', title }, cursor);
-  const parts = fromFen.split(' ');
+type Moves = { san: string; uci: string }[];
+
+function openLine(o: { fromFen: string; baseIndex: number; moves: Moves; title: string; shows: 'punish' | 'better'; note?: string }, cursor: number) {
+  const full = uciLineToSan(o.fromFen, o.moves.map((m) => m.uci));
+  useUi.getState().startLine(
+    {
+      baseIndex: o.baseIndex,
+      startFen: o.fromFen,
+      moves: full.map(({ san, uci, after }) => ({ san, uci, after })),
+      source: 'engine',
+      title: o.title,
+      shows: o.shows,
+      note: o.note,
+    },
+    cursor,
+  );
+}
+
+/** What went wrong, what was better, one thing to remember, and buttons that show both on the board. */
+function Reason(props: {
+  explanation: Explanation;
+  baseIndex: number;
+  title: string;
+  shows: 'punish' | 'better';
+  bestLine: Moves;
+  beforeFen: string;
+  beforeIndex: number;
+  played: string;
+}) {
+  const { explanation: e, baseIndex, title, shows, bestLine, beforeFen, beforeIndex, played } = props;
+  const play = (o: Parameters<typeof openLine>[0]) => {
+    openLine(o, 0);
+    useShortcuts.getState().playLine();
+  };
+  const btn =
+    'flex items-center gap-1 rounded-md bg-ink-700 px-2 py-1 text-xs pointer-coarse:px-3 pointer-coarse:py-2 font-medium text-ink-100 hover:bg-ink-600';
+  const better = e.better ? `${e.better.san} was better${e.better.does ? `: it ${e.better.does}` : ''}.` : null;
+  return (
+    <>
+      <p className="mt-2 text-sm leading-relaxed text-ink-100">{e.text}</p>
+      {better && <p className="mt-1 text-sm leading-relaxed text-ink-300">{better}</p>}
+      {e.takeaway && (
+        <p className="mt-2 flex gap-1.5 text-sm leading-relaxed text-ink-300">
+          <Icon name="bulb" className="mt-1 h-3.5 w-3.5 shrink-0 text-ember" />
+          <span>{e.takeaway}</span>
+        </p>
+      )}
+      <div className="mt-2.5 flex flex-wrap gap-1.5 empty:hidden">
+        {e.line && e.line.length > 0 && e.lineFrom && (
+          <button
+            type="button"
+            className={btn}
+            onClick={() => play({ fromFen: e.lineFrom!, baseIndex, moves: e.line!.slice(0, e.plies ?? 6), title, shows, note: e.text })}
+          >
+            <Icon name="play" className="h-3 w-3" /> {shows === 'punish' ? 'Show what happens' : 'Show the better line'}
+          </button>
+        )}
+        {shows === 'punish' && better && bestLine.length > 0 && (
+          <button
+            type="button"
+            className={btn}
+            onClick={() =>
+              play({ fromFen: beforeFen, baseIndex: beforeIndex, moves: bestLine.slice(0, 5), title: `Instead of ${played}`, shows: 'better', note: better })
+            }
+          >
+            <Icon name="play" className="h-3 w-3" /> Show the better move
+          </button>
+        )}
+      </div>
+    </>
+  );
+}
+
+/** A line's moves as buttons that open it on the board. */
+function LineMoves({ label, ...o }: { label: string; fromFen: string; baseIndex: number; moves: Moves; title: string; shows: 'punish' | 'better' }) {
+  const parts = o.fromFen.split(' ');
   let num = Number(parts[5]);
   let white = parts[1] === 'w';
   return (
-    <div className="mt-2.5">
-      <div className="flex flex-wrap items-center gap-1">
-        <button
-          type="button"
-          onClick={() => open(1)}
-          className="mr-1 flex items-center gap-1 rounded-md bg-ink-700 px-2 py-1 text-xs pointer-coarse:px-3 pointer-coarse:py-2 font-medium text-ink-100 hover:bg-ink-600"
-          title="Step through this line on the board"
-        >
-          <Icon name="play" className="h-3 w-3" /> Play line
-        </button>
-        {full.map((m, k) => {
-          const label = white ? `${num}.${m.san}` : k === 0 ? `${num}…${m.san}` : m.san;
-          if (!white) num++;
-          white = !white;
-          return (
-            <button
-              key={k}
-              type="button"
-              onClick={() => open(k + 1)}
-              className="hidden rounded px-1.5 py-0.5 font-mono text-xs text-ink-300 hover:bg-ink-800 hover:text-ink-100 wide:inline-block"
-            >
-              {label}
-            </button>
-          );
-        })}
-      </div>
+    <div className="flex flex-wrap items-center gap-x-0.5">
+      <span className="mr-1">{label}</span>
+      {o.moves.map((m, k) => {
+        const text = white ? `${num}.${m.san}` : k === 0 ? `${num}…${m.san}` : m.san;
+        if (!white) num++;
+        white = !white;
+        return (
+          <button
+            key={k}
+            type="button"
+            onClick={() => openLine(o, k + 1)}
+            className="rounded px-1 py-0.5 font-mono text-ink-300 hover:bg-ink-800 hover:text-ink-100 pointer-coarse:px-2 pointer-coarse:py-2"
+          >
+            {text}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -176,6 +259,7 @@ function LineView({ line: snapshot }: { line: Sideline }) {
           <Icon name="back" className="h-3.5 w-3.5" /> Back to game
         </button>
       </div>
+      {line.note && line.source === 'engine' && <p className="mt-2 text-sm leading-relaxed text-ink-100">{line.note}</p>}
       <div className="mt-2 flex flex-wrap gap-1">
         {line.moves.map((m, k) => {
           const label = white ? `${num}.${m.san}` : k === 0 ? `${num}…${m.san}` : m.san;
@@ -185,7 +269,10 @@ function LineView({ line: snapshot }: { line: Sideline }) {
             <button
               key={k}
               type="button"
-              onClick={() => setCursor(k + 1)}
+              onClick={() => {
+                useShortcuts.getState().stopAutoplay();
+                setCursor(k + 1);
+              }}
               className={`rounded px-1.5 py-0.5 font-mono text-xs pointer-coarse:px-2.5 pointer-coarse:py-2 ${k + 1 === line.cursor ? 'bg-ink-600 text-ink-100' : 'text-ink-300 hover:bg-ink-800'}`}
             >
               {label}

@@ -1,3 +1,4 @@
+import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { parsePgn } from '../lib/pgn';
 import { playClip, stopClips } from '../lib/sound';
@@ -12,7 +13,7 @@ const mated = parsePgn('[Result "0-1"]\n\n1. f3 e5 2. g4 Qh4# 0-1');
 
 /** Opens the game and steps through it. */
 function play(game: ReturnType<typeof parsePgn>, orientation: 'white' | 'black') {
-  useGame.getState().openGame(game, orientation);
+  useGame.getState().openGame(game, orientation, orientation === 'white' ? 'w' : 'b');
   for (const _ of game.plies) useGame.getState().step(1);
 }
 
@@ -38,7 +39,7 @@ describe('game ending sounds', () => {
   });
 
   it('go by who the player is, not by a flipped board', () => {
-    useGame.getState().openGame(resigned('1-0'), 'white');
+    useGame.getState().openGame(resigned('1-0'), 'white', 'w');
     useGame.getState().flip();
     for (let i = 0; i < 3; i++) useGame.getState().step(1);
     expect(playClip).toHaveBeenCalledWith('win', 0.4);
@@ -56,7 +57,7 @@ describe('game ending sounds', () => {
 
   it('stay silent for draws, jumps to the end, and with either setting off', () => {
     play(resigned('1/2-1/2'), 'white');
-    useGame.getState().openGame(resigned('1-0'), 'white');
+    useGame.getState().openGame(resigned('1-0'), 'white', 'w');
     useGame.getState().goto(3);
     usePrefs.setState({ memeSounds: false });
     play(resigned('1-0'), 'white');
