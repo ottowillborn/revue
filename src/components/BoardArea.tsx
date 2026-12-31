@@ -7,6 +7,7 @@ import { useUi } from '../store/ui';
 import { useDisplayed } from '../hooks/useDisplayed';
 import { useLiveEval } from '../hooks/useLiveEval';
 import { inCheck, turnOf } from '../lib/chessutil';
+import { materialLead, takenPieces } from '../lib/captured';
 import { scoreToCp, formatScore } from '../engine/score';
 import { winPercent } from '../lib/review/win';
 import { Chessboard } from './Chessboard';
@@ -86,12 +87,21 @@ export function BoardArea({ override, dests, onMove }: Props) {
   const top = orientation === 'white' ? 'b' : 'w';
   const bottom = orientation === 'white' ? 'w' : 'b';
   const turn = turnOf(fen) === 'white' ? 'w' : 'b';
-  const clockIndex = d.gameIndex ?? useGame.getState().index;
+  const index = useGame((s) => s.index);
+  const clockIndex = d.gameIndex ?? index;
+  const overrideFen = override?.fen;
+  const taken = useMemo(() => {
+    // Retry shows the game position or one move from it.
+    if (overrideFen !== undefined) return takenPieces(game, index, [overrideFen]);
+    if (line) return takenPieces(game, line.baseIndex, line.moves.slice(0, line.cursor).map((m) => m.after));
+    return takenPieces(game, clockIndex);
+  }, [game, index, overrideFen, line, clockIndex]);
+  const lead = useMemo(() => materialLead(fen), [fen]);
 
   return (
     <div className="w-full">
       <div className="pl-[26px] sm:pl-7">
-        <PlayerBar game={game} side={top} index={clockIndex} toMove={turn === top} />
+        <PlayerBar game={game} side={top} index={clockIndex} toMove={turn === top} taken={taken[top]} lead={top === 'w' ? lead : -lead} />
       </div>
       <div className="flex gap-1.5 sm:gap-2">
         <EvalBar whiteWin={whiteWin} text={ev ? formatScore(ev.score) : null} orientation={orientation} pending={pending} />
@@ -113,7 +123,7 @@ export function BoardArea({ override, dests, onMove }: Props) {
         </div>
       </div>
       <div className="pl-[26px] sm:pl-7">
-        <PlayerBar game={game} side={bottom} index={clockIndex} toMove={turn === bottom} />
+        <PlayerBar game={game} side={bottom} index={clockIndex} toMove={turn === bottom} taken={taken[bottom]} lead={bottom === 'w' ? lead : -lead} />
       </div>
     </div>
   );

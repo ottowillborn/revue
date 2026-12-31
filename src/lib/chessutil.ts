@@ -20,6 +20,34 @@ export function legalDests(fen: string): Dests {
   return dests;
 }
 
+/** King from/to of each castling move, with the rook it castles with. */
+const CASTLES: readonly (readonly [king: Key, to: Key, rook: Key])[] = [
+  ['e1', 'g1', 'h1'],
+  ['e1', 'c1', 'a1'],
+  ['e8', 'g8', 'h8'],
+  ['e8', 'c8', 'a8'],
+];
+
+const isKing = (fen: string, sq: Key) => new Chess(fen).get(sq as Square)?.type === 'k';
+
+/** Adds the rook's square as a destination wherever the king can castle. */
+export function withRookCastling(fen: string, dests: Dests): Dests {
+  const out: Dests = new Map(dests);
+  for (const [king, to, rook] of CASTLES) {
+    if (dests.get(king)?.includes(to) && isKing(fen, king)) out.set(king, [...out.get(king)!, rook]);
+  }
+  return out;
+}
+
+/** Where a move really goes: a king put on its own rook castles. */
+export function castlingDest(fen: string, orig: Key, dest: Key): Key {
+  const c = CASTLES.find(([king, , rook]) => king === orig && rook === dest);
+  if (!c || !isKing(fen, orig)) return dest;
+  const chess = new Chess(fen);
+  const rook = chess.get(dest as Square);
+  return rook?.type === 'r' && rook.color === chess.get(orig as Square)?.color ? c[1] : dest;
+}
+
 export interface PlayedMove {
   san: string;
   uci: string;

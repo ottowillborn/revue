@@ -246,6 +246,35 @@ cg-board square:is(.move-dest, .selected, .check, .pm-hint) {
   }
 }
 
+/* Captured pieces in the player bars: small, overlapping within a kind. */
+.cg-wrap.captured {
+  display: flex;
+}
+.cg-wrap.captured piece {
+  position: static;
+  width: 20px;
+  height: 20px;
+  margin-left: -13px;
+  will-change: auto;
+}
+.cg-wrap.captured piece.next-kind {
+  margin-left: -5px;
+}
+.cg-wrap.captured piece:first-child {
+  margin-left: 0;
+}
+@media (max-width: 479px) {
+  .cg-wrap.captured piece {
+    width: 17px;
+    height: 17px;
+    margin-left: -13px;
+  }
+}
+/* Black pieces are lifted to grey to show on the dark page. */
+.cg-wrap.captured piece.black {
+  filter: invert(0.45);
+}
+
 /* Board badges: chessground re-creates the element when the badge changes,
    so the pop-in replays per move and never queues. Spring curve sampled
    into linear(); transform + opacity only. */

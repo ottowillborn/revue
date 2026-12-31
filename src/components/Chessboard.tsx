@@ -4,6 +4,7 @@ import type { Api } from '@lichess-org/chessground/api';
 import type { Config } from '@lichess-org/chessground/config';
 import type { DrawBrushes, DrawShape } from '@lichess-org/chessground/draw';
 import type { Color, Dests, Key } from '@lichess-org/chessground/types';
+import { castlingDest, withRookCastling } from '../lib/chessutil';
 import { playSound, soundFor } from '../lib/sound';
 import { usePrefs } from '../store/prefs';
 
@@ -39,6 +40,8 @@ export function Chessboard(props: ChessboardProps) {
   // Latest callback without re-running effects.
   const onMove = useRef(props.onMove);
   onMove.current = props.onMove;
+  const fen = useRef(props.fen);
+  fen.current = props.fen;
 
   useEffect(() => {
     if (!el.current) return;
@@ -63,7 +66,7 @@ export function Chessboard(props: ChessboardProps) {
       movable: {
         free: false,
         showDests: true,
-        events: { after: (o, d) => onMove.current?.(o, d) },
+        events: { after: (o, d) => onMove.current?.(o, castlingDest(fen.current, o, d)) },
       },
       premovable: { enabled: false },
     });
@@ -96,7 +99,7 @@ export function Chessboard(props: ChessboardProps) {
       check: props.check ?? false,
       animation: { enabled: props.animate && !reduce, duration: ANIM_MS },
       movable: props.dests
-        ? { color: props.movableColor ?? props.turnColor, dests: props.dests }
+        ? { color: props.movableColor ?? props.turnColor, dests: withRookCastling(props.fen, props.dests) }
         : { color: undefined, dests: new Map() },
       highlight: { custom: props.highlights ?? new Map() },
     };

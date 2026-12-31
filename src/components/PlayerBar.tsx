@@ -1,4 +1,7 @@
+import { createElement } from 'react';
+import type { PieceSymbol } from 'chess.js';
 import type { Game, Side } from '../lib/types';
+import { NAME } from '../lib/review/board';
 
 export function formatClock(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000));
@@ -19,7 +22,35 @@ export function clockAt(game: Game, side: Side, index: number): number | undefin
   return game.plies.find((p) => p.color === side && p.clockMs !== undefined)?.clockMs;
 }
 
-export function PlayerBar({ game, side, index, toMove }: { game: Game; side: Side; index: number; toMove: boolean }) {
+/** The pieces a side has taken, and its lead in points if it is ahead. */
+function Captured({ side, taken, lead }: { side: Side; taken: PieceSymbol[]; lead: number }) {
+  if (!taken.length && lead <= 0) return null;
+  const color = side === 'w' ? 'black' : 'white';
+  const label = [taken.length ? `Captured: ${taken.map((t) => NAME[t]).join(', ')}` : '', lead > 0 ? `up ${lead} in material` : '']
+    .filter(Boolean)
+    .join('; ');
+  return (
+    <span className="flex shrink-0 items-center" role="img" aria-label={label} title={label}>
+      {/* chessground's piece images are scoped to .cg-wrap. */}
+      <span className="cg-wrap captured">
+        {taken.map((t, i) => createElement('piece', { key: i, className: `${NAME[t]} ${color}${i > 0 && taken[i - 1] !== t ? ' next-kind' : ''}` }))}
+      </span>
+      {lead > 0 && <span className="ml-1 text-xs text-ink-300 tabular">+{lead}</span>}
+    </span>
+  );
+}
+
+interface PlayerBarProps {
+  game: Game;
+  side: Side;
+  index: number;
+  toMove: boolean;
+  taken: PieceSymbol[];
+  /** This side's material minus the other's. */
+  lead: number;
+}
+
+export function PlayerBar({ game, side, index, toMove, taken, lead }: PlayerBarProps) {
   const name = side === 'w' ? game.white : game.black;
   const elo = game.headers[side === 'w' ? 'WhiteElo' : 'BlackElo'];
   const clock = clockAt(game, side, index);
@@ -31,7 +62,8 @@ export function PlayerBar({ game, side, index, toMove }: { game: Game; side: Sid
           aria-hidden="true"
         />
         <span className="truncate font-medium">{name}</span>
-        {elo && elo !== '?' && <span className="shrink-0 text-ink-400 tabular">{elo}</span>}
+        {elo && elo !== '?' && <span className={`shrink-0 text-ink-400 tabular ${taken.length > 6 ? 'max-[479px]:hidden' : ''}`}>{elo}</span>}
+        <Captured side={side} taken={taken} lead={lead} />
       </div>
       {clock !== undefined && (
         <span

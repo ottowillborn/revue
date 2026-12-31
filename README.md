@@ -107,8 +107,11 @@ the WASM by name). No other Stockfish build is shipped.
   earns 0 and moves on. Each puzzle counts once. Results are saved to the
   account; one that can't be sent waits in `localStorage` and is retried, and
   the clock of an unfinished puzzle survives leaving or reloading.
+- **Material:** each player's bar shows the pieces they have taken and, for the
+  side ahead, by how many points, in side lines and retries too.
 - **Explore:** drag any legal move to branch a side line with a live
-  evaluation. **Back to game** (or Esc) returns.
+  evaluation. On every board, the king can also castle by being dropped on its
+  rook, or by clicking the king and then the rook. **Back to game** (or Esc) returns.
 - **Keys** (review screen; `?` lists them): ← → step · Home/End first/last ·
   ↑ ↓ previous/next mistake (the side at the bottom, or either side if it made
   none) · k / Shift+K next/previous key moment · Space auto-play on/off (in
