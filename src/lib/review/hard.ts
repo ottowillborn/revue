@@ -51,7 +51,10 @@ function simplyLoses(ply: Ply, after: PositionEval): boolean {
   const reply = pv[0] ? boardAfter(ply.after, pv[0]) : null;
   if (reply && detectFork(reply.board, reply.to)) return true;
   if (findNewPin(ply.before, ply.after, ply.color, ply.to, reply?.san.includes('x') ? undefined : pv[0])) return true;
-  if (settledAlongLine(ply.after, pv, ply.color, C.hardPlies, ply.before).delta <= -1) return true;
+  for (const plies of [C.hardPlies, C.hardLossPlies]) {
+    const lost = settledAlongLine(ply.after, pv, ply.color, plies, ply.before);
+    if (Math.min(lost.delta, lost.shown) <= -1) return true;
+  }
   const hang = findHanging(ply.after, ply.color, ply.to, ply.captured ? VALUE[ply.captured] : 0, pv[0]);
   return !!hang && captureHolds(ply.after, hang.capture);
 }

@@ -47,4 +47,12 @@ describe('hard to find', () => {
     expect(hard({ ply: hangs, after: evalOf(hangs.after, [line(-400, 'd5e4', 'f3e5')]) })).toBe(false);
     expect(hard({ ply: hangs, after: evalOf(hangs.after, [line(-400, 'h7h6')]) })).toBe(false);
   });
+  it('not when the move played loses material by force, even a few moves in', () => {
+    // From a real game: 18.e6 Bxe6 19.Bxe6 Rxf4 20.Rxf4 loses two points of material.
+    const fen = 'r2q1r1k/ppp2Bpp/7n/4P3/3P1Qb1/2N5/PPP3PP/R4RK1 w - - 1 18';
+    const e6 = plyOf(fen, 'e5e6');
+    const before = evalOf(fen, [line(0, 'f4e4', 'c7c5', 'f7d5', 'g4f5', 'e4e3', 'f5g4'), line(-150, 'g2g3')]);
+    const after = evalOf(e6.after, [line(-400, 'g4e6', 'f7e6', 'f8f4', 'f1f4', 'd8d6', 'f4e4')]);
+    expect(hard({ ply: e6, label: 'blunder', before, after })).toBe(false);
+  });
 });

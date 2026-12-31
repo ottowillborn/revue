@@ -232,8 +232,8 @@ src/
   best line was worth ≥ 54.
 - **Hard to find** (`src/lib/review/hard.ts`) needs all of: the better move is no
   capture, check or promotion, and does nothing checkable within 4 plies; the
-  move played doesn't hang something or run into a mate, fork, pin or
-  material loss that soon; and the second-best line is ≥ 6 points worse. The quick pass has no
+  move played doesn't hang something, run into a mate in 2, a fork or a pin, or
+  lose material within 6 plies; and the second-best line is ≥ 6 points worse. The quick pass has no
   second line, so Train gets the verdict once the background full review is done.
 - **Explanations** come from templates that state only facts checked in code:
   missed mate, allowed mate, hanging piece (SEE), material lost along the engine

@@ -33,8 +33,10 @@ export const LABEL_CONFIG = {
   retryAcceptLoss: 5,
   /** Hard to find: the second-best line is at least this many points worse, so every other move costs something too… */
   hardMinGap: 6,
-  /** …and neither the better move nor the reply to the one played makes its point within this many plies. */
+  /** …the better move makes no point within this many plies… */
   hardPlies: 4,
+  /** …and the move played loses nothing within this many (as far as the explanations look). */
+  hardLossPlies: 6,
   /** Centipawn clamp (mate counts as the clamp). */
   cpCap: 1000,
 } as const;
