@@ -10,7 +10,7 @@ import { useDisplayed } from '../hooks/useDisplayed';
 import { explainAt, type Explanation } from '../lib/review/explain';
 import { useShortcuts } from '../store/shortcuts';
 import { uciLineToSan } from '../lib/chessutil';
-import { LABEL_META, LabelIcon, VERDICT } from './labels';
+import { HARD_MEANS, HardTag, LABEL_META, LabelIcon, VERDICT } from './labels';
 import { SPRING } from './motion';
 import { Icon } from './icons';
 
@@ -74,6 +74,11 @@ export function CoachPanel() {
                   </button>
                 </h2>
               </div>
+              {move.hard && (
+                <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-400">
+                  <HardTag /> {HARD_MEANS}
+                </p>
+              )}
               {meaning && (
                 <p className="mt-1.5 text-xs text-ink-400">
                   {LABEL_META[move.label].name}: {LABEL_META[move.label].means}

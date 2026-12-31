@@ -10,3 +10,6 @@ public/engine
 
 # Parallel agent worktrees
 .claude/worktrees/
+
+# Local notes and test logins (this repo is public)
+CLAUDE.local.md

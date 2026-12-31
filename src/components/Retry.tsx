@@ -10,7 +10,7 @@ import { legalDests } from '../lib/chessutil';
 import { formatScore } from '../engine/score';
 import { explainAt } from '../lib/review/explain';
 import { BoardArea } from './BoardArea';
-import { LABEL_META, LabelIcon, badgeSvg } from './labels';
+import { HardTag, LABEL_META, LabelIcon, badgeSvg } from './labels';
 import { Loading } from './Eye';
 import { Icon } from './icons';
 import { SPRING } from './motion';
@@ -151,6 +151,7 @@ export function RetryPanel() {
                   In the game, <span className="font-mono">{ply.moveNumber}{ply.color === 'w' ? '.' : '…'} {ply.san}</span> was{' '}
                   <span style={{ color: LABEL_META[move.label].color }}>{move.label === 'inaccuracy' ? 'an inaccuracy' : `a ${move.label}`}</span>.
                 </p>
+                {move.hard && <HardTag />}
               </div>
               <StatusLine />
               {(r.status === 'correct' || r.status === 'revealed') && <Lesson index={plyNo! - 1} />}

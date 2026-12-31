@@ -59,6 +59,7 @@ export function extractPuzzles(info: RecentGame, username: string, game: Game, r
       accept: [m.best.uci],
       label: m.label,
       ...(cause ? { cause } : {}),
+      ...(m.hard === undefined ? {} : { hard: m.hard }),
       meta,
       createdAt: now,
       srs: newSchedule(now),
@@ -132,6 +133,8 @@ export function extractOpeningDrill(
           accept: [...new Set(accept)],
           label: m?.label ?? 'inaccuracy',
           reason,
+          // Book moves are learned, not found: only lost ground can be hard.
+          ...(reason === 'lost-ground' && m?.hard !== undefined ? { hard: m.hard } : {}),
           meta: trainMeta(info, game),
           createdAt: now,
           srs: newSchedule(now),
@@ -143,11 +146,18 @@ export function extractOpeningDrill(
   return null;
 }
 
-/** A re-extracted item keeps its schedule and creation time. */
+/**
+ * A re-extracted item keeps its schedule and creation time. A full review's
+ * verdict on how hard it was outlives the quick pass, which runs again on every visit.
+ */
 export function mergeItem(existing: TrainItem | undefined, fresh: TrainItem): TrainItem {
   if (!existing) return fresh;
-  return { ...fresh, createdAt: existing.createdAt, srs: existing.srs };
+  const hard = fresh.hard ?? existing.hard;
+  return { ...fresh, ...(hard === undefined ? {} : { hard }), createdAt: existing.createdAt, srs: existing.srs };
 }
+
+/** Whether the item is offered for training. */
+export const isTrainable = (item: TrainItem) => !item.hard;
 
 /** Whether `uci` (with its promotion piece, if any) solves the item. */
 export function isAccepted(item: TrainItem, uci: string): boolean {

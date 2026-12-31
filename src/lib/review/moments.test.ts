@@ -90,6 +90,18 @@ describe('key moments', () => {
     for (const m of r.moments) expect(['inaccuracy', 'mistake', 'miss', 'blunder']).toContain(r.moves[m.ply - 1]!.label);
   });
 
+  it('hard-to-find moves only fill the space left by findable ones', () => {
+    // Swings of 20, 25, 20 and 12; the biggest was hard to find.
+    const wins = [50, 50, 70, 45, 65, 65, 77];
+    const moves = movesFrom(wins, { 2: 'mistake', 3: 'blunder', 4: 'mistake', 6: 'mistake' });
+    moves[2]!.hard = true;
+    expect(findKeyMoments(moves, { max: 3 }).map((k) => k.ply)).toEqual([2, 4, 6]);
+    // With room to spare it's listed, and says so.
+    const few = movesFrom([50, 50, 50, 25], { 3: 'blunder' });
+    few[2]!.hard = true;
+    expect(findKeyMoments(few)).toMatchObject([{ ply: 3, hard: true }]);
+  });
+
   it('stepMoment walks forward and back', () => {
     const km = [{ ply: 4 }, { ply: 9 }, { ply: 15 }] as KeyMoment[];
     expect(stepMoment(km, 0, 1)).toBe(4);

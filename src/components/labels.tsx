@@ -59,6 +59,18 @@ export const VERDICT: Record<Label, string> = {
   blunder: 'is a blunder',
 };
 
+/** Marks a bad move whose better alternative was hard to see. */
+export function HardTag() {
+  return (
+    <span className="shrink-0 whitespace-nowrap rounded-full bg-ink-700 px-2 py-0.5 text-xs font-medium text-ink-300">
+      Hard to find
+    </span>
+  );
+}
+
+/** What the tag means. */
+export const HARD_MEANS = 'The better move was a quiet one, and its point only shows further on. Don’t worry about missing it.';
+
 /** Round icon chip used in the move list, summary and coach panel. */
 export function LabelIcon({ label, size = 18, title }: { label: Label; size?: number; title?: string }) {
   const m = LABEL_META[label];

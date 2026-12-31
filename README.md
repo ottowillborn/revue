@@ -66,7 +66,10 @@ the WASM by name). No other Stockfish build is shipped.
   panel (what went wrong, the better move, one takeaway, and buttons that play
   either line on the board with arrows; win chances and full lines are under
   **Details**) and **Findings** (accuracy, label counts, opening). A label is
-  shown only once it is final; tap it for what it means.
+  shown only once it is final; tap it for what it means. A bad move whose better
+  alternative was a quiet one with no point in sight is tagged **Hard to find**:
+  the label and accuracy stay, but it is left out of Train and only fills spare
+  room in Key moments.
 - **Ready before you open it:** once the games on screen have their quick pass,
   the queue runs the full review at your engine settings from the top of the
   list down (only while the tab is visible; games you scroll to get their quick
@@ -227,6 +230,11 @@ src/
   second-best ≥ 13 points worse and is not a simple recapture. A Miss is a
   move losing ≥ 6 points right after the opponent lost ≥ 10, when the mover's
   best line was worth ≥ 54.
+- **Hard to find** (`src/lib/review/hard.ts`) needs all of: the better move is no
+  capture, check or promotion, and does nothing checkable within 4 plies; the
+  move played doesn't hang something or run into a mate, fork, pin or
+  material loss that soon; and the second-best line is ≥ 6 points worse. The quick pass has no
+  second line, so Train gets the verdict once the background full review is done.
 - **Explanations** come from templates that state only facts checked in code:
   missed mate, allowed mate, hanging piece (SEE), material lost along the engine
   line (measured at a quiet point, and still lost after any recapture), fork and

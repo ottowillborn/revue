@@ -404,7 +404,7 @@ function analyzeEntry(entry: RecentEntry, my: number): Promise<void> {
   });
 }
 
-/** The full review at the user's settings; only its cache entry and progress are kept here. */
+/** The full review at the user's settings: cached for opening the game, and fed to Train. */
 function reviewEntry(entry: RecentEntry, my: number): Promise<void> {
   const id = entry.info.id;
   return new Promise((resolve) => {
@@ -421,7 +421,12 @@ function reviewEntry(entry: RecentEntry, my: number): Promise<void> {
         patch(id, { fullDone: seen.size });
       },
       onDone(evals) {
-        if (my === token) patch(id, { full: 'done', fullDone: evals.length });
+        if (my === token) {
+          patch(id, { full: 'done', fullDone: evals.length });
+          // Train learns from the second line which answers were hard to find.
+          const username = useRecent.getState().listedFor;
+          if (username) gameReviewed(entry.info, username, entry.game!, buildReview(entry.game!, evals, EMPTY_BOOK));
+        }
         finish();
       },
       onError() {

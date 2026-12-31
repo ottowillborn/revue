@@ -14,6 +14,8 @@ export interface KeyMoment {
   label: Label;
   /** Win% the mover gave up (for a missed win: what the best move would have kept). */
   swing: number;
+  /** The better move was hard to see. */
+  hard?: boolean;
 }
 
 const BAD: ReadonlySet<Label> = new Set<Label>(['inaccuracy', 'mistake', 'miss', 'blunder']);
@@ -55,7 +57,7 @@ export function findKeyMoments(
     if (!BAD.has(m.label) || m.winBefore < cfg.decisiveBefore || m.winAfter > cfg.decisiveAfter) continue;
     // Every later position, from the mover's side.
     const recovers = all.slice(i + 1).some((n) => (n.color === m.color ? n.winAfter : 100 - n.winAfter) > 50);
-    if (!recovers) decisive = { ply: m.ply, kind: 'decisive', label: m.label, swing: m.loss };
+    if (!recovers) decisive = { ply: m.ply, kind: 'decisive', label: m.label, swing: m.loss, ...(m.hard && { hard: true }) };
   }
 
   const candidates: KeyMoment[] = [];
@@ -64,12 +66,15 @@ export function findKeyMoments(
     const missedWin = m.bestWin >= cfg.missedWinBest && m.winAfter <= cfg.missedWinAfter;
     const swing = missedWin ? Math.max(m.loss, m.bestWin - m.winAfter) : m.loss;
     if (swing < cfg.fillSwing) continue;
-    candidates.push({ ply: m.ply, kind: missedWin ? 'missed-win' : 'swing', label: m.label, swing });
+    candidates.push({ ply: m.ply, kind: missedWin ? 'missed-win' : 'swing', label: m.label, swing, ...(m.hard && { hard: true }) });
   }
-  candidates.sort((a, b) => b.swing - a.swing || a.ply - b.ply);
-  const head = decisive ? [decisive] : [];
-  const big = candidates.filter((c) => c.swing >= cfg.minSwing);
-  const fill = candidates.filter((c) => c.swing < cfg.minSwing).slice(0, Math.max(0, cfg.min - head.length - big.length));
+  if (decisive?.hard) candidates.push(decisive);
+  // Moves that were hard to find only fill the space left by ones the player could have found.
+  candidates.sort((a, b) => Number(!!a.hard) - Number(!!b.hard) || b.swing - a.swing || a.ply - b.ply);
+  const head = decisive && !decisive.hard ? [decisive] : [];
+  const isBig = (c: KeyMoment) => c.swing >= cfg.minSwing && !c.hard;
+  const big = candidates.filter(isBig);
+  const fill = candidates.filter((c) => !isBig(c)).slice(0, Math.max(0, cfg.min - head.length - big.length));
   const picked = [...head, ...big, ...fill].slice(0, max);
   return picked.sort((a, b) => a.ply - b.ply);
 }

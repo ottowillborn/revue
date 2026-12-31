@@ -3,7 +3,7 @@ import type { Game } from '../lib/types';
 import type { RecentGame } from '../lib/chesscom';
 import type { Review } from '../lib/review/review';
 import { EMPTY_BOOK, loadOpeningBook, type OpeningBook } from '../lib/review/book';
-import { extractOpeningDrill, extractPuzzles, mergeItem } from '../lib/train/extract';
+import { extractOpeningDrill, extractPuzzles, isTrainable, mergeItem } from '../lib/train/extract';
 import { pickSession, practise as reschedule } from '../lib/train/schedule';
 import { loadItems, saveItems } from '../lib/train/db';
 import { onGameReviewed } from '../lib/train/feed';
@@ -29,6 +29,7 @@ export interface TrainSession {
 }
 
 interface TrainState {
+  /** Items to train; ones that were hard to find are stored but left out. */
   items: TrainItem[];
   loaded: boolean;
   session: TrainSession | null;
@@ -68,6 +69,17 @@ export function useTrainPlayer(): string | null {
 
 let loading: Promise<void> | null = null;
 
+/** Stored items that aren't trained because the answer was hard to find. */
+let hidden: TrainItem[] = [];
+
+/** The items to show out of `all`; the rest are set aside. An item in the running session stays until it ends. */
+function shown(all: Iterable<TrainItem>, session: TrainSession | null): TrainItem[] {
+  const keep = (i: TrainItem) => isTrainable(i) || !!session?.ids.includes(i.id);
+  const list = [...all];
+  hidden = list.filter((i) => !keep(i));
+  return list.filter(keep);
+}
+
 export const useTrain = create<TrainState>((set, get) => ({
   items: [],
   loaded: false,
@@ -77,7 +89,7 @@ export const useTrain = create<TrainState>((set, get) => ({
     loading ??= trainDeps.load().then((stored) => {
       const byId = new Map(stored.map((i) => [i.id, i]));
       for (const i of get().items) byId.set(i.id, mergeItem(byId.get(i.id), i));
-      set({ items: [...byId.values()], loaded: true });
+      set({ items: shown(byId.values(), get().session), loaded: true });
     });
     return loading;
   },
@@ -91,10 +103,10 @@ export const useTrain = create<TrainState>((set, get) => ({
     const drill = b ? extractOpeningDrill(info, username, game, review, b, now) : null;
     if (drill) fresh.push(drill);
     if (!fresh.length) return;
-    const byId = new Map(get().items.map((i) => [i.id, i]));
+    const byId = new Map([...get().items, ...hidden].map((i) => [i.id, i]));
     const merged = fresh.map((f) => mergeItem(byId.get(f.id), f));
     for (const m of merged) byId.set(m.id, m);
-    set({ items: [...byId.values()] });
+    set({ items: shown(byId.values(), get().session) });
     await trainDeps.save(merged);
   },
 
@@ -124,7 +136,7 @@ export const useTrain = create<TrainState>((set, get) => ({
   },
 
   end() {
-    set({ session: null });
+    set({ session: null, items: shown([...get().items, ...hidden], null) });
   },
 }));
 

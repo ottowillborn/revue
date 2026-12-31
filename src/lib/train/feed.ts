@@ -12,7 +12,7 @@ export function onGameReviewed(fn: ReviewedListener): () => void {
   return () => listeners.delete(fn);
 }
 
-/** Called by the recent-games queue when a game's quick pass finishes. */
+/** Called by the recent-games queue when a game's quick pass, and later its full review, finishes. */
 export function gameReviewed(info: RecentGame, username: string, game: Game, review: Review): void {
   for (const fn of listeners) {
     try {

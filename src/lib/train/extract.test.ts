@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Chess } from 'chess.js';
 import { parsePgn } from '../pgn';
 import { SAMPLE_PGN } from '../sample';
-import { bookMoves, extractOpeningDrill, extractPuzzles, isAccepted, mergeItem } from './extract';
+import { bookMoves, extractOpeningDrill, extractPuzzles, isAccepted, isTrainable, mergeItem } from './extract';
 import { bookOf, fakeReview, sampleInfo } from '../../test/trainFixtures';
 import { review } from './schedule';
 
@@ -117,5 +117,16 @@ describe('mergeItem', () => {
     expect(m.srs).toEqual(trained.srs);
     expect(m.createdAt).toBe(NOW);
     expect(mergeItem(undefined, fresh)).toBe(fresh);
+  });
+
+  it('a full review decides what was hard to find; the quick pass never overrules it', () => {
+    const item = (hard?: boolean) =>
+      extractPuzzles(sampleInfo(), 'duke', game, fakeReview(game, { 5: { label: 'blunder', bestUci: ['b8c6'], hard } }), NOW)[0]!;
+    expect(isTrainable(item())).toBe(true);
+    expect(isTrainable(item(false))).toBe(true);
+    expect(isTrainable(item(true))).toBe(false);
+    expect(isTrainable(mergeItem(item(), item(true)))).toBe(false);
+    expect(isTrainable(mergeItem(item(true), item()))).toBe(false);
+    expect(isTrainable(mergeItem(item(true), item(false)))).toBe(true);
   });
 });

@@ -21,3 +21,14 @@
 - Every push to another branch gets its own Vercel preview.
 
 One-time setup (Vercel token and project IDs) is in the README under "Deploy".
+
+## Test login
+
+For checking signed-in features in a browser there is a test account,
+`claude-test@example.com`, linked to the Chess.com user `ottowillborn`.
+
+- Its password is in `CLAUDE.local.md`, which is git-ignored. This repo is public:
+  never commit the password.
+- If that file is missing (a fresh clone), ask the owner for the password.
+- Real browser against a local build: put `VITE_SUPABASE_URL` and
+  `VITE_SUPABASE_ANON_KEY` in `.env.local`, `npm run build`, then `npm run preview`.

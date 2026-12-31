@@ -70,6 +70,22 @@ describe('train store', () => {
     expect(stored.get(s.ids[0]!)!.srs.box).toBe(1);
   });
 
+  it('sets aside a puzzle a full review finds hard, and brings it back if that changes', async () => {
+    const id = 'p:g1:10';
+    const full = (hard: boolean) =>
+      fakeReview(game, { 9: { label: 'mistake', bestUci: ['g8f6'], pointsLost: 9, hard } });
+    const listed = () => useTrain.getState().items.some((i) => i.id === id);
+    expect(listed()).toBe(true);
+    await useTrain.getState().ingest(sampleInfo(), 'duke', game, full(true));
+    expect(listed()).toBe(false);
+    // The quick pass runs again on the next visit.
+    await useTrain.getState().ingest(sampleInfo(), 'duke', game, rev);
+    expect(listed()).toBe(false);
+    await useTrain.getState().ingest(sampleInfo(), 'duke', game, full(false));
+    expect(listed()).toBe(true);
+    expect(useTrain.getState().items.find((i) => i.id === id)!.srs.seen).toBe(1);
+  });
+
   it("ignores other players' items", () => {
     useRecent.setState({ listedFor: 'someone', username: 'someone' });
     expect(useTrain.getState().start('opening')).toBe(false);

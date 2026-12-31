@@ -31,6 +31,10 @@ export const LABEL_CONFIG = {
   mistakeMaxLoss: 15,
   /** Retry: a move is accepted if its loss is below this. */
   retryAcceptLoss: 5,
+  /** Hard to find: the second-best line is at least this many points worse, so every other move costs something too… */
+  hardMinGap: 6,
+  /** …and neither the better move nor the reply to the one played makes its point within this many plies. */
+  hardPlies: 4,
   /** Centipawn clamp (mate counts as the clamp). */
   cpCap: 1000,
 } as const;

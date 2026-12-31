@@ -7,6 +7,7 @@ import { VALUE } from './board';
 import { bestLegalCaptureGain } from './see';
 import { classify } from './classify';
 import { LABELS, KEY_LABELS, type Label } from './config';
+import { isHardToFind } from './hard';
 import { gameAccuracy, moveAccuracy, winLoss } from './accuracy';
 import { pointsFor, winFor, winPercent } from './win';
 import type { Opening, OpeningBook } from './book';
@@ -34,6 +35,8 @@ export interface MoveReview {
   secondWin?: number;
   /** Net material the opponent can win by SEE after this move, taking a piece rather than a pawn. */
   sacrifice: number;
+  /** A bad move whose better alternative was hard to see. The label and the accuracy ignore this. Undefined when the engine gave no second line. */
+  hard?: boolean;
 }
 
 export type LabelCounts = Record<Label, number>;
@@ -136,6 +139,7 @@ export function reviewMove(
     bestWin,
     secondWin,
     sacrifice,
+    hard: isHardToFind({ ply, label, playedBest, before, after }),
   };
 }
 

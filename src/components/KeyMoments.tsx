@@ -8,7 +8,7 @@ import { useMomentScope, useMoments } from '../store/keyMoments';
 import { usePlayerSide } from '../store/player';
 import { explainAt } from '../lib/review/explain';
 import { MOMENT_TITLE } from '../lib/review/moments';
-import { LabelIcon } from './labels';
+import { HardTag, LabelIcon } from './labels';
 import { SPRING } from './motion';
 
 /** What the review opens with: the 2–3 mistakes that mattered most and one move done well. Click (or K / Shift+K) to jump. */
@@ -90,6 +90,7 @@ export function KeyMoments() {
                       {MOMENT_TITLE[km.kind]}
                       {(!side || both) && ` · ${who}`}
                     </span>
+                    {km.hard && <HardTag />}
                   </span>
                   {text && <span className="mt-0.5 line-clamp-3 text-xs leading-snug text-ink-300">{text}</span>}
                 </span>

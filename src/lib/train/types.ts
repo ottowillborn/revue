@@ -64,6 +64,8 @@ export interface TrainItem {
   cause?: Cause;
   /** Opening drill: why it is a drill item. */
   reason?: 'left-book' | 'lost-ground';
+  /** The answer was hard to find: kept, but not trained. Missing until a full review has judged it. */
+  hard?: boolean;
   meta: TrainMeta;
   createdAt: number;
   srs: Schedule;
