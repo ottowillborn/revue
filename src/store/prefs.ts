@@ -8,14 +8,26 @@ interface PrefsState {
   /** Move sounds. */
   sound: boolean;
   setSound: (on: boolean) => void;
+  /** Recorded meme sounds for check, mate, and a won or lost game; needs `sound`. */
+  memeSounds: boolean;
+  setMemeSounds: (on: boolean) => void;
 }
 
 const SOUND_KEY = 'revue.sound';
-function loadSound(): boolean {
+const MEME_KEY = 'revue.sound.memes';
+function loadSwitch(key: string, fallback: boolean): boolean {
   try {
-    return localStorage.getItem(SOUND_KEY) !== 'off';
+    const v = localStorage.getItem(key);
+    return v === null ? fallback : v === 'on';
   } catch {
-    return true;
+    return fallback;
+  }
+}
+function saveSwitch(key: string, on: boolean) {
+  try {
+    localStorage.setItem(key, on ? 'on' : 'off');
+  } catch {
+    /* ignore */
   }
 }
 
@@ -30,14 +42,15 @@ export const usePrefs = create<PrefsState>((set) => ({
     apply(boardTheme);
     set({ boardTheme });
   },
-  sound: loadSound(),
+  sound: loadSwitch(SOUND_KEY, true),
   setSound(sound) {
-    try {
-      localStorage.setItem(SOUND_KEY, sound ? 'on' : 'off');
-    } catch {
-      /* ignore */
-    }
+    saveSwitch(SOUND_KEY, sound);
     set({ sound });
+  },
+  memeSounds: loadSwitch(MEME_KEY, false),
+  setMemeSounds(memeSounds) {
+    saveSwitch(MEME_KEY, memeSounds);
+    set({ memeSounds });
   },
 }));
 

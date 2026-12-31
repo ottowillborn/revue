@@ -81,7 +81,7 @@ export function Chessboard(props: ChessboardProps) {
     shown.current = { fen: props.fen, silent: props.silent };
     if (before.fen === props.fen || before.silent || props.silent || !props.animate || !usePrefs.getState().sound) return;
     const sound = soundFor(before.fen, props.fen, props.lastMove);
-    if (sound) playSound(sound);
+    if (sound) playSound(sound, usePrefs.getState().memeSounds);
   }, [props.fen, props.silent, props.animate, props.lastMove]);
 
   useEffect(() => {

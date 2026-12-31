@@ -7,7 +7,7 @@ import { DEFAULT_ENGINE_SETTINGS } from '../engine/types';
 import { SPRING } from './motion';
 import { Icon } from './icons';
 import { BOARD_THEMES } from '../lib/boardTheme';
-import { playSound } from '../lib/sound';
+import { playClip, playSound } from '../lib/sound';
 import { usePrefs } from '../store/prefs';
 import { useInstall } from '../store/install';
 import { useAccount } from '../store/account';
@@ -85,6 +85,8 @@ export function Settings() {
   const setBackgroundReview = useAnalysis((s) => s.setBackgroundReview);
   const sound = usePrefs((s) => s.sound);
   const setSound = usePrefs((s) => s.setSound);
+  const memeSounds = usePrefs((s) => s.memeSounds);
+  const setMemeSounds = usePrefs((s) => s.setMemeSounds);
   const signedIn = useAccount((s) => s.status === 'signedIn');
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(settings);
@@ -153,6 +155,23 @@ export function Settings() {
                 className="h-5 w-5 shrink-0 accent-ember"
               />
             </label>
+            {sound && (
+              <label className="flex min-h-11 items-center justify-between gap-3 text-sm">
+                <span>
+                  Meme sounds
+                  <span className="block text-xs text-ink-400">For checks, mates, wins and losses</span>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={memeSounds}
+                  onChange={(e) => {
+                    setMemeSounds(e.target.checked);
+                    if (e.target.checked) playClip('check');
+                  }}
+                  className="h-5 w-5 shrink-0 accent-ember"
+                />
+              </label>
+            )}
             <p className="mt-3 border-t border-ink-800 pt-3 text-xs text-ink-400">Engine</p>
             <p className="mt-1 text-xs text-ink-400">
               Stockfish 19 lite · {defaultPoolSize()} worker{defaultPoolSize() > 1 ? 's' : ''} · runs locally

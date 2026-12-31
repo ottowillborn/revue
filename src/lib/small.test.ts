@@ -21,6 +21,7 @@ describe('move sounds', () => {
   it('tell captures and checks apart', () => {
     expect(soundFor('4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1', '4k3/8/8/3P4/8/8/8/4K3 b - - 0 1', ['e4', 'd5'])).toBe('capture');
     expect(soundFor('4k3/8/8/8/8/8/8/R3K3 w - - 0 1', 'R3k3/8/8/8/8/8/8/4K3 b - - 1 1', ['a1', 'a8'])).toBe('check');
+    expect(soundFor('4k3/7R/8/8/8/8/8/R3K3 w - - 0 1', 'R3k3/7R/8/8/8/8/8/4K3 b - - 1 1', ['a1', 'a8'])).toBe('mate');
   });
 });
 

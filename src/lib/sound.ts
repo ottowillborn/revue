@@ -1,10 +1,12 @@
 import { Chess } from 'chess.js';
+import { MEME_CLIPS, type ClipEvent } from './clips';
 
 /**
- * Quiet move sounds, synthesized so there is nothing to download. Browsers only
+ * Quiet move sounds, synthesized so there is nothing to download, and the
+ * optional recorded meme sounds (./clips.ts). Browsers only
  * allow sound after a tap or key press; anything before that is silent.
  */
-export type Sound = 'move' | 'capture' | 'check';
+export type Sound = 'move' | 'capture' | 'check' | 'mate';
 
 /** The sound for going from `before` to `after`, or null when that isn't one legal move (stepping back, a new position). */
 export function soundFor(before: string, after: string, lastMove?: readonly string[]): Sound | null {
@@ -14,7 +16,7 @@ export function soundFor(before: string, after: string, lastMove?: readonly stri
   try {
     const mv = new Chess(before).moves({ verbose: true }).find((m) => m.from === from && m.to === to && m.after.split(' ')[0] === board);
     if (!mv) return null;
-    return /[+#]$/.test(mv.san) ? 'check' : mv.captured ? 'capture' : 'move';
+    return mv.san.endsWith('#') ? 'mate' : mv.san.endsWith('+') ? 'check' : mv.captured ? 'capture' : 'move';
   } catch {
     return null;
   }
@@ -70,10 +72,63 @@ function fade(c: AudioContext, at: number, gain: number, length: number) {
   return g;
 }
 
-export function playSound(sound: Sound) {
+const buffers = new Map<ClipEvent, Promise<AudioBuffer>>();
+let playing: AudioBufferSourceNode[] = [];
+/** Bumped by stopClips, so a clip still loading then doesn't start after it. */
+let stops = 0;
+
+function clip(c: AudioContext, event: ClipEvent): Promise<AudioBuffer> {
+  let b = buffers.get(event);
+  if (!b) {
+    b = fetch(MEME_CLIPS[event].url)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`HTTP ${r.status}`))))
+      .then((data) => c.decodeAudioData(data));
+    // Failed: try again next time.
+    b.catch(() => buffers.delete(event));
+    buffers.set(event, b);
+  }
+  return b;
+}
+
+/** Loads the clips ahead of time, once sound is allowed at all. */
+export function preloadClips() {
+  if (!ctx) return;
+  for (const event of Object.keys(MEME_CLIPS) as ClipEvent[]) clip(ctx, event).catch(() => {});
+}
+
+/** Plays a meme sound `delay` seconds from now. */
+export function playClip(event: ClipEvent, delay = 0) {
+  if (!ctx || ctx.state !== 'running') return;
+  const c = ctx;
+  const at = c.currentTime + delay;
+  const asked = stops;
+  clip(c, event)
+    .then((buffer) => {
+      if (asked !== stops) return;
+      const src = c.createBufferSource();
+      src.buffer = buffer;
+      const g = c.createGain();
+      g.gain.value = MEME_CLIPS[event].gain;
+      src.connect(g).connect(c.destination);
+      src.onended = () => (playing = playing.filter((s) => s !== src));
+      playing.push(src);
+      src.start(Math.max(at, c.currentTime));
+    })
+    .catch(() => {});
+}
+
+/** Cuts off every clip that is playing or about to. */
+export function stopClips() {
+  stops++;
+  for (const src of playing) src.stop();
+  playing = [];
+}
+
+export function playSound(sound: Sound, memes = false) {
+  if (memes && (sound === 'check' || sound === 'mate')) return playClip(sound);
   if (!ctx || ctx.state !== 'running') return;
   const at = ctx.currentTime;
   tap(ctx, at, sound === 'capture' ? 2200 : 1300, sound === 'capture' ? 0.32 : 0.2, 0.05);
   tone(ctx, at, sound === 'capture' ? 260 : 190, 90, 0.16, 0.07);
-  if (sound === 'check') tone(ctx, at + 0.03, 740, 720, 0.05, 0.16);
+  if (sound === 'check' || sound === 'mate') tone(ctx, at + 0.03, 740, 720, 0.05, 0.16);
 }

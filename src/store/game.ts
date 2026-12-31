@@ -12,13 +12,15 @@ interface GameState {
   /** Current position index: 0 = start, n = after ply n. */
   index: number;
   orientation: Orientation;
+  /** The side the listed player had; null when unknown (pasted games). Flipping the board doesn't change it. */
+  player: Orientation | null;
   /** False during key auto-repeat so the board jumps instead of animating. */
   animate: boolean;
 
   importText: (text: string) => void;
   pickGame: (summary: GameSummary) => void;
-  /** Opens an already-parsed game (e.g. from the Chess.com list). */
-  openGame: (game: Game, orientation?: Orientation) => void;
+  /** Opens an already-parsed game (e.g. from the Chess.com list), seen from `player`'s side. */
+  openGame: (game: Game, player?: Orientation) => void;
   closeGame: () => void;
   goto: (i: number, animate?: boolean) => void;
   step: (delta: number, animate?: boolean) => void;
@@ -31,6 +33,7 @@ export const useGame = create<GameState>((set, get) => ({
   importError: null,
   index: 0,
   orientation: 'white',
+  player: null,
   animate: true,
 
   importText(text) {
@@ -56,8 +59,8 @@ export const useGame = create<GameState>((set, get) => ({
     }
   },
 
-  openGame(game, orientation = 'white') {
-    loadGame(game, orientation);
+  openGame(game, player) {
+    loadGame(game, player);
   },
 
   closeGame() {
@@ -80,14 +83,15 @@ export const useGame = create<GameState>((set, get) => ({
   },
 }));
 
-function loadGame(game: Game, orientation: Orientation = 'white') {
+function loadGame(game: Game, player: Orientation | null = null) {
   useGame.setState({
     game,
     picker: null,
     importError: null,
     index: 0,
     animate: true,
-    orientation,
+    orientation: player ?? 'white',
+    player,
   });
   for (const fn of gameListeners) fn(game);
 }

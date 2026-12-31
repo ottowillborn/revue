@@ -129,6 +129,9 @@ the WASM by name). No other Stockfish build is shipped.
   While solving your own puzzles, a wrong try says why it fails without giving
   the answer away. Unfinished ladder puzzles get no engine help.
 - **Move sounds:** synthesized in the browser; Settings turns them off.
+  **Meme sounds** (off by default) swaps in recordings for check and mate, and
+  plays one when you step onto the last move of a game the player won or lost.
+  The files are in `src/assets/sounds`, assigned in `src/lib/clips.ts`.
 - **Recent games:** the last fetched list shows at once and new games are added
   on top when Chess.com answers. An open list checks again every 5 minutes, and
   when you come back to the tab.

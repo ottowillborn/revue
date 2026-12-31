@@ -7,6 +7,7 @@ import { restoreSavedGamesIfOffline, startAutoRefresh, useRecent } from './store
 import { useSaved } from './store/saved';
 import { initInstall } from './store/install';
 import './store/prefs';
+import './store/gameSounds';
 import './store/newGames';
 import './store/streak';
 import { initNav } from './store/nav';
