@@ -1,6 +1,7 @@
 import { useGame } from '../store/game';
 import { useUi } from '../store/ui';
 import { useShortcuts } from '../store/shortcuts';
+import { keyTitle } from '../hooks/shortcuts';
 import { Icon } from './icons';
 import { jumpMoment, useMoments } from '../store/keyMoments';
 
@@ -21,7 +22,7 @@ export function NavBar() {
   const forward = `${btn} enabled:hover:[&_svg]:translate-x-0.5`;
   return (
     <div className="mt-2 flex items-center gap-1 short:mt-1" role="toolbar" aria-label="Move navigation" onClickCapture={() => useShortcuts.getState().stopAutoplay()}>
-      <button type="button" className={back} onClick={() => (ui().exitLine(), goto(0))} disabled={atStart} aria-label="First move" title="First (Home)">
+      <button type="button" className={back} onClick={() => (ui().exitLine(), goto(0))} disabled={atStart} aria-label="First move" title={keyTitle('First', 'Home')}>
         <Icon name="first" />
       </button>
       <button
@@ -30,20 +31,20 @@ export function NavBar() {
         onClick={() => (line ? (line.cursor > 0 ? ui().stepLine(-1) : ui().exitLine()) : step(-1))}
         disabled={atStart}
         aria-label="Previous move"
-        title="Previous (←)"
+        title={keyTitle('Previous', '←')}
       >
         <Icon name="prev" />
       </button>
-      <button type="button" className={forward} onClick={() => (line ? ui().stepLine(1) : step(1))} disabled={atEnd} aria-label="Next move" title="Next (→)">
+      <button type="button" className={forward} onClick={() => (line ? ui().stepLine(1) : step(1))} disabled={atEnd} aria-label="Next move" title={keyTitle('Next', '→')}>
         <Icon name="next" />
       </button>
-      <button type="button" className={forward} onClick={() => (ui().exitLine(), goto(n))} disabled={!line && index === n} aria-label="Last move" title="Last (End)">
+      <button type="button" className={forward} onClick={() => (ui().exitLine(), goto(n))} disabled={!line && index === n} aria-label="Last move" title={keyTitle('Last', 'End')}>
         <Icon name="last" />
       </button>
-      <button type="button" className={forward} onClick={() => jumpMoment(1)} disabled={!hasNextKey} aria-label="Next key moment" title="Next key moment (K)">
+      <button type="button" className={forward} onClick={() => jumpMoment(1)} disabled={!hasNextKey} aria-label="Next key moment" title={keyTitle('Next key moment', 'K')}>
         <Icon name="skip" />
       </button>
-      <button type="button" className={btn} onClick={flip} aria-label="Flip board" title="Flip board (F)">
+      <button type="button" className={btn} onClick={flip} aria-label="Flip board" title={keyTitle('Flip board', 'F')}>
         <Icon name="flip" />
       </button>
     </div>
