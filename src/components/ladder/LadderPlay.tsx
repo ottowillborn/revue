@@ -5,6 +5,7 @@ import type { Key } from '@lichess-org/chessground/types';
 import { useAccount } from '../../store/account';
 import { useLadder } from '../../store/ladder';
 import { useReplay, type Frame } from '../../hooks/useReplay';
+import { useMoveFeedback } from '../../hooks/useMoveFeedback';
 import { useAdvanceKey } from '../../hooks/useAdvanceKey';
 import { inCheck, legalDests, playFromTo, turnOf, uciLineToSan } from '../../lib/chessutil';
 import { loadClock, saveClock } from '../../lib/ladder/local';
@@ -13,6 +14,7 @@ import type { LadderPuzzle } from '../../lib/ladder/types';
 import { Chessboard } from '../Chessboard';
 import { LabelIcon, badgeSvg } from '../labels';
 import { RETRY, StepButtons, StepHint } from '../train/StepButtons';
+import { TriedLine, triedLine, triedShapes } from '../train/TriedLine';
 import { CARD, PRIMARY, SECONDARY } from '../train/shared';
 import { Pips, Unsaved } from './LadderPage';
 
@@ -104,6 +106,10 @@ export function LadderPlay({ puzzle, rungs }: { puzzle: LadderPuzzle; rungs: Run
   }
 
   function onMove(orig: Key, dest: Key) {
+    if (finished) {
+      replay.tryMove(orig, dest);
+      return;
+    }
     if (phase !== 'solve') return;
     const want = steps[step]!;
     const promotion = want.uci.startsWith(orig + dest) ? want.uci[4] : undefined;
@@ -149,8 +155,6 @@ export function LadderPlay({ puzzle, rungs }: { puzzle: LadderPuzzle; rungs: Run
     for (let k = step; k < steps.length; k++) later(() => show(k), STEP_MS * (k - step + 1));
   }
 
-  useAdvanceKey(next, finished);
-
   // The opponent's first move onwards; a different mate than the listed one ends it instead.
   const other = phase === 'solved' && !steps.some((s) => s.after === fen);
   const frames = useMemo<Frame[]>(() => {
@@ -158,12 +162,16 @@ export function LadderPlay({ puzzle, rungs }: { puzzle: LadderPuzzle; rungs: Run
     return other ? [...all.slice(0, step + 1), { fen, lastMove }] : all;
   }, [puzzle, steps, other, step, fen, lastMove]);
   const replay = useReplay(frames, finished, fen, clear);
+  const { branch } = replay;
+  useAdvanceKey(next, finished && !branch);
+  const verdict = useMoveFeedback(branch && triedLine(branch));
   const shown = replay.frame?.fen ?? fen;
 
-  const dests = useMemo(() => (phase === 'solve' ? legalDests(fen) : undefined), [phase, fen]);
-  const shapes = useMemo<DrawShape[]>(() => (badge && (!replay.frame || replay.at === replay.last) ? [{ orig: badge.sq, customSvg: { html: badge.svg } }] : []),
-    [badge, replay.frame, replay.at, replay.last],
-  );
+  const dests = useMemo(() => (finished || phase === 'solve' ? legalDests(shown) : undefined), [finished, phase, shown]);
+  const shapes = useMemo<DrawShape[]>(() => {
+    if (branch) return triedShapes(branch, verdict);
+    return badge && (!replay.frame || replay.at === replay.last) ? [{ orig: badge.sq, customSvg: { html: badge.svg } }] : [];
+  }, [branch, verdict, badge, replay.frame, replay.at, replay.last]);
   const check = useMemo(() => inCheck(shown), [shown]);
 
   const index = rungs.findIndex((r) => r.puzzles.some((p) => p.id === puzzle.id));
@@ -207,7 +215,7 @@ export function LadderPlay({ puzzle, rungs }: { puzzle: LadderPuzzle; rungs: Run
               lastMove={replay.frame ? replay.frame.lastMove : lastMove}
               check={check}
               dests={dests}
-              movableColor={color}
+              movableColor={finished ? 'both' : color}
               shapes={shapes}
               animate
               onMove={onMove}
@@ -255,7 +263,8 @@ export function LadderPlay({ puzzle, rungs }: { puzzle: LadderPuzzle; rungs: Run
                 </span>
               </p>
             )}
-            {finished && result && (
+            {branch && <TriedLine replay={replay} branch={branch} verdict={verdict} />}
+            {finished && result && !branch && (
               <div className="enter mt-3 text-sm text-ink-100">
                 <p className="flex items-center gap-2">
                   <LabelIcon label={phase === 'solved' ? 'best' : 'blunder'} title={phase === 'solved' ? 'Solved' : 'Not solved'} />
@@ -309,7 +318,7 @@ export function LadderPlay({ puzzle, rungs }: { puzzle: LadderPuzzle; rungs: Run
               </button>
             )}
           </div>
-          {finished && <StepHint />}
+          {finished && <StepHint replay={replay} />}
           {pending > 0 && error && <Unsaved count={pending} onRetry={() => void flush()} />}
         </div>
       </div>

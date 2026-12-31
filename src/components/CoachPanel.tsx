@@ -9,24 +9,9 @@ import { formatScore } from '../engine/score';
 import { useDisplayed } from '../hooks/useDisplayed';
 import { defaultExplainer, type Explanation } from '../lib/review/explain';
 import { uciLineToSan } from '../lib/chessutil';
-import { LABEL_META, LabelIcon } from './labels';
+import { LABEL_META, LabelIcon, VERDICT } from './labels';
 import { SPRING } from './motion';
 import { Icon } from './icons';
-import type { Label } from '../lib/review/config';
-
-const VERDICT: Record<Label, string> = {
-  brilliant: 'is brilliant',
-  great: 'is a great find',
-  best: 'is the engine’s choice',
-  excellent: 'is excellent',
-  good: 'is good',
-  book: 'is a book move',
-  forced: 'is forced',
-  inaccuracy: 'is an inaccuracy',
-  mistake: 'is a mistake',
-  miss: 'is a missed chance',
-  blunder: 'is a blunder',
-};
 
 const pct = (x: number) => `${Math.round(x)}%`;
 

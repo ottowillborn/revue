@@ -42,6 +42,21 @@ export const LABEL_META: Record<Label, LabelMeta> = {
   blunder: { name: 'Blunder', color: '#f0506e', icon: 'M7 7l10 10M17 7L7 17', prominent: true },
 };
 
+/** Follows the move: "Nf3 is a book move". */
+export const VERDICT: Record<Label, string> = {
+  brilliant: 'is brilliant',
+  great: 'is a great find',
+  best: 'is the engine’s choice',
+  excellent: 'is excellent',
+  good: 'is good',
+  book: 'is a book move',
+  forced: 'is forced',
+  inaccuracy: 'is an inaccuracy',
+  mistake: 'is a mistake',
+  miss: 'is a missed chance',
+  blunder: 'is a blunder',
+};
+
 /** Round icon chip used in the move list, summary and coach panel. */
 export function LabelIcon({ label, size = 18, title }: { label: Label; size?: number; title?: string }) {
   const m = LABEL_META[label];

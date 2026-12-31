@@ -3,6 +3,7 @@ import type { DrawShape } from '@lichess-org/chessground/draw';
 import type { Key } from '@lichess-org/chessground/types';
 import { useLearn } from '../../store/learn';
 import { useReplay, type Frame } from '../../hooks/useReplay';
+import { useMoveFeedback } from '../../hooks/useMoveFeedback';
 import { useAdvanceKey } from '../../hooks/useAdvanceKey';
 import { inCheck, legalDests, playFromTo, turnOf } from '../../lib/chessutil';
 import { isOtherLine, lineId, lineSteps, type BookLine } from '../../lib/learn/lines';
@@ -10,7 +11,8 @@ import { Chessboard } from '../Chessboard';
 import { LABEL_META, LabelIcon } from '../labels';
 import { dueText } from '../../lib/train/schedule';
 import { NextUp } from '../train/NextUp';
-import { RETRY, StepButtons } from '../train/StepButtons';
+import { RETRY, StepButtons, StepHint } from '../train/StepButtons';
+import { TriedLine, triedLine, triedShapes } from '../train/TriedLine';
 import { CARD, PRIMARY, SECONDARY } from '../train/shared';
 import { numbered } from './text';
 
@@ -60,6 +62,10 @@ function PlayLine({ line, isNew, last }: { line: BookLine; isNew: boolean; last:
   }, [done, mode, missed, finish]);
 
   function onMove(orig: Key, dest: Key) {
+    if (done) {
+      replay.tryMove(orig, dest);
+      return;
+    }
     if (!step || !mine || wrong) return;
     const mv = playFromTo(step.before, orig, dest, step.uci[4] ?? 'q');
     if (!mv) return;
@@ -93,18 +99,21 @@ function PlayLine({ line, isNew, last }: { line: BookLine; isNew: boolean; last:
   }
 
   const advance = mode === 'watch' ? recall : next;
-  useAdvanceKey(advance, done);
   const frames = useMemo<Frame[]>(() => [{ fen: steps[0]!.before }, ...steps.map((s) => ({ fen: s.after, lastMove: squares(s.uci) }))], [steps]);
   const replay = useReplay(frames, done, fen);
+  const { branch } = replay;
+  useAdvanceKey(advance, done && !branch);
+  const verdict = useMoveFeedback(branch && triedLine(branch));
   const shown = replay.frame?.fen ?? fen;
 
-  const dests = useMemo(() => (mine && !wrong ? legalDests(fen) : undefined), [mine, wrong, fen]);
+  const dests = useMemo(() => (done || (mine && !wrong) ? legalDests(shown) : undefined), [done, mine, wrong, shown]);
   const showArrow = mine && !wrong && (mode === 'watch' || hint);
   const shapes = useMemo<DrawShape[]>(() => {
+    if (branch) return triedShapes(branch, verdict);
     if (!showArrow || !step) return [];
     const [orig, dest] = squares(step.uci);
     return [{ orig, dest, brush: 'pmBest' }];
-  }, [showArrow, step]);
+  }, [branch, verdict, showArrow, step]);
   const check = useMemo(() => inCheck(shown), [shown]);
 
   const title = done
@@ -141,7 +150,7 @@ function PlayLine({ line, isNew, last }: { line: BookLine; isNew: boolean; last:
             lastMove={replay.frame ? replay.frame.lastMove : lastUci ? squares(lastUci) : undefined}
             check={check}
             dests={dests}
-            movableColor={color}
+            movableColor={done ? 'both' : color}
             shapes={shapes}
             animate
             onMove={onMove}
@@ -174,6 +183,7 @@ function PlayLine({ line, isNew, last }: { line: BookLine; isNew: boolean; last:
           </p>
           <p aria-label="Moves so far">{numbered(line.moves.slice(0, done ? replay.at : ply))}</p>
         </div>
+        {branch && <TriedLine replay={replay} branch={branch} verdict={verdict} />}
         <div className="mt-3 flex flex-wrap gap-2">
           {done ? (
             <>
@@ -197,6 +207,7 @@ function PlayLine({ line, isNew, last }: { line: BookLine; isNew: boolean; last:
             </button>
           )}
         </div>
+        {done && <StepHint replay={replay} />}
       </div>
     </div>
   );

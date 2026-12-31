@@ -3,8 +3,10 @@ import type { DrawShape } from '@lichess-org/chessground/draw';
 import type { Key } from '@lichess-org/chessground/types';
 import { useTrain } from '../../store/train';
 import { useReplay, type Frame } from '../../hooks/useReplay';
+import { useMoveFeedback } from '../../hooks/useMoveFeedback';
 import { useAdvanceKey } from '../../hooks/useAdvanceKey';
 import { inCheck, legalDests, playFromTo, uciLineToSan } from '../../lib/chessutil';
+import { whyWrong } from '../../lib/review/feedback';
 import { isAccepted } from '../../lib/train/extract';
 import { dueItems, dueText } from '../../lib/train/schedule';
 import type { TrainItem, TrainMove } from '../../lib/train/types';
@@ -12,6 +14,7 @@ import { Chessboard } from '../Chessboard';
 import { LABEL_META, LabelIcon, badgeSvg } from '../labels';
 import { RETRY, StepButtons, StepHint } from './StepButtons';
 import { NextUp } from './NextUp';
+import { TriedLine, triedLine, triedShapes } from './TriedLine';
 import { CARD, PRIMARY, SECONDARY, gameLine, moveNo } from './shared';
 
 type Phase = 'intro' | 'solve' | 'wrong' | 'solved' | 'revealed';
@@ -34,7 +37,7 @@ function Solve({ item, last, onNext, onRetry }: { item: TrainItem; last: boolean
   const [lastMove, setLastMove] = useState<Key[] | undefined>(opening && item.setup?.length ? undefined : startMove);
   const [badge, setBadge] = useState<{ sq: Key; svg: string } | null>(null);
   const [arrow, setArrow] = useState<TrainMove | null>(null);
-  const [tried, setTried] = useState<string | null>(null);
+  const [tried, setTried] = useState<{ san: string; uci: string } | null>(null);
   const [failed, setFailed] = useState(false);
   /** The accepted move, once found. */
   const [found, setFound] = useState<string | null>(null);
@@ -80,6 +83,10 @@ function Solve({ item, last, onNext, onRetry }: { item: TrainItem; last: boolean
   const followUp = (from: string, moves: TrainMove[]) => play(from, moves, STEP_MS);
 
   function onMove(orig: Key, dest: Key) {
+    if (finished) {
+      replay.tryMove(orig, dest);
+      return;
+    }
     if (phase !== 'solve' && phase !== 'wrong') return;
     clear();
     const promo = item.accept.find((a) => a.length === 5 && a.startsWith(orig + dest))?.[4] ?? 'q';
@@ -91,7 +98,7 @@ function Solve({ item, last, onNext, onRetry }: { item: TrainItem; last: boolean
       if (!failed) answer(true);
       setPhase('solved');
       setFound(mv.uci);
-      setTried(mv.san);
+      setTried({ san: mv.san, uci: mv.uci });
       setBadge({ sq: dest, svg: badgeSvg(opening && item.reason === 'left-book' && mv.uci !== item.best.uci ? 'book' : 'best') });
       if (mv.uci === item.line[0]?.uci) followUp(mv.after, item.line.slice(1, 3));
       return;
@@ -99,7 +106,7 @@ function Solve({ item, last, onNext, onRetry }: { item: TrainItem; last: boolean
     if (!failed) answer(false);
     setFailed(true);
     setPhase('wrong');
-    setTried(mv.san);
+    setTried({ san: mv.san, uci: mv.uci });
     setBadge({ sq: dest, svg: badgeSvg('blunder') });
     timers.current.push(
       window.setTimeout(() => {
@@ -129,7 +136,6 @@ function Solve({ item, last, onNext, onRetry }: { item: TrainItem; last: boolean
   }
 
   const finished = phase === 'solved' || phase === 'revealed';
-  useAdvanceKey(onNext, finished);
 
   // The moves up to the puzzle (openings), then the answer and its line.
   const { frames, answerAt } = useMemo(() => {
@@ -146,15 +152,23 @@ function Solve({ item, last, onNext, onRetry }: { item: TrainItem; last: boolean
     clear();
     setArrow(null);
   });
+  useAdvanceKey(onNext, finished && !replay.branch);
   const shown = replay.frame?.fen ?? fen;
+  const { branch } = replay;
+  // While solving, a wrong try is explained; afterwards, every move tried.
+  const verdict = useMoveFeedback(
+    branch ? triedLine(branch) : phase === 'wrong' && tried ? { startFen: item.fen, ucis: [tried.uci] } : null,
+  );
 
-  const dests = useMemo(() => (phase === 'solve' || phase === 'wrong' ? legalDests(item.fen) : undefined), [phase, item.fen]);
+  const from = finished ? shown : phase === 'intro' ? null : item.fen;
+  const dests = useMemo(() => (from ? legalDests(from) : undefined), [from]);
   const shapes = useMemo<DrawShape[]>(() => {
+    if (branch) return triedShapes(branch, verdict);
     const out: DrawShape[] = [];
     if (arrow) out.push({ orig: arrow.uci.slice(0, 2) as Key, dest: arrow.uci.slice(2, 4) as Key, brush: 'pmBest' });
     if (badge && (replay.frame ? replay.at === answerAt : fen !== item.fen)) out.push({ orig: badge.sq, customSvg: { html: badge.svg } });
     return out;
-  }, [arrow, badge, fen, item.fen, replay.frame, replay.at, answerAt]);
+  }, [branch, verdict, arrow, badge, fen, item.fen, replay.frame, replay.at, answerAt]);
   const check = useMemo(() => inCheck(shown), [shown]);
 
   const prompt =
@@ -177,7 +191,7 @@ function Solve({ item, last, onNext, onRetry }: { item: TrainItem; last: boolean
             lastMove={replay.frame ? replay.frame.lastMove : lastMove}
             check={check}
             dests={dests}
-            movableColor={orient(item)}
+            movableColor={finished ? 'both' : orient(item)}
             shapes={shapes}
             animate
             onMove={onMove}
@@ -196,22 +210,29 @@ function Solve({ item, last, onNext, onRetry }: { item: TrainItem; last: boolean
         </p>
 
         {phase === 'wrong' && (
-          <p key={tried} className="enter mt-3 flex items-center gap-2 text-sm text-ink-100">
-            <LabelIcon label="blunder" title="Wrong" />
-            <span>
-              <span className="font-mono tabular">{tried}</span> isn’t it. Try again.
-            </span>
-          </p>
+          <div key={tried?.uci} className="enter mt-3 text-sm">
+            <p className="flex items-center gap-2 text-ink-100">
+              <LabelIcon label="blunder" title="Wrong" />
+              <span>
+                <span className="font-mono tabular">{tried?.san}</span> isn’t it. Try again.
+              </span>
+            </p>
+            {/* Two lines are held for the reason so the button doesn't move. */}
+            <p className="mt-1.5 min-h-10 text-ink-300">
+              {verdict?.status === 'ready' ? whyWrong(verdict.feedback) : verdict?.status === 'checking' ? 'Checking why…' : null}
+            </p>
+          </div>
         )}
-        {phase === 'solved' && (
+        {branch && <TriedLine replay={replay} branch={branch} verdict={verdict} />}
+        {phase === 'solved' && !branch && (
           <p className="enter mt-3 flex items-center gap-2 text-sm text-ink-100">
-            <LabelIcon label={opening && item.reason === 'left-book' && tried !== item.best.san ? 'book' : 'best'} title="Right" />
+            <LabelIcon label={opening && item.reason === 'left-book' && tried?.uci !== item.best.uci ? 'book' : 'best'} title="Right" />
             <span>
-              <span className="font-mono tabular">{tried}</span> is right{failed ? '.' : ' — first try.'}
+              <span className="font-mono tabular">{tried?.san}</span> is right{failed ? '.' : ' — first try.'}
             </span>
           </p>
         )}
-        {phase === 'revealed' && (
+        {phase === 'revealed' && !branch && (
           <p className="enter mt-3 flex items-center gap-2 text-sm text-ink-100">
             <LabelIcon label="best" title="Solution" />
             <span>
@@ -220,7 +241,7 @@ function Solve({ item, last, onNext, onRetry }: { item: TrainItem; last: boolean
           </p>
         )}
 
-        {finished && (
+        {finished && !branch && (
           <dl className="enter mt-3 space-y-1.5 text-sm">
             <div className="flex items-center gap-2">
               <dt className="text-ink-400">In the game</dt>
@@ -264,7 +285,7 @@ function Solve({ item, last, onNext, onRetry }: { item: TrainItem; last: boolean
             </>
           )}
         </div>
-        {finished && <StepHint />}
+        {finished && <StepHint replay={replay} />}
       </div>
     </div>
   );

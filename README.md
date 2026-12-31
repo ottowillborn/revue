@@ -123,6 +123,11 @@ the WASM by name). No other Stockfish build is shipped.
   before an item is due only changes its schedule if you miss it.
 - **Step through a finished puzzle:** ‹ › or ← → go back and forward through its
   moves (Train, opening lines and the ladder).
+- **Try other lines:** once a puzzle, opening line or ladder puzzle is finished,
+  move any piece, for either side, from any of its positions. The engine labels
+  and explains each move and draws its best reply; **Back** (or Esc) returns.
+  While solving your own puzzles, a wrong try says why it fails without giving
+  the answer away. Unfinished ladder puzzles get no engine help.
 - **Move sounds:** synthesized in the browser; Settings turns them off.
 - **Offline:** the last fetched list and every game you open or paste are kept
   in `localStorage`. Without a connection (or when Chess.com doesn't answer)
