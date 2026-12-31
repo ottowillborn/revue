@@ -16,6 +16,8 @@ import { summarizeGame, type GameStat } from '../lib/stats';
 import { localRecentGame } from '../lib/saved';
 import { loadOpened, loadSavedList, saveOpened, saveSavedList, savedGamesFor, useSaved } from './saved';
 import { gameReviewed } from '../lib/train/feed';
+import { gameKey, withFlagged } from '../lib/flags';
+import { rememberFlagged, useFlags } from './flags';
 
 /**
  * Settings for the list's preemptive pass: shallow and single-line, enough for
@@ -109,6 +111,17 @@ export const recentDeps = {
   fetch: fetchRecentGames,
 };
 
+/** The player's recent games, and their flagged ones however old. */
+async function fetchList(name: string, signal: AbortSignal, fresh: boolean): Promise<RecentGame[]> {
+  const keep = (g: RecentGame) => {
+    const key = gameKey(g.url);
+    return key !== null && key in useFlags.getState().flags;
+  };
+  const games = await recentDeps.fetch(name, { signal, fresh, keep });
+  rememberFlagged(games);
+  return withFlagged(useFlags.getState().flags, name, games);
+}
+
 let searchAbort: AbortController | null = null;
 
 /** How often an open list checks Chess.com for new games. */
@@ -185,7 +198,7 @@ export const useRecent = create<RecentState>((set, get) => ({
     }
     if (instant) pump();
     try {
-      const games = await recentDeps.fetch(name, { signal: abort.signal, fresh: instant });
+      const games = await fetchList(name, abort.signal, instant);
       if (searchAbort !== abort) return;
       set({ status: 'ready', entries: mergeEntries(get().entries, games), refreshing: false, checkedAt: Date.now() });
       rememberList(name, games);
@@ -205,7 +218,7 @@ export const useRecent = create<RecentState>((set, get) => ({
     searchAbort = abort;
     set({ refreshing: true, refreshError: null });
     try {
-      const games = await recentDeps.fetch(listedFor, { signal: abort.signal, fresh: true });
+      const games = await fetchList(listedFor, abort.signal, true);
       if (searchAbort !== abort) return;
       set({ entries: mergeEntries(get().entries, games), refreshing: false, checkedAt: Date.now() });
       rememberList(listedFor, games);

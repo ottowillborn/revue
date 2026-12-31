@@ -28,6 +28,7 @@ import { Splits } from './stats/Splits';
 import { habitSentence, habits as repeatedMistakes } from '../lib/train/habits';
 import { Patterns } from './stats/Patterns';
 import { useGameFilter } from '../store/gameFilter';
+import { useFlags } from '../store/flags';
 import { filterStats } from '../lib/gameFilter';
 import { GameFilters } from './GameFilters';
 import { useTrain, useTrainPlayer } from '../store/train';
@@ -438,7 +439,8 @@ export function Dashboard() {
 
   const timeClasses = [...new Set(stats.map((s) => s.timeClass))];
   const listStatus = useRecent((s) => s.status);
-  const shown = useMemo(() => filterStats(stats, filter, Date.now()), [stats, filter]);
+  const flagged = useFlags((s) => s.ids);
+  const shown = useMemo(() => filterStats(stats, filter, Date.now(), flagged), [stats, filter, flagged]);
   const head = useMemo(() => headline(shown), [shown]);
   const trend = useMemo(() => accuracyTrend(shown), [shown]);
   const profile = useMemo(() => errorProfile(shown), [shown]);

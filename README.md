@@ -39,6 +39,11 @@ the WASM by name). No other Stockfish build is shipped.
   accuracy and colour; sort by date, accuracy or opponent rating. Kept while you
   open games, reset when another player is listed. On the dashboard they cover the
   stats below it as well.
+- **Flags:** the flag on a game's row marks it to look at later; the flag button
+  above the list shows only those. Flagged games stay listed after newer ones
+  push them out of the latest 20. Kept in this browser (`localStorage`).
+- **Flag from Chess.com:** a browser extension asks "Flag for ReVue" when a game
+  ends. See [Browser extension](#browser-extension).
 - **Account (optional):** with a Supabase project configured, ReVue centres
   on your account. Signed out, home explains it and offers sign-up (email and
   password). Signed in, it asks once for your Chess.com username, then home is
@@ -155,6 +160,26 @@ the WASM by name). No other Stockfish build is shipped.
   in `localStorage`. Without a connection (or when Chess.com doesn't answer)
   the list shows those saved games, marked *Offline — showing saved games*;
   they open with their cached evaluations and the local engine.
+
+## Browser extension
+
+`extension/` is a Manifest V3 extension for Chrome, Edge, Brave and other Chromium
+browsers on a computer. It has no build step:
+
+1. Open `chrome://extensions` and turn on **Developer mode**.
+2. **Load unpacked** → choose the `extension` folder.
+3. Reload any open Chess.com and ReVue tabs.
+
+When a game on chess.com ends, a prompt with the blinking eye offers **Flag for
+ReVue**, with Undo. The flag waits in the extension's storage until ReVue is open in
+the same browser (production, or `http://localhost`), which then saves it and lists
+the game as flagged. Nothing is sent anywhere else. Games against bots have no
+public record, so there is no prompt; variants aren't listed by ReVue, so a flag on
+one doesn't show.
+
+The end of a game is recognized by Chess.com's dialog, any class starting
+`game-over-modal` (`GAME_OVER` in `extension/chesscom.js`). If the prompt stops
+appearing, check that first.
 
 ## Deploy
 

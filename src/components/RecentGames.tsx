@@ -9,6 +9,8 @@ import { useAccount } from '../store/account';
 import { useSaved } from '../store/saved';
 import { useGameFilter } from '../store/gameFilter';
 import { useNewGames } from '../store/newGames';
+import { toggleFlag, useFlags } from '../store/flags';
+import { gameKey } from '../lib/flags';
 import { endingOf } from '../lib/ending';
 import { isNewGame } from '../lib/newGames';
 import { filterGames } from '../lib/gameFilter';
@@ -101,23 +103,24 @@ interface RowProps {
   /** The listed player's average accuracy, once there are enough games. */
   average: number | null;
   isNew: boolean;
+  flagged: boolean;
   /** Its review was just closed. */
   returned: boolean;
 }
 
-function Row({ entry, onOpen, who, average, isNew, returned }: RowProps) {
+function Row({ entry, onOpen, who, average, isNew, flagged, returned }: RowProps) {
   const { info } = entry;
   const opp = info.userColor === 'w' ? info.black : info.white;
   const mine = info.userColor === 'w' ? info.white : info.black;
   const ending = endingOf(info, entry.game);
   return (
-    <li data-id={entry.info.id} data-returned={returned || undefined} className={`relative border-b border-ink-800 last:border-0 ${returned ? 'returned' : ''}`}>
+    <li data-id={entry.info.id} data-returned={returned || undefined} className={`relative flex border-b border-ink-800 last:border-0 ${returned ? 'returned' : ''}`}>
       {isNew && <span className="absolute left-[3px] top-1/2 z-10 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-ember sm:left-[5px]" title="New" aria-hidden />}
       <button
         type="button"
         disabled={!entry.game}
         onClick={onOpen}
-        className="grid w-full grid-cols-[auto_1fr_auto] items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-4 text-left hover:bg-ink-800 disabled:cursor-not-allowed disabled:opacity-60"
+        className="grid min-w-0 flex-1 grid-cols-[auto_1fr_auto] items-center gap-2 py-2.5 pl-3 pr-1 sm:gap-3 sm:pl-4 text-left hover:bg-ink-800 disabled:cursor-not-allowed disabled:opacity-60"
       >
         <span
           className={`w-7 rounded px-1 py-0.5 text-center text-xs font-medium sm:w-12 sm:px-1.5 ${OUTCOME_STYLE[info.outcome]}`}
@@ -156,6 +159,18 @@ function Row({ entry, onOpen, who, average, isNew, returned }: RowProps) {
         </span>
         <AccuracyCell entry={entry} average={average} />
       </button>
+      {gameKey(info.url) && (
+        <button
+          type="button"
+          aria-pressed={flagged}
+          aria-label={`Flag the game against ${opp.username}`}
+          title={flagged ? 'Flagged. Click to remove the flag' : 'Flag to review later'}
+          onClick={() => toggleFlag(info)}
+          className={`flex w-9 shrink-0 items-center justify-center hover:bg-ink-800 sm:w-11 ${flagged ? 'text-ember' : 'text-ink-600 hover:text-ink-300'}`}
+        >
+          <Icon name="flag" className={`h-4 w-4 ${flagged ? '[&_path]:fill-current' : ''}`} />
+        </button>
+      )}
     </li>
   );
 }
@@ -182,7 +197,8 @@ export function RecentList({ title, own = false, note = true, timeClasses = [] }
   const savedAt = useSaved((s) => s.savedAt);
   const filter = useGameFilter((s) => s.filter);
   const sort = useGameFilter((s) => s.sort);
-  const shown = useMemo(() => filterGames(entries, filter, sort, Date.now()), [entries, filter, sort]);
+  const flagged = useFlags((s) => s.ids);
+  const shown = useMemo(() => filterGames(entries, filter, sort, Date.now(), flagged), [entries, filter, sort, flagged]);
   const stats = useAccount((s) => s.stats);
   const seen = useNewGames((s) => (own ? s.seen : null));
   const justClosed = useNewGames((s) => s.justClosed);
@@ -284,7 +300,7 @@ export function RecentList({ title, own = false, note = true, timeClasses = [] }
             onScroll={(e) => (listScroll = { of: listedFor, top: e.currentTarget.scrollTop })}
             className="scrollbar-thin relative mt-2 max-h-[28rem] overflow-y-auto rounded-xl border border-ink-700 bg-ink-900"
           >
-            {shown.length === 0 && <li className="px-4 py-6 text-center text-sm text-ink-400">No games match these filters.</li>}
+            {shown.length === 0 && <li className="px-4 py-6 text-center text-sm text-ink-400">{filter.flagged === 'yes' && flagged.size === 0 ? 'No flagged games yet. Flag one with the flag on its row.' : 'No games match these filters.'}</li>}
             {shown.map((e) => (
               <Row
                 key={e.info.id}
@@ -293,6 +309,7 @@ export function RecentList({ title, own = false, note = true, timeClasses = [] }
                 who={own ? 'you' : (listedFor ?? '')}
                 average={average}
                 isNew={isNewGame(seen, e.info)}
+                flagged={flagged.has(e.info.id)}
                 returned={e.info.id === justClosed}
               />
             ))}

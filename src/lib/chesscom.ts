@@ -135,7 +135,12 @@ function currentMonth(base: string, now: Date): string {
  */
 export async function fetchRecentGames(
   username: string,
-  { limit = RECENT_LIMIT, signal, fresh = false }: { limit?: number; signal?: AbortSignal; fresh?: boolean } = {},
+  {
+    limit = RECENT_LIMIT,
+    signal,
+    fresh = false,
+    keep = () => false,
+  }: { limit?: number; signal?: AbortSignal; fresh?: boolean; /** Games to return past the limit, if they are in the months read. */ keep?: (g: RecentGame) => boolean } = {},
 ): Promise<RecentGame[]> {
   // `fresh`: revalidate with Chess.com instead of trusting the browser's HTTP cache.
   const cache: RequestCache | undefined = fresh ? 'no-cache' : undefined;
@@ -153,7 +158,8 @@ export async function fetchRecentGames(
     // Not found: no such player, or no games this month. The archive list tells which.
     if (!(e instanceof ChessComError && e.message === 'NOT_FOUND')) throw e;
   }
-  if (games.length >= limit) return games.slice(0, limit);
+  const kept = () => games.filter((g, i) => i < limit || keep(g));
+  if (games.length >= limit) return kept();
 
   let archives: string[];
   try {
@@ -170,7 +176,7 @@ export async function fetchRecentGames(
     const month = await getJson<{ games?: RawGame[] }>(url, signal, cache);
     games.push(...toRecentGames(month.games ?? [], name));
   }
-  return games.slice(0, limit);
+  return kept();
 }
 
 /** The player's canonical username, or a ChessComError when there is no such player. */

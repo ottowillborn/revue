@@ -17,6 +17,7 @@ const game = (
   return {
     id,
     info: {
+      id,
       endTime: NOW / 1000 - daysAgo * 86_400,
       outcome,
       timeClass,
@@ -34,8 +35,9 @@ const GAMES = [
   game('c', 20, 'draw', 'blitz', 'b', 0, null),
   game('d', 60, 'win', 'rapid', 'w', 1500, 70),
 ];
+const FLAGGED = new Set(['b', 'd']);
 const ids = (f: Partial<GameFilter>, sort: GameSort = 'newest') =>
-  filterGames(GAMES, { ...NO_FILTER, ...f }, sort, NOW)
+  filterGames(GAMES, { ...NO_FILTER, ...f }, sort, NOW, FLAGGED)
     .map((g) => g.id)
     .join('');
 
@@ -48,6 +50,7 @@ describe('game filter', () => {
     expect(ids({ days: '7' })).toBe('ab');
     expect(ids({ days: '30' })).toBe('abc');
     expect(ids({ outcome: 'win', timeClass: 'rapid' })).toBe('d');
+    expect(ids({ flagged: 'yes' })).toBe('bd');
     expect(activeFilters({ ...NO_FILTER, outcome: 'win', days: '7' })).toBe(2);
   });
 
@@ -74,9 +77,9 @@ describe('game filter', () => {
       playedAt: new Date(g.info.endTime * 1000).toISOString(),
       accuracy: g.accuracy?.[g.info.userColor] ?? null,
     })) as GameStat[];
-    const filters: Partial<GameFilter>[] = [{}, { outcome: 'win' }, { timeClass: 'blitz' }, { color: 'b' }, { days: '30' }, { accuracy: 'high' }, { accuracy: 'low' }];
+    const filters: Partial<GameFilter>[] = [{}, { outcome: 'win' }, { timeClass: 'blitz' }, { color: 'b' }, { days: '30' }, { accuracy: 'high' }, { accuracy: 'low' }, { flagged: 'yes' }];
     for (const f of filters) {
-      const kept = filterStats(rows, { ...NO_FILTER, ...f }, NOW).map((r) => r.gameId).join('');
+      const kept = filterStats(rows, { ...NO_FILTER, ...f }, NOW, FLAGGED).map((r) => r.gameId).join('');
       expect(kept).toBe(ids(f));
     }
   });

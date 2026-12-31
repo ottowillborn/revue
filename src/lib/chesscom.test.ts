@@ -63,6 +63,12 @@ describe('fetchRecentGames', () => {
 
   const archive = (m: string) => `https://api.chess.com/pub/player/alice/games/2026/${m}`;
 
+  it('returns games to keep past the limit', async () => {
+    vi.stubGlobal('fetch', async () => ({ ok: true, status: 200, json: async () => ({ games: [5, 4, 3, 2, 1].map((n) => raw({ uuid: `u${n}`, end_time: n })) }) }));
+    const games = await fetchRecentGames('alice', { limit: 2, keep: (g) => g.id === 'u2' });
+    expect(games.map((g) => g.id)).toEqual(['u5', 'u4', 'u2']);
+  });
+
   it('needs one request when this month has enough games', async () => {
     vi.useFakeTimers({ now: Date.UTC(2026, 11, 15), toFake: ['Date'] });
     const calls: string[] = [];

@@ -10,13 +10,14 @@ export interface GameFilter {
   /** Played within this many days. */
   days: 'all' | '7' | '30' | '90';
   accuracy: 'all' | 'high' | 'mid' | 'low';
+  flagged: 'all' | 'yes';
 }
 export type GameSort = 'newest' | 'oldest' | 'accuracy-high' | 'accuracy-low' | 'opponent-high' | 'opponent-low';
 
-export const NO_FILTER: GameFilter = { outcome: 'all', timeClass: 'all', color: 'all', days: 'all', accuracy: 'all' };
+export const NO_FILTER: GameFilter = { outcome: 'all', timeClass: 'all', color: 'all', days: 'all', accuracy: 'all', flagged: 'all' };
 
 interface Entry {
-  info: Pick<RecentGame, 'endTime' | 'timeClass' | 'userColor' | 'outcome'> & Record<'white' | 'black', { rating: number }>;
+  info: Pick<RecentGame, 'id' | 'endTime' | 'timeClass' | 'userColor' | 'outcome'> & Record<'white' | 'black', { rating: number }>;
   accuracy: Record<Side, number | null> | null;
 }
 
@@ -41,7 +42,10 @@ interface Facts {
   /** ms */
   playedAt: number;
   accuracy: number | null;
+  flagged: boolean;
 }
+
+const NONE: ReadonlySet<string> = new Set();
 
 function matches(g: Facts, f: GameFilter, now: number): boolean {
   return (
@@ -49,19 +53,20 @@ function matches(g: Facts, f: GameFilter, now: number): boolean {
     (f.timeClass === 'all' || g.timeClass === f.timeClass) &&
     (f.color === 'all' || g.color === f.color) &&
     (f.days === 'all' || g.playedAt >= now - Number(f.days) * 86_400_000) &&
-    accuracyFits(g.accuracy, f.accuracy)
+    accuracyFits(g.accuracy, f.accuracy) &&
+    (f.flagged === 'all' || g.flagged)
   );
 }
 
-/** The saved stats rows the filter keeps. `now` in ms. */
-export function filterStats(stats: readonly GameStat[], f: GameFilter, now: number): GameStat[] {
-  return stats.filter((s) => matches({ ...s, playedAt: Date.parse(s.playedAt), accuracy: shownAccuracy(s.accuracy) }, f, now));
+/** The saved stats rows the filter keeps. `now` in ms; `flagged`: ids of flagged games. */
+export function filterStats(stats: readonly GameStat[], f: GameFilter, now: number, flagged = NONE): GameStat[] {
+  return stats.filter((s) => matches({ ...s, playedAt: Date.parse(s.playedAt), accuracy: shownAccuracy(s.accuracy), flagged: flagged.has(s.gameId) }, f, now));
 }
 
-/** `now` in ms. Games missing the sorted value go last, in either direction; ties keep the newest first. */
-export function filterGames<T extends Entry>(entries: readonly T[], f: GameFilter, sort: GameSort, now: number): T[] {
+/** `now` in ms; `flagged`: ids of flagged games. Games missing the sorted value go last, in either direction; ties keep the newest first. */
+export function filterGames<T extends Entry>(entries: readonly T[], f: GameFilter, sort: GameSort, now: number, flagged = NONE): T[] {
   const out = entries.filter((e) =>
-    matches({ ...e.info, color: e.info.userColor, playedAt: e.info.endTime * 1000, accuracy: accuracyOf(e) }, f, now),
+    matches({ ...e.info, color: e.info.userColor, playedAt: e.info.endTime * 1000, accuracy: accuracyOf(e), flagged: flagged.has(e.info.id) }, f, now),
   );
   const value: (e: T) => number | null = sort.startsWith('accuracy')
     ? accuracyOf

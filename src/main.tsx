@@ -10,6 +10,8 @@ import './store/prefs';
 import './store/gameSounds';
 import './store/newGames';
 import './store/streak';
+import { followFlags } from './store/flags';
+import { startFlagBridge } from './store/flagBridge';
 import { initNav } from './store/nav';
 import { liftSplash } from './splash';
 import { Tutorial } from './components/tutorial/Tutorial';
@@ -19,6 +21,8 @@ initInstall();
 initNav();
 initAccount();
 startAutoRefresh();
+followFlags();
+startFlagBridge();
 restoreSavedGamesIfOffline();
 // Back online while the saved list is shown: fetch the live one.
 window.addEventListener('online', () => {

@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "Flag for ReVue",
+  "version": "1.0.0",
+  "description": "When a Chess.com game ends, flag it to review later in ReVue. Not affiliated with Chess.com.",
+  "icons": { "48": "icons/48.png", "128": "icons/128.png" },
+  "permissions": ["storage"],
+  "content_scripts": [
+    {
+      "matches": ["https://www.chess.com/*"],
+      "js": ["core.js", "chesscom.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://revue-kappa.vercel.app/*", "http://localhost/*"],
+      "js": ["revue.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

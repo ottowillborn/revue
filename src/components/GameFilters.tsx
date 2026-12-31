@@ -77,7 +77,7 @@ export function GameFilters({ timeClasses, children }: { timeClasses: Iterable<s
   classes.delete('');
   const times: Options = [['all', 'All'], ...[...classes].sort().map((c): [string, string] => [c, c])];
   // The button counts what it hides; the chips speak for themselves.
-  const hidden = activeFilters({ ...filter, timeClass: 'all', color: 'all' });
+  const hidden = activeFilters({ ...filter, timeClass: 'all', color: 'all', flagged: 'all' });
   const field = (key: keyof GameFilter, label: string, options: Options) => (
     <Select
       label={label}
@@ -93,6 +93,16 @@ export function GameFilters({ timeClasses, children }: { timeClasses: Iterable<s
       <div className="flex flex-wrap items-center gap-2">
         <Chips label="Time control" value={filter.timeClass} options={times} onChange={(timeClass) => set({ timeClass })} />
         <Chips label="Colour" value={filter.color} options={COLORS} onChange={(v) => set({ color: v as GameFilter['color'] })} />
+        <button
+          type="button"
+          aria-pressed={filter.flagged === 'yes'}
+          aria-label="Flagged games only"
+          title="Flagged games only"
+          onClick={() => set({ flagged: filter.flagged === 'yes' ? 'all' : 'yes' })}
+          className={`${CONTROL} flex min-h-[2.125rem] items-center pointer-coarse:min-w-11 pointer-coarse:justify-center ${filter.flagged === 'yes' ? 'border-ember-dim text-ink-100' : 'border-ink-700 text-ink-300'}`}
+        >
+          <Icon name="flag" className={`h-4 w-4 ${filter.flagged === 'yes' ? 'text-ember [&_path]:fill-current' : ''}`} />
+        </button>
         <button
           type="button"
           onClick={toggle}
