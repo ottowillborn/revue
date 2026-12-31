@@ -138,7 +138,8 @@ the WASM by name). No other Stockfish build is shipped.
   the answer away. Unfinished ladder puzzles get no engine help.
 - **Move sounds:** synthesized in the browser; Settings turns them off.
   **Extra sounds** (off by default) swaps in recordings for check and mate, and
-  plays one when you step onto the last move of a game the player won or lost.
+  plays one when you step onto the last move of a game the player won or lost
+  (when the player is mated, it replaces the mate one).
   The files are in `src/assets/sounds`, assigned in `src/lib/clips.ts`.
 - **Recent games:** each game says how it ended (checkmate, resignation,
   timeout…). The last fetched list shows at once and new games are added

@@ -38,6 +38,11 @@ describe('game ending sounds', () => {
     expect(vi.mocked(playClip).mock.calls).toEqual([['win', 2]]);
   });
 
+  it('play the loss right away when the player is mated', () => {
+    play(mated, 'white');
+    expect(vi.mocked(playClip).mock.calls).toEqual([['loss', 0.4]]);
+  });
+
   it('go by who the player is, not by a flipped board', () => {
     useGame.getState().openGame(resigned('1-0'), 'white', 'w');
     useGame.getState().flip();

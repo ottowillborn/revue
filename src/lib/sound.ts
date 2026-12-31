@@ -76,6 +76,8 @@ const buffers = new Map<ClipEvent, Promise<AudioBuffer>>();
 let playing: AudioBufferSourceNode[] = [];
 /** Bumped by stopClips, so a clip still loading then doesn't start after it. */
 let stops = 0;
+/** A lost game's clip is waiting or playing: it replaces the mate clip. */
+let losing = false;
 
 function clip(c: AudioContext, event: ClipEvent): Promise<AudioBuffer> {
   let b = buffers.get(event);
@@ -102,6 +104,10 @@ export function playClip(event: ClipEvent, delay = 0) {
   const c = ctx;
   const at = c.currentTime + delay;
   const asked = stops;
+  if (event === 'loss') losing = true;
+  const over = () => {
+    if (event === 'loss' && asked === stops) losing = false;
+  };
   clip(c, event)
     .then((buffer) => {
       if (asked !== stops) return;
@@ -110,22 +116,26 @@ export function playClip(event: ClipEvent, delay = 0) {
       const g = c.createGain();
       g.gain.value = MEME_CLIPS[event].gain;
       src.connect(g).connect(c.destination);
-      src.onended = () => (playing = playing.filter((s) => s !== src));
+      src.onended = () => {
+        playing = playing.filter((s) => s !== src);
+        over();
+      };
       playing.push(src);
       src.start(Math.max(at, c.currentTime));
     })
-    .catch(() => {});
+    .catch(over);
 }
 
 /** Cuts off every clip that is playing or about to. */
 export function stopClips() {
   stops++;
+  losing = false;
   for (const src of playing) src.stop();
   playing = [];
 }
 
 export function playSound(sound: Sound, memes = false) {
-  if (memes && (sound === 'check' || sound === 'mate')) return playClip(sound);
+  if (memes && (sound === 'check' || (sound === 'mate' && !losing))) return playClip(sound);
   if (!ctx || ctx.state !== 'running') return;
   const at = ctx.currentTime;
   tap(ctx, at, sound === 'capture' ? 2200 : 1300, sound === 'capture' ? 0.32 : 0.2, 0.05);
