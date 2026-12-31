@@ -126,7 +126,8 @@ function StartView() {
   return (
     <div className="text-sm text-ink-300">
       <h2 className="text-base font-semibold text-ink-100">Starting position</h2>
-      <p className="mt-1.5">
+      <p className="mt-1.5 pointer-fine:hidden">Step through with the buttons under the board, or pick a key moment.</p>
+      <p className="mt-1.5 hidden pointer-fine:block">
         Step with <kbd className="rounded bg-ink-700 px-1">→</kbd>, or press <kbd className="rounded bg-ink-700 px-1">K</kbd> to jump
         to the next key moment. <kbd className="rounded bg-ink-700 px-1">?</kbd> lists all shortcuts.
       </p>

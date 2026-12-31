@@ -118,7 +118,7 @@ const STEPS: Step[] = [
     title: 'Step through a review',
     visual: <StepBoard />,
     points: [
-      <>Use the buttons under the board, or <Key>←</Key> <Key>→</Key>.</>,
+      <>Use the buttons under the board<span className="hidden pointer-fine:inline">, or <Key>←</Key> <Key>→</Key></span>.</>,
       <>A <B>badge</B> rates each move, and a green <B>arrow</B> shows a better one. The Debrief panel says why.</>,
       <><B>Key moments</B> takes you to where the game turned.</>,
       <><B>Drag any piece</B> to try your own idea. The engine scores it live.</>,
@@ -147,7 +147,7 @@ const STEPS: Step[] = [
     visual: <HeaderVisual />,
     points: [
       <>The <B>arrow</B> at the top left takes you back.</>,
-      <>On a keyboard, press <Key>?</Key> in a review to see every shortcut.</>,
+      <span data-keys>Press <Key>?</Key> in a review to see every shortcut.</span>,
       <>To see this again, open <B>Settings</B> and choose “How ReVue works”.</>,
     ],
   },
@@ -221,7 +221,7 @@ function TutorialDialog({ user }: { user: string }) {
             <div className="mx-auto w-full max-w-[15rem] sm:col-start-1 sm:row-span-2 sm:row-start-1 sm:max-w-none">{step.visual}</div>
             <ul className="list-disc space-y-2 pl-4 text-sm leading-relaxed text-ink-300 marker:text-ink-600 sm:col-start-2">
               {step.points.map((p, i) => (
-                <li key={i}>{p}</li>
+                <li key={i} className="not-pointer-fine:has-data-keys:hidden">{p}</li>
               ))}
             </ul>
           </div>

@@ -1,4 +1,5 @@
 import type { Replay } from '../../hooks/useReplay';
+import { keyTitle } from '../../hooks/shortcuts';
 import { Icon } from '../icons';
 
 /** The "Retry" button beside them: narrow, so all fit in one row on a phone. */
@@ -11,10 +12,10 @@ export function StepButtons({ replay }: { replay: Replay }) {
     'grid h-9 w-11 place-items-center rounded-lg border border-ink-700 text-ink-100 hover:bg-ink-800 disabled:opacity-30 pointer-coarse:h-11';
   return (
     <div className="ml-auto flex gap-1">
-      <button type="button" className={btn} onClick={() => replay.step(-1)} disabled={!replay.canBack} aria-label="Previous move" title="Previous move (←)">
+      <button type="button" className={btn} onClick={() => replay.step(-1)} disabled={!replay.canBack} aria-label="Previous move" title={keyTitle('Previous move', '←')}>
         <Icon name="prev" className="h-4 w-4" />
       </button>
-      <button type="button" className={btn} onClick={() => replay.step(1)} disabled={!replay.canForward} aria-label="Next move" title="Next move (→)">
+      <button type="button" className={btn} onClick={() => replay.step(1)} disabled={!replay.canForward} aria-label="Next move" title={keyTitle('Next move', '→')}>
         <Icon name="next" className="h-4 w-4" />
       </button>
     </div>

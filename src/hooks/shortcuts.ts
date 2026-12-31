@@ -87,3 +87,8 @@ export function findMistake(
   for (let i = hits.length - 1; i >= 0; i--) if (hits[i]! < index) return hits[i]!;
   return null;
 }
+
+/** Tooltip naming a button's key. None on touch screens, where a long press would show it. */
+export function keyTitle(label: string, key: string): string | undefined {
+  return window.matchMedia('(pointer: fine)').matches ? `${label} (${key})` : undefined;
+}
