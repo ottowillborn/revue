@@ -9,6 +9,7 @@ import { useAccount } from '../store/account';
 import { useSaved } from '../store/saved';
 import { useGameFilter } from '../store/gameFilter';
 import { useNewGames } from '../store/newGames';
+import { endingOf } from '../lib/ending';
 import { isNewGame } from '../lib/newGames';
 import { filterGames } from '../lib/gameFilter';
 import { GameFilters, GameSortMenu } from './GameFilters';
@@ -108,6 +109,7 @@ function Row({ entry, onOpen, who, average, isNew, returned }: RowProps) {
   const { info } = entry;
   const opp = info.userColor === 'w' ? info.black : info.white;
   const mine = info.userColor === 'w' ? info.white : info.black;
+  const ending = endingOf(info, entry.game);
   return (
     <li data-id={entry.info.id} data-returned={returned || undefined} className={`relative border-b border-ink-800 last:border-0 ${returned ? 'returned' : ''}`}>
       {isNew && <span className="absolute left-[3px] top-1/2 z-10 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-ember sm:left-[5px]" title="New" aria-hidden />}
@@ -137,6 +139,11 @@ function Row({ entry, onOpen, who, average, isNew, returned }: RowProps) {
             {opp.rating > 0 && <span className="shrink-0 font-mono text-xs text-ink-400 tabular">({opp.rating})</span>}
           </span>
           <span className="mt-0.5 block truncate text-xs text-ink-400">
+            {ending && (
+              <span className="mr-0.5 rounded bg-ink-800 px-1.5 py-px text-[11px] text-ink-300" title={`How it ended: ${ending}`}>
+                {ending}
+              </span>
+            )}{' '}
             <span className="capitalize">{info.timeClass}</span>
             {info.rated ? '' : ' · unrated'} · {formatDate(info.endTime)}
             {mine.rating > 0 && info.timeClass !== 'imported' && (
