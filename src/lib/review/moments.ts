@@ -1,11 +1,12 @@
 import type { MoveReview } from './review';
 import type { Label } from './config';
+import type { Side } from '../types';
 
 /**
  * Turning points: the few plies where the game changed hands. Picked from the
  * win% swings of the move review, so they need no extra engine work.
  */
-export type MomentKind = 'decisive' | 'missed-win' | 'swing';
+export type MomentKind = 'decisive' | 'missed-win' | 'swing' | 'good';
 
 export interface KeyMoment {
   ply: number;
@@ -38,7 +39,11 @@ export const MOMENT_CONFIG = {
  * The 0–5 key moments, in game order. Needs every move reviewed (returns []
  * otherwise, so the list doesn't reshuffle while the engine streams).
  */
-export function findKeyMoments(moves: readonly (MoveReview | undefined)[], cfg = MOMENT_CONFIG): KeyMoment[] {
+export function findKeyMoments(
+  moves: readonly (MoveReview | undefined)[],
+  { side = null, max = MOMENT_CONFIG.max }: { side?: Side | null; max?: number } = {},
+): KeyMoment[] {
+  const cfg = MOMENT_CONFIG;
   if (moves.length === 0 || !moves.every(Boolean)) return [];
   const all = moves as MoveReview[];
 
@@ -46,6 +51,7 @@ export function findKeyMoments(moves: readonly (MoveReview | undefined)[], cfg =
   let decisive: KeyMoment | null = null;
   for (let i = 0; i < all.length && !decisive; i++) {
     const m = all[i]!;
+    if (side && m.color !== side) continue;
     if (!BAD.has(m.label) || m.winBefore < cfg.decisiveBefore || m.winAfter > cfg.decisiveAfter) continue;
     // Every later position, from the mover's side.
     const recovers = all.slice(i + 1).some((n) => (n.color === m.color ? n.winAfter : 100 - n.winAfter) > 50);
@@ -54,7 +60,7 @@ export function findKeyMoments(moves: readonly (MoveReview | undefined)[], cfg =
 
   const candidates: KeyMoment[] = [];
   for (const m of all) {
-    if (!BAD.has(m.label) || m.ply === decisive?.ply) continue;
+    if (!BAD.has(m.label) || m.ply === decisive?.ply || (side && m.color !== side)) continue;
     const missedWin = m.bestWin >= cfg.missedWinBest && m.winAfter <= cfg.missedWinAfter;
     const swing = missedWin ? Math.max(m.loss, m.bestWin - m.winAfter) : m.loss;
     if (swing < cfg.fillSwing) continue;
@@ -64,14 +70,42 @@ export function findKeyMoments(moves: readonly (MoveReview | undefined)[], cfg =
   const head = decisive ? [decisive] : [];
   const big = candidates.filter((c) => c.swing >= cfg.minSwing);
   const fill = candidates.filter((c) => c.swing < cfg.minSwing).slice(0, Math.max(0, cfg.min - head.length - big.length));
-  const picked = [...head, ...big, ...fill].slice(0, cfg.max);
+  const picked = [...head, ...big, ...fill].slice(0, max);
   return picked.sort((a, b) => a.ply - b.ply);
+}
+
+/** Mistakes shown first in a review. */
+export const HIGHLIGHT_MAX = 3;
+
+/**
+ * The move most worth praising: a brilliant or great one, else the engine's
+ * choice, preferring the one where the alternatives were worst. Null when there is none.
+ */
+export function bestMoment(moves: readonly (MoveReview | undefined)[], side: Side | null = null): KeyMoment | null {
+  let best: { m: MoveReview; score: number } | null = null;
+  for (const m of moves) {
+    if (!m || (side && m.color !== side)) continue;
+    const gap = m.secondWin === undefined ? 0 : m.bestWin - m.secondWin;
+    const rank = m.label === 'brilliant' ? 200 : m.label === 'great' ? 100 : m.label === 'best' ? 0 : -1;
+    if (rank < 0) continue;
+    const score = rank + gap;
+    if (!best || score > best.score) best = { m, score };
+  }
+  return best && { ply: best.m.ply, kind: 'good', label: best.m.label, swing: 0 };
+}
+
+/** What a review opens with: the biggest mistakes (of `side`, or of both) and one thing done well, in game order. */
+export function highlights(moves: readonly (MoveReview | undefined)[], side: Side | null): KeyMoment[] {
+  if (moves.length === 0 || !moves.every(Boolean)) return [];
+  const good = bestMoment(moves, side);
+  return [...findKeyMoments(moves, { side, max: HIGHLIGHT_MAX }), ...(good ? [good] : [])].sort((a, b) => a.ply - b.ply);
 }
 
 export const MOMENT_TITLE: Record<MomentKind, string> = {
   decisive: 'Decisive mistake',
   'missed-win': 'Missed win',
   swing: 'Turning point',
+  good: 'Well played',
 };
 
 /** The next (dir 1) or previous (dir −1) moment's ply from position `index`, if any. */

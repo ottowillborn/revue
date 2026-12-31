@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { Game } from '../lib/types';
+import type { Game, Side } from '../lib/types';
 import { parsePgn, summarizeGames, PgnError, type GameSummary } from '../lib/pgn';
 
 export type Orientation = 'white' | 'black';
@@ -12,13 +12,15 @@ interface GameState {
   /** Current position index: 0 = start, n = after ply n. */
   index: number;
   orientation: Orientation;
+  /** The side the listed player had, when the game came from a player's list. */
+  player: Side | null;
   /** False during key auto-repeat so the board jumps instead of animating. */
   animate: boolean;
 
   importText: (text: string) => void;
   pickGame: (summary: GameSummary) => void;
   /** Opens an already-parsed game (e.g. from the Chess.com list). */
-  openGame: (game: Game, orientation?: Orientation) => void;
+  openGame: (game: Game, orientation?: Orientation, player?: Side | null) => void;
   closeGame: () => void;
   goto: (i: number, animate?: boolean) => void;
   step: (delta: number, animate?: boolean) => void;
@@ -31,6 +33,7 @@ export const useGame = create<GameState>((set, get) => ({
   importError: null,
   index: 0,
   orientation: 'white',
+  player: null,
   animate: true,
 
   importText(text) {
@@ -56,8 +59,8 @@ export const useGame = create<GameState>((set, get) => ({
     }
   },
 
-  openGame(game, orientation = 'white') {
-    loadGame(game, orientation);
+  openGame(game, orientation = 'white', player = null) {
+    loadGame(game, orientation, player);
   },
 
   closeGame() {
@@ -80,7 +83,7 @@ export const useGame = create<GameState>((set, get) => ({
   },
 }));
 
-function loadGame(game: Game, orientation: Orientation = 'white') {
+function loadGame(game: Game, orientation: Orientation = 'white', player: Side | null = null) {
   useGame.setState({
     game,
     picker: null,
@@ -88,6 +91,7 @@ function loadGame(game: Game, orientation: Orientation = 'white') {
     index: 0,
     animate: true,
     orientation,
+    player,
   });
   for (const fn of gameListeners) fn(game);
 }

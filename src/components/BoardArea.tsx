@@ -3,6 +3,7 @@ import type { DrawShape } from '@lichess-org/chessground/draw';
 import type { Dests, Key } from '@lichess-org/chessground/types';
 import { useGame } from '../store/game';
 import { useAnalysis } from '../store/analysis';
+import { useUi } from '../store/ui';
 import { useDisplayed } from '../hooks/useDisplayed';
 import { useLiveEval } from '../hooks/useLiveEval';
 import { inCheck, turnOf } from '../lib/chessutil';
@@ -37,6 +38,7 @@ export function BoardArea({ override, dests, onMove }: Props) {
   const orientation = useGame((s) => s.orientation);
   const animate = useGame((s) => s.animate);
   const evals = useAnalysis((s) => s.evals);
+  const line = useUi((s) => s.sideline);
   const d = useDisplayed();
   const live = useLiveEval(!override && d.inLine ? d.fen : null);
 
@@ -54,6 +56,13 @@ export function BoardArea({ override, dests, onMove }: Props) {
   const shapes = useMemo<DrawShape[]>(() => {
     if (override) return override.shapes;
     const out: DrawShape[] = [];
+    // A line being shown: an arrow for its next move, before it is played.
+    const next = line?.source === 'engine' ? line.moves[line.cursor] : undefined;
+    if (line && next) {
+      const key = line.cursor % 2 === 0;
+      const brush = !key ? 'pmLine' : line.shows === 'punish' ? 'red' : 'pmBest';
+      return [{ orig: next.uci.slice(0, 2) as Key, dest: next.uci.slice(2, 4) as Key, brush }];
+    }
     if (d.inLine) {
       const best = live.ev?.lines[0]?.pv[0];
       if (best) out.push({ orig: best.slice(0, 2) as Key, dest: best.slice(2, 4) as Key, brush: 'pmLine' });
@@ -69,7 +78,7 @@ export function BoardArea({ override, dests, onMove }: Props) {
     return out;
     // live.ev identity changes per depth; only the best move matters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [override, d.inLine, d.move, d.ply, live.ev?.lines[0]?.pv[0]]);
+  }, [override, line, d.inLine, d.move, d.ply, live.ev?.lines[0]?.pv[0]]);
 
   const lm = useMemo(() => (lastMove ? (lastMove as Key[]) : undefined), [lastMove?.[0], lastMove?.[1]]);
   const check = useMemo(() => inCheck(fen), [fen]);

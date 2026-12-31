@@ -4,6 +4,8 @@ import { useTrain, useTrainPlayer } from '../../store/train';
 import { dueItems, dueText, SESSION_SIZE } from '../../lib/train/schedule';
 import type { TrainItem, TrainKind } from '../../lib/train/types';
 import { LabelIcon } from '../labels';
+import { habitCount, habits } from '../../lib/train/habits';
+import { CAUSE_TEXT } from '../../lib/review/causes';
 import { useDue } from '../../hooks/useDue';
 import { StreakText } from './StreakText';
 import { TrainSession } from './TrainSession';
@@ -61,6 +63,31 @@ function KindCard({ kind, items, primary }: { kind: TrainKind; items: TrainItem[
         </button>
         {!due && own.length > 0 && <span className="text-xs text-ink-400">Nothing due · next {nextDue(own, now)}</span>}
       </div>
+    </section>
+  );
+}
+
+/** Kinds of mistake that keep coming back across games, each with a session of just those. */
+function Habits({ items }: { items: TrainItem[] }) {
+  const start = useTrain((s) => s.start);
+  const found = useMemo(() => habits(items).slice(0, 3), [items]);
+  if (!found.length) return null;
+  return (
+    <section className={`${CARD} mt-4`} aria-label="Mistakes you repeat">
+      <h2 className="text-base font-medium">Mistakes you repeat</h2>
+      <ul className="mt-2 divide-y divide-ink-800">
+        {found.map((h) => (
+          <li key={h.cause} className="flex items-center gap-3 py-2">
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm text-ink-100">{CAUSE_TEXT[h.cause].title}</span>
+              <span className="block text-xs text-ink-400 tabular">{habitCount(h)}</span>
+            </span>
+            <button type="button" onClick={() => start('puzzle', soonest(h.items))} className={SECONDARY}>
+              Practise {Math.min(h.items.length, SESSION_SIZE)}
+            </button>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -151,6 +178,7 @@ export function TrainPage() {
             <KindCard kind="puzzle" items={own} primary />
             <KindCard kind="opening" items={own} primary={false} />
           </div>
+          <Habits items={own} />
           <LearnPicker items={own} />
           {recent.length > 0 && (
             <section className="mt-6" aria-label="Recent puzzles">

@@ -25,6 +25,7 @@ import { CARD, SERIES, date, fmt, useWidth } from './stats/shared';
 import { RatingChart } from './stats/RatingChart';
 import { TimeManagement } from './stats/TimeManagement';
 import { Splits } from './stats/Splits';
+import { habitSentence, habits as repeatedMistakes } from '../lib/train/habits';
 import { Patterns } from './stats/Patterns';
 import { useGameFilter } from '../store/gameFilter';
 import { filterStats } from '../lib/gameFilter';
@@ -447,7 +448,14 @@ export function Dashboard() {
   const byResult = useMemo(() => accuracyByResult(shown), [shown]);
   const byOpponent = useMemo(() => accuracyByOpponent(shown), [shown]);
   const ratingLines = useMemo(() => ratingSeries(shown), [shown]);
-  const habits = useMemo(() => patterns(shown), [shown]);
+  const trainItems = useTrain((s) => s.items);
+  const habits = useMemo(() => {
+    const ids = new Set(shown.map((s) => s.gameId));
+    const own = trainItems.filter((i) => i.username === chesscom?.toLowerCase() && ids.has(i.meta.gameId));
+    // The most repeated kind of mistake first: it's the one to act on.
+    const repeated = repeatedMistakes(own).slice(0, 1).map((h) => ({ id: `mistake-${h.cause}`, text: habitSentence(h) }));
+    return [...repeated, ...patterns(shown)];
+  }, [shown, trainItems, chesscom]);
   // Ratings from the listed games too, so they show before any stats are saved.
   const rated = useMemo(() => {
     const listed =

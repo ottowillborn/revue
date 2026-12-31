@@ -331,14 +331,15 @@ describe('template explanations', () => {
     expect(r.delta).toBe(-2);
   });
 
-  it('missed better move falls back with numbers', () => {
+  it('says so when no reason can be named', () => {
     const fen = '4k3/8/8/8/8/8/4P3/4K3 w - - 0 1';
     const { e } = explainGame(`[FEN "${fen}"]\n\n1. Kd2`, cp(fen, [600, 580], [['e1d2'], ['e2e4']]), cp('4k3/8/8/8/8/8/3KP3/8 b - - 1 1', [600], [['e8e7']]));
     // Kd2 *was* the best here: falls through to the engine line.
     expect(e.kind).toBe('engine-line');
     const g2 = explainGame(`[FEN "${fen}"]\n\n1. Kf1`, cp(fen, [600, 300], [['e1d2'], ['e2e4']]), cp('4k3/8/8/8/8/8/4P3/5K2 b - - 1 1', [250], [['e8e7']]));
     expect(g2.e.kind).toBe('missed-better');
-    expect(g2.e.text).toMatch(/^Kd2 was better: \d+% win chance instead of \d+%\.$/);
+    expect(g2.e.found).toBe(false);
+    expect(g2.e.text).toMatch(/^No single tactic explains this one: Kd2 /);
   });
 
   it('brilliant explanation names the sacrifice', () => {

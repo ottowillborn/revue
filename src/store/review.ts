@@ -14,11 +14,13 @@ export const useReview = create<ReviewState>(() => ({ review: null, book: EMPTY_
 
 let memo: ReviewMemo = new Map();
 let memoKey: string | null = null;
+/** Labels wait for the opening book: without it, book moves would first show another label. */
+let bookSettled = false;
 
 function recompute() {
   const game = useGame.getState().game;
   const { evals, gameKey } = useAnalysis.getState();
-  if (!game || gameKey !== game.key) {
+  if (!game || gameKey !== game.key || !bookSettled) {
     if (useReview.getState().review) useReview.setState({ review: null });
     return;
   }
@@ -37,7 +39,10 @@ useAnalysis.subscribe((s, p) => {
 useGame.subscribe((s, p) => {
   if (s.game !== p.game) recompute();
 });
-void loadOpeningBook().then((book) => {
-  useReview.setState({ book });
-  recompute();
-});
+void loadOpeningBook()
+  .catch(() => EMPTY_BOOK)
+  .then((book) => {
+    bookSettled = true;
+    useReview.setState({ book });
+    recompute();
+  });
