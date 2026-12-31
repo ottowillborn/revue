@@ -56,11 +56,36 @@ describe('isValidUsername', () => {
 });
 
 describe('fetchRecentGames', () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
 
   const archive = (m: string) => `https://api.chess.com/pub/player/alice/games/2026/${m}`;
 
+  it('needs one request when this month has enough games', async () => {
+    vi.useFakeTimers({ now: Date.UTC(2026, 11, 15), toFake: ['Date'] });
+    const calls: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      calls.push(url);
+      return Response.json({ games: [raw({ uuid: 'a', end_time: 1 }), raw({ uuid: 'b', end_time: 2 })] });
+    });
+    expect((await fetchRecentGames('Alice', { limit: 2 })).map((g) => g.id)).toEqual(['b', 'a']);
+    expect(calls).toEqual([archive('12')]);
+  });
+
+  it('falls back to the archive list when there are no games this month', async () => {
+    vi.useFakeTimers({ now: Date.UTC(2027, 0, 1), toFake: ['Date'] });
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url.endsWith('/2027/01')) return new Response('', { status: 404 });
+      if (url.endsWith('/archives')) return Response.json({ archives: [archive('12')] });
+      return Response.json({ games: [raw({ uuid: 'dec' })] });
+    });
+    expect((await fetchRecentGames('Alice')).map((g) => g.id)).toEqual(['dec']);
+  });
+
   it('reads archives newest first until it has enough games', async () => {
+    vi.useFakeTimers({ now: Date.UTC(2026, 11, 15), toFake: ['Date'] });
     const calls: string[] = [];
     vi.stubGlobal('fetch', async (url: string) => {
       calls.push(url);
@@ -70,8 +95,8 @@ describe('fetchRecentGames', () => {
       return Response.json({ games });
     });
     const games = await fetchRecentGames('Alice', { limit: 5 });
-    expect(calls[0]).toBe('https://api.chess.com/pub/player/alice/games/archives');
-    expect(calls.slice(1)).toEqual([archive('12'), archive('11')]);
+    // This month isn't fetched twice.
+    expect(calls).toEqual([archive('12'), 'https://api.chess.com/pub/player/alice/games/archives', archive('11')]);
     expect(games.map((g) => g.id)).toEqual(['12-2', '12-1', '12-0', '11-2', '11-1']);
   });
 
@@ -82,10 +107,11 @@ describe('fetchRecentGames', () => {
     const calls: string[] = [];
     vi.stubGlobal('fetch', async (url: string) => {
       calls.push(url);
+      if (!url.endsWith('/archives')) return new Response('', { status: 404 });
       return Response.json({ archives: ['https://evil.example/x'] });
     });
     expect(await fetchRecentGames('alice')).toEqual([]);
-    expect(calls).toHaveLength(1);
+    expect(calls.every((u) => u.startsWith('https://api.chess.com/'))).toBe(true);
   });
 
   it('reports network failures and rate limits plainly', async () => {

@@ -129,6 +129,9 @@ the WASM by name). No other Stockfish build is shipped.
   While solving your own puzzles, a wrong try says why it fails without giving
   the answer away. Unfinished ladder puzzles get no engine help.
 - **Move sounds:** synthesized in the browser; Settings turns them off.
+- **Recent games:** the last fetched list shows at once and new games are added
+  on top when Chess.com answers. An open list checks again every 5 minutes, and
+  when you come back to the tab.
 - **Offline:** the last fetched list and every game you open or paste are kept
   in `localStorage`. Without a connection (or when Chess.com doesn't answer)
   the list shows those saved games, marked *Offline — showing saved games*;

@@ -14,7 +14,7 @@ import { useUi } from './ui';
 import { useRetry } from './retry';
 import { summarizeGame, type GameStat } from '../lib/stats';
 import { localRecentGame } from '../lib/saved';
-import { loadOpened, saveOpened, saveSavedList, savedGamesFor, useSaved } from './saved';
+import { loadOpened, loadSavedList, saveOpened, saveSavedList, savedGamesFor, useSaved } from './saved';
 import { gameReviewed } from '../lib/train/feed';
 
 /**
@@ -113,24 +113,28 @@ let searchAbort: AbortController | null = null;
 
 /** How often an open list checks Chess.com for new games. */
 export const REFRESH_EVERY_MS = 5 * 60_000;
+/** Coming back to the tab (say, after a game on Chess.com) checks again if the last check is at least this old. */
+export const REFRESH_ON_RETURN_MS = 30_000;
 
 /**
  * Checks for new games every REFRESH_EVERY_MS while the tab is visible, and
- * when the tab comes back after that long. Called once at startup.
+ * when the tab comes back after REFRESH_ON_RETURN_MS. Called once at startup.
  */
 export function startAutoRefresh(): () => void {
-  const due = () => {
+  const due = (after: number) => {
     const { checkedAt } = useRecent.getState();
-    return document.visibilityState === 'visible' && checkedAt !== null && Date.now() - checkedAt >= REFRESH_EVERY_MS;
+    return document.visibilityState === 'visible' && checkedAt !== null && Date.now() - checkedAt >= after;
   };
-  const tick = () => {
-    if (due()) void useRecent.getState().refresh();
+  const check = (after: number) => {
+    if (due(after)) void useRecent.getState().refresh();
   };
+  const tick = () => check(REFRESH_EVERY_MS);
+  const onReturn = () => check(REFRESH_ON_RETURN_MS);
   const timer = setInterval(tick, 30_000);
-  document.addEventListener('visibilitychange', tick);
+  document.addEventListener('visibilitychange', onReturn);
   return () => {
     clearInterval(timer);
-    document.removeEventListener('visibilitychange', tick);
+    document.removeEventListener('visibilitychange', onReturn);
   };
 }
 
@@ -159,22 +163,38 @@ export const useRecent = create<RecentState>((set, get) => ({
     const abort = new AbortController();
     searchAbort = abort;
     pause();
-    set({ username: name, status: 'loading', error: null, entries: [], listedFor: name, refreshing: false, refreshError: null });
+    // The player's last fetched list shows at once, while Chess.com is asked for newer games.
+    const saved = loadSavedList();
+    const cached = saved?.username === name ? saved.games : [];
+    const instant = cached.length > 0;
+    set({
+      username: name,
+      status: instant ? 'ready' : 'loading',
+      error: null,
+      entries: cached.map(toEntry),
+      listedFor: name,
+      refreshing: instant,
+      checkedAt: null,
+      refreshError: null,
+    });
+    useSaved.setState({ showingSaved: false, savedAt: null });
     try {
       localStorage.setItem(USERNAME_KEY, name);
     } catch {
       /* ignore */
     }
+    if (instant) pump();
     try {
-      const games = await recentDeps.fetch(name, { signal: abort.signal });
+      const games = await recentDeps.fetch(name, { signal: abort.signal, fresh: instant });
       if (searchAbort !== abort) return;
-      set({ status: 'ready', entries: games.map(toEntry), checkedAt: Date.now() });
+      set({ status: 'ready', entries: mergeEntries(get().entries, games), refreshing: false, checkedAt: Date.now() });
       rememberList(name, games);
       pump();
     } catch (e) {
       if (searchAbort !== abort) return;
       if (unreachable(e) && showSavedGames(name)) return;
-      set({ status: 'error', error: e instanceof Error ? e.message : String(e) });
+      pause();
+      set({ status: 'error', entries: [], refreshing: false, error: e instanceof Error ? e.message : String(e) });
     }
   },
 
@@ -232,11 +252,13 @@ function unreachable(e: unknown): boolean {
 export function showSavedGames(username?: string): boolean {
   const saved = savedGamesFor(username);
   if (!saved) return false;
+  const { entries, listedFor } = useRecent.getState();
   useRecent.setState({
     status: 'ready',
     error: null,
     listedFor: saved.username,
-    entries: saved.games.map(toEntry),
+    // Already listed by a search: keep what has been analyzed since.
+    entries: mergeEntries(listedFor === saved.username ? entries : [], saved.games),
     checkedAt: null,
     refreshing: false,
     refreshError: null,

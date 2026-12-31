@@ -231,7 +231,7 @@ export function RecentList({ title, own = false, note = true, timeClasses = [] }
       type="button"
       onClick={() => void refresh()}
       disabled={refreshing}
-      title={checkedAt ? `Checked ${new Date(checkedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. Checks again every 5 minutes.` : undefined}
+      title={checkedAt ? `Checked ${new Date(checkedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. Checks again every 5 minutes and when you come back to this tab.` : undefined}
       className="-my-1 flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-ink-400 hover:bg-ink-800 hover:text-ink-100 disabled:hover:bg-transparent pointer-coarse:min-h-11"
     >
       <Icon name="refresh" className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin motion-reduce:animate-none' : ''}`} />

@@ -123,7 +123,16 @@ async function getJson<T>(url: string, signal?: AbortSignal, cache?: RequestCach
   return (await res.json()) as T;
 }
 
-/** The player's most recent standard games, newest first. */
+/** This month's archive, as Chess.com names it. */
+function currentMonth(base: string, now: Date): string {
+  return `${base}/games/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+/**
+ * The player's most recent standard games, newest first. Tries this month's
+ * archive first: for active players it holds the whole list, in one request.
+ * Requests stay sequential because Chess.com may rate-limit parallel ones.
+ */
 export async function fetchRecentGames(
   username: string,
   { limit = RECENT_LIMIT, signal, fresh = false }: { limit?: number; signal?: AbortSignal; fresh?: boolean } = {},
@@ -133,6 +142,19 @@ export async function fetchRecentGames(
   const name = normalizeUsername(username);
   if (!isValidUsername(name)) throw new ChessComError('That doesn’t look like a Chess.com username.');
   const base = `${API}/${encodeURIComponent(name)}`;
+  const games: RecentGame[] = [];
+  const thisMonth = currentMonth(base, new Date());
+  let gotThisMonth = false;
+  try {
+    const month = await getJson<{ games?: RawGame[] }>(thisMonth, signal, cache);
+    games.push(...toRecentGames(month.games ?? [], name));
+    gotThisMonth = true;
+  } catch (e) {
+    // Not found: no such player, or no games this month. The archive list tells which.
+    if (!(e instanceof ChessComError && e.message === 'NOT_FOUND')) throw e;
+  }
+  if (games.length >= limit) return games.slice(0, limit);
+
   let archives: string[];
   try {
     archives = (await getJson<{ archives?: string[] }>(`${base}/games/archives`, signal, cache)).archives ?? [];
@@ -140,11 +162,11 @@ export async function fetchRecentGames(
     if (e instanceof ChessComError && e.message === 'NOT_FOUND') throw new ChessComError(`No Chess.com player named “${name}”.`);
     throw e;
   }
-  const games: RecentGame[] = [];
   for (const url of archives.slice(-MAX_ARCHIVES).reverse()) {
     if (games.length >= limit) break;
     // Archive URLs come from Chess.com; only follow ones on its API host.
     if (!url.startsWith(`${API}/`)) continue;
+    if (gotThisMonth && url.toLowerCase() === thisMonth) continue;
     const month = await getJson<{ games?: RawGame[] }>(url, signal, cache);
     games.push(...toRecentGames(month.games ?? [], name));
   }
