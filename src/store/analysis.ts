@@ -135,3 +135,11 @@ onGameLoaded((game) => useAnalysis.getState().start(game));
 useGame.subscribe((s, prev) => {
   if (prev.game && !s.game) useAnalysis.getState().stop();
 });
+
+// A review that failed (the engine couldn't be downloaded, say) starts again with the connection.
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', () => {
+    const { game } = useGame.getState();
+    if (game && useAnalysis.getState().status === 'error') useAnalysis.getState().start(game);
+  });
+}

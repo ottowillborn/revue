@@ -90,10 +90,28 @@ async function tx<T>(mode: IDBTransactionMode, fn: (store: IDBObjectStore) => ID
   });
 }
 
+/**
+ * The finished reviews used last. Opening one again needn't read the disk, and as these are the
+ * same objects, moves already labelled from them stay labelled (src/store/memos.ts). Also all
+ * there is when the browser won't store anything.
+ */
+const inMemory = new Map<string, PositionEval[]>();
+const MAX_IN_MEMORY = 24;
+
+function keepInMemory(key: string, evals: (PositionEval | undefined)[]) {
+  inMemory.delete(key);
+  if (evals.includes(undefined)) return;
+  inMemory.set(key, evals as PositionEval[]);
+  if (inMemory.size > MAX_IN_MEMORY) inMemory.delete(inMemory.keys().next().value!);
+}
+
 /** Never throws: a broken or missing cache just means re-analysis. */
 export async function loadReview(key: string): Promise<(PositionEval | undefined)[] | null> {
+  const kept = inMemory.get(key);
+  if (kept) return kept;
   try {
     const hit = await tx<CachedReview | undefined>('readonly', (s) => s.get(key) as IDBRequest<CachedReview | undefined>);
+    if (hit) keepInMemory(key, hit.evals);
     return hit?.evals ?? null;
   } catch {
     return null;
@@ -105,6 +123,7 @@ let untilPrune = 1;
 const PRUNE_EVERY = 50;
 
 export async function saveReview(key: string, evals: (PositionEval | undefined)[]): Promise<void> {
+  keepInMemory(key, evals);
   const put = () => tx('readwrite', (s) => s.put({ key, evals, savedAt: Date.now() } satisfies CachedReview));
   try {
     await put();
@@ -140,6 +159,7 @@ export async function pruneReviews(keep: number): Promise<void> {
   });
   const old = all.sort((a, b) => b.savedAt - a.savedAt).slice(Math.max(0, keep));
   if (!old.length) return;
+  for (const { key } of old) inMemory.delete(key);
   await new Promise<void>((resolve, reject) => {
     const t = db.transaction(STORE, 'readwrite');
     for (const { key } of old) t.objectStore(STORE).delete(key);
@@ -149,6 +169,7 @@ export async function pruneReviews(keep: number): Promise<void> {
 }
 
 export async function clearReviews(): Promise<void> {
+  inMemory.clear();
   try {
     await tx('readwrite', (s) => s.clear());
   } catch {

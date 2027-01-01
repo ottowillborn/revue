@@ -109,14 +109,33 @@ export function toRecentGames(raw: readonly RawGame[], username: string): Recent
   return out.sort((a, b) => b.endTime - a.endTime);
 }
 
+/** A month can be megabytes on a slow connection, but one that has stalled shouldn't spin for ever. */
+export const TIMEOUT_MS = 30_000;
+
 async function getJson<T>(url: string, signal?: AbortSignal, cache?: RequestCache): Promise<T> {
-  let res: Response;
+  const abort = new AbortController();
+  const stop = () => abort.abort();
+  if (signal?.aborted) stop();
+  signal?.addEventListener('abort', stop);
+  let late = false;
+  const timer = setTimeout(() => {
+    late = true;
+    stop();
+  }, TIMEOUT_MS);
   try {
-    res = await fetch(url, { signal, cache, headers: { Accept: 'application/json' } });
+    return await read<T>(await fetch(url, { signal: abort.signal, cache, headers: { Accept: 'application/json' } }));
   } catch (e) {
-    if (signal?.aborted) throw e;
-    throw new ChessComError('Couldn’t reach Chess.com. Check your connection and try again.');
+    if (signal?.aborted || e instanceof ChessComError) throw e;
+    // A page instead of data: a proxy or a hotel's sign-in page answered.
+    if (e instanceof SyntaxError) throw new ChessComError('Chess.com’s answer couldn’t be read. Try again in a moment.');
+    throw new ChessComError(late ? 'Chess.com is taking too long to answer. Try again in a moment.' : 'Couldn’t reach Chess.com. Check your connection and try again.');
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', stop);
   }
+}
+
+async function read<T>(res: Response): Promise<T> {
   if (res.status === 404) throw new ChessComError('NOT_FOUND');
   if (res.status === 429) throw new ChessComError('Chess.com is rate-limiting requests. Wait a moment and try again.');
   if (!res.ok) throw new ChessComError(`Chess.com answered with HTTP ${res.status}.`);

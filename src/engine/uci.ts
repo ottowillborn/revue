@@ -4,32 +4,44 @@ import type { InfoLine } from './types';
 export interface EngineTransport {
   send(cmd: string): void;
   onLine(cb: (line: string) => void): void;
+  /** Settles when commands can be sent; a slow download doesn't count as an engine that is hung. */
+  ready?: Promise<void>;
   /** Fatal transport failure (e.g. the worker script or WASM failed to load). */
   onError?(cb: (err: Error) => void): void;
   terminate(): void;
 }
 
-export function workerTransport(url: string): EngineTransport {
-  const worker = new Worker(url);
+/** The worker starts once its script's URL is known. */
+export function workerTransport(url: Promise<string>): EngineTransport {
+  let worker: Worker | null = null;
+  let over = false;
   let cb: (line: string) => void = () => {};
   let errCb: (err: Error) => void = () => {};
-  worker.onmessage = (e: MessageEvent) => {
-    const data = typeof e.data === 'string' ? e.data : String(e.data);
-    for (const line of data.split('\n')) if (line) cb(line);
-  };
-  worker.onerror = (e: ErrorEvent) => {
-    e.preventDefault();
-    errCb(new Error(e.message || 'The engine failed to load.'));
-  };
+  const ready = url.then((url) => {
+    if (over) return;
+    worker = new Worker(url);
+    worker.onmessage = (e: MessageEvent) => {
+      const data = typeof e.data === 'string' ? e.data : String(e.data);
+      for (const line of data.split('\n')) if (line) cb(line);
+    };
+    worker.onerror = (e: ErrorEvent) => {
+      e.preventDefault();
+      errCb(new Error(e.message || 'The engine failed to load.'));
+    };
+  });
   return {
-    send: (cmd) => worker.postMessage(cmd),
+    ready,
+    send: (cmd) => worker?.postMessage(cmd),
     onLine: (fn) => {
       cb = fn;
     },
     onError: (fn) => {
       errCb = fn;
     },
-    terminate: () => worker.terminate(),
+    terminate: () => {
+      over = true;
+      worker?.terminate();
+    },
   };
 }
 
@@ -157,6 +169,12 @@ export class UciEngine {
     if (this.dead) return Promise.reject(new Error('engine terminated'));
     if (!this.ready) {
       this.ready = (async () => {
+        if (this.transport.ready) {
+          await this.transport.ready.catch((err: Error) => {
+            this.fail(err);
+            throw err;
+          });
+        }
         await this.command('uci', 'uciok');
         for (const [k, v] of Object.entries(options)) this.transport.send(`setoption name ${k} value ${v}`);
         if (options.MultiPV !== undefined) this.multiPv = Number(options.MultiPV);

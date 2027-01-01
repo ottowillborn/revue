@@ -94,6 +94,14 @@ describe('an engine that breaks', () => {
 });
 
 describe('UciEngine', () => {
+  it('waits for a slow download without calling the engine hung, and reports a failed one', async () => {
+    const slow = Object.assign(new FakeTransport(), { ready: new Promise<void>((r) => setTimeout(r, 60)) });
+    await new UciEngine(slow, 20).init();
+    expect(slow.sent[0]).toBe('uci');
+    const e = new UciEngine(Object.assign(new FakeTransport(), { ready: Promise.reject(new Error('no download')) }));
+    await expect(e.init()).rejects.toThrow('no download');
+    expect(e.isDead).toBe(true);
+  });
   it('stop() straight after go() stops that search', async () => {
     const e = new UciEngine(new FakeTransport(undefined, 1000));
     await e.init();
