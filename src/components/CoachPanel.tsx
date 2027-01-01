@@ -6,8 +6,9 @@ import { useReview } from '../store/review';
 import { lineFen, useUi, type Sideline } from '../store/ui';
 import { useLiveResult } from '../hooks/useLiveEval';
 import { formatScore } from '../engine/score';
+import { explained } from '../store/explained';
 import { useDisplayed } from '../hooks/useDisplayed';
-import { explainAt, type Explanation } from '../lib/review/explain';
+import type { Explanation } from '../lib/review/explain';
 import { useShortcuts } from '../store/shortcuts';
 import { uciLineToSan } from '../lib/chessutil';
 import { HARD_MEANS, HardTag, LABEL_META, LabelIcon, VERDICT } from './labels';
@@ -30,9 +31,10 @@ export function CoachPanel() {
   const i = d.gameIndex;
   const ply = d.ply;
   const move = d.move;
-  const explanation = useMemo(() => (review && i ? explainAt(game, review, i - 1) : null), [review, game, i]);
+  const explanation = useMemo(() => (review && i ? explained(game, review, i - 1) : null), [review, game, i]);
 
-  const key = line ? 'line' : `ply-${i}-${move ? 'r' : 'p'}`;
+  // Hovering the graph runs through many moves: swap them in place.
+  const key = line ? 'line' : d.previewing ? 'preview' : `ply-${i}-${move ? 'r' : 'p'}`;
 
   return (
     <section className="relative min-h-[6.5rem] overflow-hidden wide:min-h-[8.5rem] rounded-xl bg-ink-900 p-3.5" aria-live="polite" aria-label="Debrief">
@@ -88,12 +90,13 @@ export function CoachPanel() {
                 <Reason
                   explanation={explanation}
                   baseIndex={explanation.lineFrom === ply.before ? i! - 1 : i!}
-                  title={explanation.lineFrom === ply.before ? `Instead of ${ply.san}` : `After ${ply.san}`}
+                  title={explanation.lineFrom === ply.before ? (move.playedBest ? 'the engine’s choice' : `Instead of ${ply.san}`) : `After ${ply.san}`}
                   shows={explanation.lineFrom === ply.before ? 'better' : 'punish'}
                   bestLine={move.playedBest ? [] : move.bestLine}
                   beforeFen={ply.before}
                   beforeIndex={i! - 1}
                   played={ply.san}
+                  playedBest={move.playedBest}
                 />
               )}
               <button
@@ -113,7 +116,7 @@ export function CoachPanel() {
                     <LineMoves label={`After ${ply.san}`} fromFen={ply.after} baseIndex={i!} moves={explanation.line.slice(0, 8)} title={`After ${ply.san}`} shows="punish" />
                   )}
                   {move.bestLine.length > 0 && (
-                    <LineMoves label="Best line" fromFen={ply.before} baseIndex={i! - 1} moves={move.bestLine.slice(0, 8)} title={`Instead of ${ply.san}`} shows="better" />
+                    <LineMoves label="Best line" fromFen={ply.before} baseIndex={i! - 1} moves={move.bestLine.slice(0, 8)} title={move.playedBest ? 'the engine’s choice' : `Instead of ${ply.san}`} shows="better" />
                   )}
                 </div>
               )}
@@ -170,8 +173,9 @@ function Reason(props: {
   beforeFen: string;
   beforeIndex: number;
   played: string;
+  playedBest: boolean;
 }) {
-  const { explanation: e, baseIndex, title, shows, bestLine, beforeFen, beforeIndex, played } = props;
+  const { explanation: e, baseIndex, title, shows, bestLine, beforeFen, beforeIndex, played, playedBest } = props;
   const play = (o: Parameters<typeof openLine>[0]) => {
     openLine(o, 0);
     useShortcuts.getState().playLine();
@@ -196,7 +200,7 @@ function Reason(props: {
             className={btn}
             onClick={() => play({ fromFen: e.lineFrom!, baseIndex, moves: e.line!.slice(0, e.plies ?? 6), title, shows, note: e.text })}
           >
-            <Icon name="play" className="h-3 w-3" /> {shows === 'punish' ? 'Show what happens' : 'Show the better line'}
+            <Icon name="play" className="h-3 w-3" /> {shows === 'punish' ? 'Show what happens' : playedBest ? 'Show how it goes on' : 'Show the better line'}
           </button>
         )}
         {shows === 'punish' && better && bestLine.length > 0 && (
@@ -295,14 +299,16 @@ function LineView({ line: snapshot }: { line: Sideline }) {
 
 /** Live engine verdict for the side-line position. */
 function LiveReadout({ fen }: { fen: string }) {
-  const { ev, final } = useLiveResult(fen);
+  const { ev, final, failed } = useLiveResult(fen);
+  if (failed) return <p className="mt-2 text-xs text-ink-400">The engine could not evaluate this position.</p>;
   if (!ev) return <p className="mt-2 text-xs text-ink-400">Engine thinking…</p>;
   if (ev.terminal) {
     return <p className="mt-2 text-sm">{ev.terminal === 'checkmate' ? 'Checkmate.' : 'Draw.'}</p>;
   }
   const best = ev.lines[0] ? uciLineToSan(fen, ev.lines[0].pv.slice(0, 5)) : [];
   return (
-    <p className="mt-2 text-sm text-ink-300">
+    // Not announced at every depth.
+    <p className="mt-2 text-sm text-ink-300" aria-live={final ? undefined : 'off'}>
       <span className="font-mono font-semibold text-ink-100">{formatScore(ev.score)}</span>
       <span className="ml-2 text-xs text-ink-400 tabular">
         depth {ev.depth}

@@ -67,7 +67,9 @@ export function AutoplayChip() {
     <div className="pointer-events-none fixed inset-x-0 bottom-4 z-40 flex justify-center px-4" role="status">
       <div className="enter pointer-events-auto flex items-center gap-2 rounded-full border border-ink-700 bg-ink-900 py-1 pl-3 pr-1 text-xs text-ink-300 shadow-2xl">
         <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-ember motion-reduce:animate-none" aria-hidden="true" />
-        Auto-play · Space to stop
+        <span>
+          Auto-play<span className="pointer-coarse:hidden"> · Space to stop</span>
+        </span>
         <button
           type="button"
           onClick={stop}
