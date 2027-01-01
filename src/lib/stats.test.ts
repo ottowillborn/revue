@@ -15,6 +15,7 @@ import {
   clockStat,
   colorPattern,
   lateBlunderPattern,
+  OPENING_MIN_GAMES,
   openingPattern,
   parseTimeControl,
   patterns,
@@ -360,6 +361,11 @@ describe('patterns', () => {
     expect(colorPattern(rows)?.text).toBe('You score 100% with White but 40% with Black.');
     expect(colorPattern(many(10, (i) => ({ color: i % 2 ? 'w' : 'b' })))).toBeNull();
     expect(COLOR_SCORE_GAP).toBeGreaterThan(0);
+  });
+  it('an opening nobody can name is no pattern', () => {
+    const lost = many(OPENING_MIN_GAMES, () => ({ opening: null, eco: null, outcome: 'loss' as const }));
+    const won = many(OPENING_MIN_GAMES * 2, () => ({ opening: 'Vienna Game', outcome: 'win' as const }));
+    expect(openingPattern([...lost, ...won])?.text ?? '').not.toContain('Unknown');
   });
   it('nothing on thin evidence', () => {
     expect(patterns(many(PATTERN_MIN_GAMES - 1, (i) => ({ ...trouble(i), blunderMoves: [40], color: i % 2 ? 'w' : 'b' })))).toEqual([]);

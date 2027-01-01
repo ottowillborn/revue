@@ -312,6 +312,20 @@ export function fromRow(r: GameStatRow): GameStat {
 // ---------------------------------------------------------------------------
 // Aggregates for the stats page. All take the rows already filtered.
 
+/** ISO times sort as text; localeCompare is many times slower. */
+const oldestFirst = (stats: readonly GameStat[]) => [...stats].sort((a, b) => (a.playedAt < b.playedAt ? -1 : a.playedAt > b.playedAt ? 1 : 0));
+
+function groupBy<T>(xs: readonly T[], keyOf: (x: T) => string): Map<string, T[]> {
+  const by = new Map<string, T[]>();
+  for (const x of xs) {
+    const key = keyOf(x);
+    const group = by.get(key);
+    if (group) group.push(x);
+    else by.set(key, [x]);
+  }
+  return by;
+}
+
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 
 export interface Headline {
@@ -342,7 +356,7 @@ export interface TrendPoint {
 
 /** Accuracy per game, oldest first, with a rolling mean. */
 export function accuracyTrend(stats: readonly GameStat[], window = 10): TrendPoint[] {
-  const sorted = stats.filter((s) => s.accuracy != null).sort((a, b) => a.playedAt.localeCompare(b.playedAt));
+  const sorted = oldestFirst(stats.filter((s) => s.accuracy != null));
   return sorted.map((stat, i) => {
     const slice = sorted.slice(Math.max(0, i - window + 1), i + 1).map((s) => s.accuracy!);
     return { stat, accuracy: stat.accuracy!, rolling: mean(slice)! };
@@ -372,14 +386,11 @@ export interface OpeningRow {
   accuracy: number | null;
 }
 
+const UNKNOWN_OPENING = 'Unknown';
+
 /** Results and accuracy per opening family and colour, most played first. */
 export function openingTable(stats: readonly GameStat[]): OpeningRow[] {
-  const groups = new Map<string, GameStat[]>();
-  for (const s of stats) {
-    const family = s.opening ? openingFamily(s.opening) : s.eco ?? 'Unknown';
-    const key = `${s.color}|${family}`;
-    groups.set(key, [...(groups.get(key) ?? []), s]);
-  }
+  const groups = groupBy(stats, (s) => `${s.color}|${s.opening ? openingFamily(s.opening) : s.eco ?? UNKNOWN_OPENING}`);
   return [...groups.entries()]
     .map(([key, g]) => {
       const [color, family] = key.split(/\|(.*)/s) as [Side, string];
@@ -483,13 +494,9 @@ export interface RatingPoint {
 
 /** Rating after each game, oldest first, one series per time class (most played first). */
 export function ratingSeries(stats: readonly GameStat[]): { timeClass: string; points: RatingPoint[] }[] {
-  const by = new Map<string, RatingPoint[]>();
-  for (const s of [...stats].sort((a, b) => a.playedAt.localeCompare(b.playedAt))) {
-    if (s.rating == null) continue;
-    by.set(s.timeClass, [...(by.get(s.timeClass) ?? []), { stat: s, rating: s.rating }]);
-  }
+  const by = groupBy(oldestFirst(stats.filter((s) => s.rating != null)), (s) => s.timeClass);
   return [...by.entries()]
-    .map(([timeClass, points]) => ({ timeClass, points }))
+    .map(([timeClass, games]) => ({ timeClass, points: games.map((stat) => ({ stat, rating: stat.rating! })) }))
     .sort((a, b) => b.points.length - a.points.length || a.timeClass.localeCompare(b.timeClass));
 }
 
@@ -506,18 +513,14 @@ export interface RatingChange {
 
 /** Latest rating per time class, and how far it has moved in the last 30 days. */
 export function ratingChanges(games: readonly { timeClass: string; rating: number | null; playedAt: string }[], now: number): RatingChange[] {
-  const start = new Date(now - RATING_CHANGE_DAYS * 86_400_000).toISOString();
-  const by = new Map<string, { rating: number; at: string }[]>();
-  for (const g of games) {
-    if (g.rating == null) continue;
-    by.set(g.timeClass, [...(by.get(g.timeClass) ?? []), { rating: g.rating, at: new Date(g.playedAt).toISOString() }]);
-  }
-  return [...by.entries()]
+  const start = now - RATING_CHANGE_DAYS * 86_400_000;
+  const rated = games.flatMap((g) => (g.rating == null ? [] : [{ timeClass: g.timeClass, rating: g.rating, at: Date.parse(g.playedAt) }]));
+  return [...groupBy(rated, (g) => g.timeClass).entries()]
     .map(([timeClass, played]) => {
-      played.sort((a, b) => a.at.localeCompare(b.at));
+      played.sort((a, b) => a.at - b.at);
       const latest = played[played.length - 1]!;
       const base = played.filter((g) => g.at < start).pop() ?? played[0]!;
-      const since = base.at < start ? start : base.at;
+      const since = new Date(Math.max(base.at, start)).toISOString();
       return { timeClass, rating: latest.rating, change: latest.rating - base.rating, since };
     })
     .sort((a, b) => a.timeClass.localeCompare(b.timeClass));
@@ -651,7 +654,7 @@ export function openingPattern(stats: readonly GameStat[]): Pattern | null {
   if (stats.length < PATTERN_MIN_GAMES) return null;
   const overall = mean(stats.map(points))!;
   const rows = openingTable(stats)
-    .filter((r) => r.games >= OPENING_MIN_GAMES)
+    .filter((r) => r.games >= OPENING_MIN_GAMES && r.family !== UNKNOWN_OPENING)
     .map((r) => ({ ...r, score: (r.wins + r.draws / 2) / r.games }))
     .filter((r) => Math.abs(r.score - overall) >= OPENING_SCORE_GAP)
     .sort((a, b) => Math.abs(b.score - overall) - Math.abs(a.score - overall));
