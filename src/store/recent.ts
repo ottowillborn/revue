@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { Game, Side } from '../lib/types';
 import { parsePgn } from '../lib/pgn';
 import { ChessComError, fetchRecentGames, normalizeUsername, type RecentGame } from '../lib/chesscom';
-import { buildReview } from '../lib/review/review';
+import { buildReview, type ReviewMemo } from '../lib/review/review';
 import { EMPTY_BOOK } from '../lib/review/book';
 import { analyzeGame, type Analysis } from '../engine/analyze';
 import { getPool } from '../engine/instance';
@@ -116,6 +116,8 @@ export function quickAccuracy(game: Game, evals: PositionEval[]): Record<Side, n
 export const recentDeps = {
   pool: (): EnginePool => getPool(),
   fetch: fetchRecentGames,
+  /** How often a game's progress is shown; each time redraws the list. */
+  progressMs: 250,
 };
 
 /** The player's recent games, and their flagged ones however old. */
@@ -347,6 +349,16 @@ let token = 0;
 let looping = -1;
 let active: { analysis: Analysis; finish: () => void; kind: Kind } | null = null;
 
+/** Shows a running game's progress, now and then. */
+function progress(id: string) {
+  let shownAt = 0;
+  return (p: Partial<RecentEntry>) => {
+    if (Date.now() - shownAt < recentDeps.progressMs) return;
+    shownAt = Date.now();
+    patch(id, p);
+  };
+}
+
 function patch(id: string, p: Partial<RecentEntry>) {
   useRecent.setState((s) => ({ entries: s.entries.map((e) => (e.info.id === id ? { ...e, ...p } : e)) }));
 }
@@ -393,6 +405,29 @@ export function nextJob(entries: readonly RecentEntry[], allowFull: boolean, v: 
   return null;
 }
 
+/**
+ * Labels the moves while the engine is still on the later ones, a few at a
+ * time, so that building the review at the end doesn't freeze the page.
+ */
+function labelAsItGoes(game: Game, my: number) {
+  const evals: (PositionEval | undefined)[] = new Array(game.plies.length + 1);
+  const memo: ReviewMemo = new Map();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return {
+    add(i: number, ev: PositionEval) {
+      evals[i] = ev;
+      timer ??= setTimeout(() => {
+        timer = undefined;
+        if (my === token) buildReview(game, evals, EMPTY_BOOK, memo);
+      }, 0);
+    },
+    finish(full: PositionEval[]) {
+      clearTimeout(timer);
+      return buildReview(game, full, EMPTY_BOOK, memo);
+    },
+  };
+}
+
 function analyzeEntry(entry: RecentEntry, my: number): Promise<void> {
   const game = entry.game!;
   const id = entry.info.id;
@@ -401,19 +436,20 @@ function analyzeEntry(entry: RecentEntry, my: number): Promise<void> {
       if (active?.finish === finish) active = null;
       resolve();
     };
-    const evals: (PositionEval | undefined)[] = new Array(entry.total);
-    let done = 0;
+    const seen = new Set<number>();
+    const show = progress(id);
+    const labels = labelAsItGoes(game, my);
     patch(id, { status: 'running', done: 0 });
     const analysis = analyzeGame(recentDeps.pool(), game, QUICK_SETTINGS, {
       onEval(i, ev) {
         if (my !== token) return;
-        if (evals[i] === undefined) done++;
-        evals[i] = ev;
-        patch(id, { done });
+        labels.add(i, ev);
+        seen.add(i);
+        show({ done: seen.size });
       },
       onDone(full) {
         if (my === token) {
-          const review = buildReview(game, full, EMPTY_BOOK);
+          const review = labels.finish(full);
           const username = useRecent.getState().listedFor ?? entry.info[entry.info.userColor === 'w' ? 'white' : 'black'].username;
           const stat = summarizeGame(entry.info, username, game, review, QUICK_ENGINE_TAG);
           patch(id, { status: 'done', done: full.length, accuracy: review.accuracy, stat });
@@ -440,13 +476,16 @@ function reviewEntry(entry: RecentEntry, my: number): Promise<void> {
       resolve();
     };
     const seen = new Set<number>();
+    const show = progress(id);
+    const labels = labelAsItGoes(entry.game!, my);
     patch(id, { full: 'running', fullDone: 0 });
     const { settings } = useAnalysis.getState();
     const analysis = analyzeGame(recentDeps.pool(), entry.game!, settings, {
-      onEval(i) {
+      onEval(i, ev) {
         if (my !== token || seen.has(i)) return;
+        labels.add(i, ev);
         seen.add(i);
-        patch(id, { fullDone: seen.size });
+        show({ fullDone: seen.size });
       },
       onDone(evals) {
         if (my === token) {
@@ -454,7 +493,7 @@ function reviewEntry(entry: RecentEntry, my: number): Promise<void> {
           rememberAnalyzed(entry.info, { full: settingsTag(settings) });
           // Train learns from the second line which answers were hard to find.
           const username = useRecent.getState().listedFor;
-          if (username) gameReviewed(entry.info, username, entry.game!, buildReview(entry.game!, evals, EMPTY_BOOK));
+          if (username) gameReviewed(entry.info, username, entry.game!, labels.finish(evals));
         }
         finish();
       },

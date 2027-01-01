@@ -34,6 +34,8 @@ const until = (pred: () => boolean, ms = 8000) =>
     tick();
   });
 
+recentDeps.progressMs = 0;
+
 describe('recent games queue', () => {
   it('analyzes every listed game in the background, pauses while a game is open, then resumes', async () => {
     recentDeps.pool = (() => {

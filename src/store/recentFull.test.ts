@@ -38,6 +38,8 @@ const until = (pred: () => boolean, ms = 8000) =>
     tick();
   });
 
+recentDeps.progressMs = 0;
+
 /** Every job start, in order: "quick:a", "full:a", … */
 const starts: string[] = [];
 useRecent.subscribe((s, p) => {
