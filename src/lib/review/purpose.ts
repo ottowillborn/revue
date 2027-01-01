@@ -1,4 +1,3 @@
-import { Chess } from 'chess.js';
 import type { Side } from '../types';
 import type { Score } from '../../engine/types';
 import { NAME } from './board';
@@ -6,12 +5,12 @@ import {
   alreadyHanging,
   boardAfter,
   captureHolds,
-  describeGain,
   detectFork,
   findHanging,
   listTargets,
   newAttack,
   settledAlongLine,
+  winnings,
 } from './motifs';
 
 /** Developing a piece is worth pointing out this early (full moves). */
@@ -19,9 +18,10 @@ const DEVELOP_UNTIL = 12;
 
 /**
  * What the first move of `pv` does, as a verb phrase ("wins a pawn", "saves the
- * knight on g5"), or null when nothing checkable stands out.
+ * knight on g5"), or null when nothing checkable stands out. `base` is the
+ * position before the captures that led to `fen`, if any.
  */
-export function purposeOf(fen: string, pv: string[], score?: Score): string | null {
+export function purposeOf(fen: string, pv: string[], score?: Score, base = fen): string | null {
   const uci = pv[0];
   const r = uci ? boardAfter(fen, uci) : null;
   if (!uci || !r) return null;
@@ -29,17 +29,14 @@ export function purposeOf(fen: string, pv: string[], score?: Score): string | nu
   if (r.san.endsWith('#')) return 'is checkmate';
   if (score?.type === 'mate' && score.winner === side) return `forces mate in ${score.moves}`;
 
-  const fork = detectFork(r.board, r.to);
-  if (fork) return `forks the ${listTargets(fork.targets)}`;
+  const won = winnings(fen, pv, side, base);
+  const fork = won && detectFork(r.board, r.to);
+  if (fork) return `forks ${listTargets(fork.targets)}`;
+  if (won && (!won.what.endsWith('of material') || r.san.includes('x'))) return `${won.way} ${won.what}`;
 
+  // Nothing is saved if the line loses as much anyway.
   const gain = settledAlongLine(fen, pv, side, 6);
-  // Won on the line itself, and still won once any recapture is counted.
-  if (Math.min(gain.delta, gain.shown) >= 1 && !r.san.includes('=')) {
-    const what = describeGain(fen, gain.end, side);
-    if (!what.endsWith('of material') || r.san.includes('x')) return `wins ${what}`;
-  }
-
-  const loose = alreadyHanging(fen, side);
+  const loose = Math.min(gain.delta, gain.shown) > -2 ? alreadyHanging(fen, side) : null;
   if (loose) {
     const now = loose.square === uci.slice(0, 2) ? uci.slice(2, 4) : loose.square;
     const still = findHanging(r.fen, side, now, 0, pv[1]);
@@ -50,10 +47,10 @@ export function purposeOf(fen: string, pv: string[], score?: Score): string | nu
   const hit = newAttack(fen, uci);
   if (hit) return `attacks the ${NAME[hit.target.type]} on ${hit.target.square}`;
 
-  const mv = new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+  const piece = r.board[r.to]!.type;
   const home = side === 'w' ? '1' : '8';
-  if ((mv.piece === 'n' || mv.piece === 'b') && mv.from[1] === home && mv.to[1] !== home && Number(fen.split(' ')[5]) <= DEVELOP_UNTIL) {
-    return `develops the ${NAME[mv.piece]}`;
+  if ((piece === 'n' || piece === 'b') && uci[1] === home && uci[3] !== home && Number(fen.split(' ')[5]) <= DEVELOP_UNTIL) {
+    return `develops the ${NAME[piece]}`;
   }
   return null;
 }

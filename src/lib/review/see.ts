@@ -1,6 +1,5 @@
-import { Chess } from 'chess.js';
 import type { Side } from '../types';
-import { VALUE, attackersOf, parseBoard, sqIndex, type Board } from './board';
+import { VALUE, attackersOf, legalMoves, moveGain, parseBoard, sqIndex, type Board } from './board';
 
 const other = (s: Side): Side => (s === 'w' ? 'b' : 'w');
 
@@ -64,15 +63,12 @@ export function bestCaptureGain(board: Board, side: Side): Exposure | null {
  * `minTargetValue` are ignored.
  */
 export function bestLegalCaptureGain(fen: string, minTargetValue = 0): number {
-  const chess = new Chess(fen);
-  const side = chess.turn();
+  const opp = other(fen.split(' ')[1] as Side);
   let best = 0;
-  for (const m of chess.moves({ verbose: true })) {
-    if (!m.captured || VALUE[m.captured] < minTargetValue) continue;
-    const after = parseBoard(m.after);
+  for (const m of legalMoves(fen, true)) {
+    if (VALUE[m.captured!] < minTargetValue) continue;
     // What the capture took (plus any promotion gain), minus the best recapture sequence.
-    const gained = VALUE[m.captured] + (m.promotion ? VALUE[m.promotion] - VALUE.p : 0);
-    const net = gained - seeSquare(after, sqIndex(m.to), other(side));
+    const net = moveGain(m) - seeSquare(m.after, m.to, opp);
     if (net > best) best = net;
   }
   return best;

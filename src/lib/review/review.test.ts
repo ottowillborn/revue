@@ -59,7 +59,7 @@ describe('win% and accuracy formulas', () => {
 describe('label boundaries', () => {
   const base: ClassifyInput = {
     inBook: false,
-    legalMoves: 20,
+    onlyMove: false,
     playedBest: false,
     loss: 0,
     winAfter: 50,
@@ -117,8 +117,8 @@ describe('label boundaries', () => {
   });
   it('book and forced take priority', () => {
     expect(at({ inBook: true, loss: 50 })).toBe('book');
-    expect(at({ legalMoves: 1, loss: 50 })).toBe('forced');
-    expect(at({ legalMoves: 1, sacrifice: 9, secondWin: 10, winAfter: 90 })).toBe('forced');
+    expect(at({ onlyMove: true, loss: 50 })).toBe('forced');
+    expect(at({ onlyMove: true, sacrifice: 9, secondWin: 10, winAfter: 90 })).toBe('forced');
   });
 });
 

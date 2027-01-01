@@ -14,6 +14,7 @@ export const TAKEAWAY: Partial<Record<ExplanationKind, string>> = {
   'lost-pawn': 'Check that your pawns are protected, not just your pieces.',
   'attacked-piece': 'Avoid squares where your opponent can attack a piece with a useful move.',
   'lost-castling': 'Castle before the king has to move.',
+  stalemate: 'When you are far ahead, check that your opponent still has a legal move.',
   'lost-endgame': 'Before trading pieces, picture the position that is left.',
 };
 

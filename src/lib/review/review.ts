@@ -1,9 +1,8 @@
-import { Chess } from 'chess.js';
 import type { Game, Ply, Side } from '../types';
 import type { PositionEval } from '../../engine/types';
 import { scoreToCp } from '../../engine/score';
 import { uciLineToSan } from '../chessutil';
-import { VALUE } from './board';
+import { VALUE, legalMoves, moveGain, sqName, type BoardMove } from './board';
 import { bestLegalCaptureGain } from './see';
 import { classify } from './classify';
 import { LABELS, KEY_LABELS, type Label } from './config';
@@ -37,6 +36,8 @@ export interface MoveReview {
   sacrifice: number;
   /** A bad move whose better alternative was hard to see. The label and the accuracy ignore this. Undefined when the engine gave no second line. */
   hard?: boolean;
+  /** Book moves only: the opening's name as far as the game had got. */
+  opening?: Opening | null;
 }
 
 export type LabelCounts = Record<Label, number>;
@@ -66,12 +67,24 @@ export function emptyCounts(): LabelCounts {
 /**
  * Net material the opponent can win after `ply` with a legal capture (so a
  * checking move only counts what can be taken while answering the check),
- * minus what the move itself captured.
+ * minus what the move itself captured or gained by promoting.
  */
-export function sacrificeAmount(ply: Ply): number {
-  const gain = bestLegalCaptureGain(ply.after, VALUE.n);
-  const captured = ply.captured ? VALUE[ply.captured] : 0;
-  return gain - captured;
+export const sacrificeAmount = (ply: Ply): number => bestLegalCaptureGain(ply.after, VALUE.n) - moveGain(ply);
+
+/** What a sacrifice still costs once the mover has taken back what it can, on any square. */
+function lastingSacrifice(ply: Ply): number {
+  const nets = [...legalMoves(ply.after, true)]
+    .filter((m) => VALUE[m.captured!] >= VALUE.n)
+    .map((m) => moveGain(m) - bestLegalCaptureGain(fenAfter(ply.after, m)));
+  return Math.max(0, ...nets) - moveGain(ply);
+}
+
+const fenAfter = (fen: string, m: BoardMove) =>
+  uciLineToSan(fen, [sqName(m.from) + sqName(m.to) + (m.promotion ?? '')])[0]!.after;
+
+function isOnlyMove(fen: string): boolean {
+  const moves = legalMoves(fen);
+  return !moves.next().done && !!moves.next().done;
 }
 
 /** Expected points the mover gave up with `ply` (0 for the engine's choice). */
@@ -95,7 +108,8 @@ export function reviewMove(
   const ply = game.plies[i]!;
   const side = ply.color;
   const bestUci = before.lines[0]?.pv[0];
-  const playedBest = bestUci === ply.uci;
+  // Nothing beats checkmate, whichever mate the engine had in mind.
+  const playedBest = bestUci === ply.uci || after.terminal === 'checkmate';
   const winBefore = winFor(before.score, side);
   const winAfter = winFor(after.score, side);
   const loss = winLoss(winBefore, winAfter, playedBest);
@@ -107,20 +121,24 @@ export function reviewMove(
   const opponentLoss = i > 0 && prevBefore ? pointsLost(game.plies[i - 1]!, prevBefore, before) : 0;
   const prev = i > 0 ? game.plies[i - 1] : undefined;
   const simpleRecapture = Boolean(prev?.captured && ply.captured && prev.to === ply.to);
-  const legalMoves = new Chess(ply.before).moves().length;
-  const sacrifice = sacrificeAmount(ply);
-  const label = classify({
+  const input = {
     inBook,
-    legalMoves,
+    onlyMove: isOnlyMove(ply.before),
     playedBest,
     loss: lost,
     winAfter,
     bestWin: bestPoints,
     secondWin: secondPoints,
-    sacrifice,
+    sacrifice: sacrificeAmount(ply),
     simpleRecapture,
     opponentLoss,
-  });
+  };
+  let label = classify(input);
+  if (label === 'brilliant') {
+    // Nothing is given up when the mover can take as much back elsewhere.
+    const sacrifice = Math.min(input.sacrifice, lastingSacrifice(ply));
+    if (sacrifice < input.sacrifice) label = classify({ ...input, sacrifice });
+  }
   const bestLine = before.lines[0] ? uciLineToSan(ply.before, before.lines[0].pv.slice(0, 10)) : [];
   return {
     ply: ply.ply,
@@ -138,7 +156,7 @@ export function reviewMove(
     bestLine: bestLine.map(({ san, uci }) => ({ san, uci })),
     bestWin,
     secondWin,
-    sacrifice,
+    sacrifice: input.sacrifice,
     hard: isHardToFind({ ply, label, playedBest, before, after }),
   };
 }
@@ -162,6 +180,7 @@ export function buildReview(
   // Book status: contiguous from the start.
   let inBook = true;
   let opening: Review['opening'] = null;
+  const names: (Opening | null)[] = [];
   const bookFlags: boolean[] = [];
   for (const p of game.plies) {
     inBook = inBook && book.has(p.after);
@@ -170,6 +189,7 @@ export function buildReview(
       const name = book.name(p.after);
       if (name) opening = { ...name, ply: p.ply };
     }
+    names.push(inBook ? opening : null);
   }
   if (!opening && game.plies.length === 0) {
     const name = book.name(game.startFen);
@@ -189,6 +209,7 @@ export function buildReview(
       return hit.review;
     }
     const review = reviewMove(game, i, before, after, bookFlags[i]!, prevBefore);
+    if (bookFlags[i]) review.opening = names[i];
     memo?.set(i, { prevBefore, before, after, inBook: bookFlags[i]!, review });
     return review;
   });

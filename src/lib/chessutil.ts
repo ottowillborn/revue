@@ -67,18 +67,43 @@ export function playFromTo(fen: string, from: string, to: string, promotion = 'q
   }
 }
 
+export interface LineMove {
+  san: string;
+  uci: string;
+  fenBefore: string;
+  after: string;
+}
+
+/**
+ * Moves played lately, by position and move; null for an illegal one. Playing
+ * a move is slow, and explaining one replays the same few lines many times.
+ */
+const played = new Map<string, LineMove | null>();
+const PLAYED_MAX = 2000;
+
+function playUci(fen: string, uci: string): LineMove | null {
+  const key = `${fen}|${uci}`;
+  const hit = played.get(key);
+  if (hit !== undefined) return hit;
+  let move: LineMove | null = null;
+  try {
+    const mv = new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+    move = { san: mv.san, uci, fenBefore: mv.before, after: mv.after };
+  } catch {
+    /* illegal */
+  }
+  if (played.size >= PLAYED_MAX) played.clear();
+  played.set(key, move);
+  return move;
+}
+
 /** Converts a UCI line to SAN, stopping at the first illegal move. */
-export function uciLineToSan(fen: string, line: string[]): { san: string; uci: string; fenBefore: string; after: string }[] {
-  const chess = new Chess(fen);
-  const out: { san: string; uci: string; fenBefore: string; after: string }[] = [];
+export function uciLineToSan(fen: string, line: readonly string[]): LineMove[] {
+  const out: LineMove[] = [];
   for (const uci of line) {
-    const before = chess.fen();
-    try {
-      const mv = chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
-      out.push({ san: mv.san, uci, fenBefore: before, after: mv.after });
-    } catch {
-      break;
-    }
+    const mv = playUci(out.at(-1)?.after ?? fen, uci);
+    if (!mv) break;
+    out.push(mv);
   }
   return out;
 }

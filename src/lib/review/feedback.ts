@@ -4,6 +4,7 @@ import type { Game, Ply } from '../types';
 import { EMPTY_BOOK, type OpeningBook } from './book';
 import { LABEL_CONFIG } from './config';
 import { defaultExplainer, type Explanation } from './explain';
+import { exchangeStart } from './motifs';
 import { reviewMove, type MoveReview } from './review';
 
 export interface MoveFeedback {
@@ -54,7 +55,7 @@ export function tryFeedback(
   const i = line.plies.length - 1;
   const ply = line.plies[i]!;
   const review = reviewMove(line, i, before, after, book.has(ply.after), prevBefore);
-  const explanation = defaultExplainer.explain({ ply, review, before, after, opening: book.name(ply.after) });
+  const explanation = defaultExplainer.explain({ ply, review, before, after, opening: book.name(ply.after), base: exchangeStart(line.plies, i) });
   return { ply, review, explanation, after };
 }
 
