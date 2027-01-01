@@ -102,6 +102,41 @@ cg-board {
   font-size: 10px;
   font-weight: 600;
 }
+/* Inside each square's corner at any board size; chessground's own fixed offsets only fit large boards. */
+.cg-wrap coords.ranks {
+  top: 0;
+  left: 3px;
+}
+.cg-wrap coords.ranks coord {
+  flex: 1 1 0;
+  line-height: 1.2;
+  transform: none;
+}
+/* Dark on the light squares and light on the dark ones, as on the files. */
+.orientation-white .ranks coord:nth-child(even),
+.orientation-black .ranks coord:nth-child(odd) {
+  color: rgba(72, 72, 72, 0.8);
+}
+.orientation-white .ranks coord:nth-child(odd),
+.orientation-black .ranks coord:nth-child(even) {
+  color: rgba(255, 255, 255, 0.8);
+}
+.cg-wrap coords.files {
+  bottom: 0;
+  left: 0;
+  height: 1.2em;
+  line-height: 1.2;
+  text-align: right;
+}
+.cg-wrap coords.files coord {
+  flex: 1 1 0;
+  padding-right: 3px;
+}
+@media (max-height: 500px) {
+  .cg-wrap coords {
+    font-size: 7px;
+  }
+}
 
 .scrollbar-thin {
   scrollbar-width: thin;
