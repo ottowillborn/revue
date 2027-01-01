@@ -78,7 +78,7 @@ export function OpeningPage({ items }: { items: readonly TrainItem[] }) {
           </p>
           <button
             type="button"
-            onClick={() => drill('opening', drillOrder(slips, now).slice(0, SESSION_SIZE).map((i) => i.id))}
+            onClick={() => drill('opening', { ids: drillOrder(slips, now).slice(0, SESSION_SIZE).map((i) => i.id) })}
             className={SECONDARY}
           >
             Practise {slips.length === 1 ? 'it' : 'them'}

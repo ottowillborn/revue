@@ -5,6 +5,7 @@ import { SAMPLE_PGN } from '../lib/sample';
 import { loadItems } from '../lib/train/db';
 import { gameReviewed } from '../lib/train/feed';
 import { bookOf, fakeReview, sampleInfo } from '../test/trainFixtures';
+import { themeOf } from '../lib/train/themes';
 import { trainDeps, trainPlayer, useTrain } from './train';
 import { useRecent } from './recent';
 
@@ -84,6 +85,18 @@ describe('train store', () => {
     await useTrain.getState().ingest(sampleInfo(), 'duke', game, full(false));
     expect(listed()).toBe(true);
     expect(useTrain.getState().items.find((i) => i.id === id)!.srs.seen).toBe(1);
+  });
+
+  it('runs a session of one kind of puzzle', () => {
+    const { items, start, end } = useTrain.getState();
+    useTrain.setState({ items: items.map((i) => ({ ...i, srs: { ...i.srs, due: NOW } })) });
+    const theme = themeOf(items.find((i) => i.id === 'p:g1:10')!)!;
+    const own = items.filter((i) => themeOf(i) === theme).map((i) => i.id);
+    expect(start('puzzle', { theme })).toBe(true);
+    expect(useTrain.getState().session!.theme).toBe(theme);
+    expect([...useTrain.getState().session!.ids].sort()).toEqual(own.sort());
+    end();
+    expect(start('puzzle', { theme: 'mate' })).toBe(false);
   });
 
   it("ignores other players' items", () => {

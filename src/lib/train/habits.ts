@@ -26,10 +26,10 @@ export function habits(items: readonly TrainItem[], minGames = HABIT_MIN_GAMES):
     .sort((a, b) => b.games - a.games || b.items.length - a.items.length);
 }
 
-export const habitCount = (h: Habit) => {
+const habitCount = (h: Habit) => {
   const n = h.items.length;
   return `${n} time${n === 1 ? '' : 's'} in ${h.games} game${h.games === 1 ? '' : 's'}`;
 };
 
 /** "You left a piece where it could be taken 9 times in 6 games." */
-export const habitSentence = (h: Habit) => `You ${CAUSE_TEXT[h.cause].habit} ${habitCount(h)}.`;
+export const habitSentence = (h: Habit) => `You ${CAUSE_TEXT[h.cause]} ${habitCount(h)}.`;

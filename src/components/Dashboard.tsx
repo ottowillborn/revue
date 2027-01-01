@@ -379,7 +379,7 @@ function Openings({ rows }: { rows: ReturnType<typeof openingTable> }) {
                       type="button"
                       onClick={() => {
                         if (book) open(r.family, r.color);
-                        else start('opening', ids);
+                        else start('opening', { ids });
                         setView('train');
                       }}
                       aria-label={`Train the ${r.family} as ${r.color === 'w' ? 'White' : 'Black'}`}

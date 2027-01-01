@@ -98,9 +98,12 @@ the WASM by name). No other Stockfish build is shipped.
   solution; the line then plays on. Leitner spaced repetition: wrong comes back
   tomorrow, right in 1, 3, 7, then 21 days; sessions of up to 10 due items.
   Kept in this browser's IndexedDB (`revue-train`), with or without an account.
-  Each puzzle records what went wrong; a kind of mistake found in three or more
-  games is listed under **Mistakes you repeat** with a session of just those, and
-  the most frequent one heads "What you keep doing" on the dashboard.
+  **Puzzles by kind** sorts them into missed mates, missed crushing blows (the best
+  line won more than a pawn, or forked), missed defensive tactics, hanging pieces,
+  endgames and better moves, each with its own session (`src/lib/train/themes.ts`);
+  the list below can be narrowed to one kind. Each puzzle also records what went
+  wrong; the most frequent kind of mistake found in three or more games heads
+  "What you keep doing" on the dashboard.
 - **Learn an opening:** under Train, or from the dashboard's Openings table.
   Pick any of the named openings and a side; each new line is shown move by
   move, then you play it from memory while the app answers. Lines come back on

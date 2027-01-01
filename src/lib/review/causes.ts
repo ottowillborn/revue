@@ -35,12 +35,12 @@ const CAUSE_OF: Partial<Record<ExplanationKind, Cause>> = {
 
 export const causeOf = (kind: ExplanationKind): Cause | null => CAUSE_OF[kind] ?? null;
 
-/** `title`: a list heading. `habit`: finishes "You …" in a sentence. */
-export const CAUSE_TEXT: Record<Cause, { title: string; habit: string }> = {
-  'hung-piece': { title: 'Pieces left to be taken', habit: 'left a piece where it could be taken' },
-  'lost-pawn': { title: 'Pawns given away', habit: 'gave away a pawn' },
-  tactic: { title: 'Tactics that lost material', habit: 'lost material to a fork, a pin or a short combination' },
-  'allowed-mate': { title: 'Checkmates allowed', habit: 'allowed a forced checkmate' },
-  'missed-mate': { title: 'Checkmates missed', habit: 'missed a forced checkmate' },
-  'missed-win': { title: 'Material you could have won', habit: 'missed a chance to win material' },
+/** Finishes "You …" in a sentence. */
+export const CAUSE_TEXT: Record<Cause, string> = {
+  'hung-piece': 'left a piece where it could be taken',
+  'lost-pawn': 'gave away a pawn',
+  tactic: 'lost material to a fork, a pin or a short combination',
+  'allowed-mate': 'allowed a forced checkmate',
+  'missed-mate': 'missed a forced checkmate',
+  'missed-win': 'missed a chance to win material',
 };

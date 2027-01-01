@@ -7,6 +7,7 @@ import { extractOpeningDrill, extractPuzzles, isTrainable, mergeItem } from '../
 import { pickSession, practise as reschedule } from '../lib/train/schedule';
 import { loadItems, saveItems } from '../lib/train/db';
 import { onGameReviewed } from '../lib/train/feed';
+import { ofTheme, type Theme } from '../lib/train/themes';
 import type { TrainItem, TrainKind } from '../lib/train/types';
 import { useAccount } from './account';
 import { useRecent } from './recent';
@@ -22,6 +23,8 @@ import { useGame } from './game';
 
 export interface TrainSession {
   kind: TrainKind;
+  /** The kind of puzzle being trained; absent when mixed. */
+  theme?: Theme;
   ids: string[];
   index: number;
   /** First-attempt result per item; null until answered. */
@@ -36,8 +39,8 @@ interface TrainState {
   load: () => Promise<void>;
   /** Extracts and stores the items of one analyzed game. */
   ingest: (info: RecentGame, username: string, game: Game, review: Review, book?: OpeningBook) => Promise<void>;
-  /** Starts a session of due items of `kind`, or of exactly `ids`. Returns false when there is nothing to train. */
-  start: (kind: TrainKind, ids?: string[]) => boolean;
+  /** Starts a session of due items of `kind` (and `theme`), or of exactly `ids`. Returns false when there is nothing to train. */
+  start: (kind: TrainKind, opts?: { ids?: string[]; theme?: Theme }) => boolean;
   /** Records the current item's result (only the first answer counts) and reschedules it. */
   answer: (right: boolean) => void;
   next: () => void;
@@ -110,11 +113,12 @@ export const useTrain = create<TrainState>((set, get) => ({
     await trainDeps.save(merged);
   },
 
-  start(kind, ids) {
+  start(kind, { ids, theme } = {}) {
     const items = get().items;
-    const chosen = ids ? ids.filter((id) => items.some((i) => i.id === id)) : pickSession(mine(items), trainDeps.now(), kind).map((i) => i.id);
+    const pool = () => (theme ? ofTheme(mine(items), theme) : mine(items));
+    const chosen = ids ? ids.filter((id) => items.some((i) => i.id === id)) : pickSession(pool(), trainDeps.now(), kind).map((i) => i.id);
     if (!chosen.length) return false;
-    set({ session: { kind, ids: chosen, index: 0, results: chosen.map(() => null) } });
+    set({ session: { kind, ...(theme ? { theme } : {}), ids: chosen, index: 0, results: chosen.map(() => null) } });
     return true;
   },
 

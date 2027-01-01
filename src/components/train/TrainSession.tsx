@@ -9,6 +9,7 @@ import { inCheck, legalDests, playFromTo, uciLineToSan } from '../../lib/chessut
 import { whyWrong } from '../../lib/review/feedback';
 import { isAccepted } from '../../lib/train/extract';
 import { dueItems, dueText } from '../../lib/train/schedule';
+import { THEME_TEXT, themeOf } from '../../lib/train/themes';
 import type { TrainItem, TrainMove } from '../../lib/train/types';
 import { Chessboard } from '../Chessboard';
 import { LABEL_META, LabelIcon, badgeSvg } from '../labels';
@@ -299,7 +300,7 @@ function Summary() {
   const right = session.results.filter(Boolean).length;
   const byId = new Map(items.map((i) => [i.id, i]));
   const more = dueItems(
-    items.filter((i) => i.username === byId.get(session.ids[0]!)?.username),
+    items.filter((i) => i.username === byId.get(session.ids[0]!)?.username && (!session.theme || themeOf(i) === session.theme)),
     Date.now(),
     session.kind,
   ).length;
@@ -336,7 +337,7 @@ function Summary() {
           Back to Train
         </button>
         {more > 0 && (
-          <button type="button" onClick={() => start(session.kind)} className={SECONDARY}>
+          <button type="button" onClick={() => start(session.kind, { theme: session.theme })} className={SECONDARY}>
             Another session
           </button>
         )}
@@ -364,7 +365,7 @@ export function TrainSession() {
     <div className="enter-fade mx-auto w-full max-w-5xl px-4 py-4 sm:py-6">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-xl font-semibold tracking-tight">{session.kind === 'puzzle' ? 'Puzzles' : 'Opening slips'}</h1>
+          <h1 className="text-xl font-semibold tracking-tight">{session.theme ? THEME_TEXT[session.theme].title : session.kind === 'puzzle' ? 'Puzzles' : 'Opening slips'}</h1>
           <p className="text-xs text-ink-400">
             <span className="font-mono tabular" aria-label="Progress">
               {Math.min(session.index + 1, session.ids.length)} / {session.ids.length}
