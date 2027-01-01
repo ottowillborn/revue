@@ -9,6 +9,7 @@ import { getPool } from '../engine/instance';
 import type { EnginePool } from '../engine/pool';
 import type { EngineSettings, PositionEval } from '../engine/types';
 import { useGame } from './game';
+import { memoFor } from './memos';
 import { useAnalysis } from './analysis';
 import { useUi } from './ui';
 import { useRetry } from './retry';
@@ -107,6 +108,13 @@ export function mergeEntries(current: RecentEntry[], games: RecentGame[]): Recen
   return same ? current : next;
 }
 
+/** An entry the engine failed on, waiting again; any other as it is. */
+function retryable(e: RecentEntry): RecentEntry {
+  if (!e.game) return e;
+  if (e.status === 'error') return { ...e, status: 'queued', done: 0, error: undefined };
+  return e.full === 'error' ? { ...e, full: 'pending', fullDone: 0 } : e;
+}
+
 /** Accuracy per side from a complete set of evaluations. */
 export function quickAccuracy(game: Game, evals: PositionEval[]): Record<Side, number | null> {
   return buildReview(game, evals, EMPTY_BOOK).accuracy;
@@ -116,6 +124,8 @@ export function quickAccuracy(game: Game, evals: PositionEval[]): Record<Side, n
 export const recentDeps = {
   pool: (): EnginePool => getPool(),
   fetch: fetchRecentGames,
+  /** How often a game's progress is shown; each time redraws the list. */
+  progressMs: 250,
 };
 
 /** The player's recent games, and their flagged ones however old. */
@@ -135,20 +145,28 @@ let searchAbort: AbortController | null = null;
 export const REFRESH_EVERY_MS = 5 * 60_000;
 /** Coming back to the tab (say, after a game on Chess.com) checks again if the last check is at least this old. */
 export const REFRESH_ON_RETURN_MS = 30_000;
+/** After a failed check the next one comes sooner, then less and less often. */
+export const RETRY_MS = 60_000;
+
+/** Checks of Chess.com that failed in a row, and when the last one did. */
+let failed = { times: 0, at: 0 };
+const fetched = () => (failed = { times: 0, at: 0 });
+const fetchFailed = () => (failed = { times: failed.times + 1, at: Date.now() });
 
 /**
  * Checks for new games every REFRESH_EVERY_MS while the tab is visible, and
  * when the tab comes back after REFRESH_ON_RETURN_MS. Called once at startup.
+ * Checks that failed are made again, also when there was no list to show.
  */
 export function startAutoRefresh(): () => void {
-  const due = (after: number) => {
-    const { checkedAt } = useRecent.getState();
-    return document.visibilityState === 'visible' && checkedAt !== null && Date.now() - checkedAt >= after;
-  };
   const check = (after: number) => {
-    if (due(after)) void useRecent.getState().refresh();
+    const { checkedAt, status, username, refresh, search } = useRecent.getState();
+    const last = failed.times ? failed.at : checkedAt;
+    if (document.visibilityState !== 'visible' || last === null || Date.now() - last < after) return;
+    if (status === 'error' && failed.times) void search(username);
+    else void refresh();
   };
-  const tick = () => check(REFRESH_EVERY_MS);
+  const tick = () => check(failed.times ? Math.min(REFRESH_EVERY_MS, RETRY_MS * 2 ** (failed.times - 1)) : REFRESH_EVERY_MS);
   const onReturn = () => check(REFRESH_ON_RETURN_MS);
   const timer = setInterval(tick, 30_000);
   document.addEventListener('visibilitychange', onReturn);
@@ -207,12 +225,16 @@ export const useRecent = create<RecentState>((set, get) => ({
     try {
       const games = await fetchList(name, abort.signal, instant);
       if (searchAbort !== abort) return;
+      fetched();
       set({ status: 'ready', entries: mergeEntries(get().entries, games), refreshing: false, checkedAt: Date.now() });
       rememberList(name, games);
       pump();
     } catch (e) {
       if (searchAbort !== abort) return;
-      if (unreachable(e) && showSavedGames(name)) return;
+      if (unreachable(e)) {
+        fetchFailed();
+        if (showSavedGames(name)) return;
+      } else fetched();
       pause();
       set({ status: 'error', entries: [], refreshing: false, error: e instanceof Error ? e.message : String(e) });
     }
@@ -227,11 +249,16 @@ export const useRecent = create<RecentState>((set, get) => ({
     try {
       const games = await fetchList(listedFor, abort.signal, true);
       if (searchAbort !== abort) return;
-      set({ entries: mergeEntries(get().entries, games), refreshing: false, checkedAt: Date.now() });
+      fetched();
+      // Games the engine failed on get another go.
+      const merged = mergeEntries(get().entries, games);
+      const entries = merged.some((e) => retryable(e) !== e) ? merged.map(retryable) : merged;
+      set({ entries, refreshing: false, checkedAt: Date.now() });
       rememberList(listedFor, games);
       pump();
     } catch (e) {
       if (searchAbort !== abort) return;
+      fetchFailed();
       set({ refreshing: false, refreshError: e instanceof Error ? e.message : String(e) });
     }
   },
@@ -239,8 +266,9 @@ export const useRecent = create<RecentState>((set, get) => ({
   clear() {
     searchAbort?.abort();
     searchAbort = null;
+    fetched();
     pause();
-    set({ status: 'idle', error: null, entries: [], listedFor: null });
+    set({ status: 'idle', error: null, entries: [], listedFor: null, refreshing: false, refreshError: null, checkedAt: null });
   },
 
   open(id) {
@@ -347,6 +375,16 @@ let token = 0;
 let looping = -1;
 let active: { analysis: Analysis; finish: () => void; kind: Kind } | null = null;
 
+/** Shows a running game's progress, now and then. */
+function progress(id: string) {
+  let shownAt = 0;
+  return (p: Partial<RecentEntry>) => {
+    if (Date.now() - shownAt < recentDeps.progressMs) return;
+    shownAt = Date.now();
+    patch(id, p);
+  };
+}
+
 function patch(id: string, p: Partial<RecentEntry>) {
   useRecent.setState((s) => ({ entries: s.entries.map((e) => (e.info.id === id ? { ...e, ...p } : e)) }));
 }
@@ -393,6 +431,29 @@ export function nextJob(entries: readonly RecentEntry[], allowFull: boolean, v: 
   return null;
 }
 
+/**
+ * Labels the moves while the engine is still on the later ones, a few at a
+ * time, so that building the review at the end doesn't freeze the page.
+ */
+function labelAsItGoes(game: Game, settings: EngineSettings, my: number) {
+  const evals: (PositionEval | undefined)[] = new Array(game.plies.length + 1);
+  const memo = memoFor(game.key, settings);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return {
+    add(i: number, ev: PositionEval) {
+      evals[i] = ev;
+      timer ??= setTimeout(() => {
+        timer = undefined;
+        if (my === token) buildReview(game, evals, EMPTY_BOOK, memo);
+      }, 0);
+    },
+    finish(full: PositionEval[]) {
+      clearTimeout(timer);
+      return buildReview(game, full, EMPTY_BOOK, memo);
+    },
+  };
+}
+
 function analyzeEntry(entry: RecentEntry, my: number): Promise<void> {
   const game = entry.game!;
   const id = entry.info.id;
@@ -401,19 +462,20 @@ function analyzeEntry(entry: RecentEntry, my: number): Promise<void> {
       if (active?.finish === finish) active = null;
       resolve();
     };
-    const evals: (PositionEval | undefined)[] = new Array(entry.total);
-    let done = 0;
+    const seen = new Set<number>();
+    const show = progress(id);
+    const labels = labelAsItGoes(game, QUICK_SETTINGS, my);
     patch(id, { status: 'running', done: 0 });
     const analysis = analyzeGame(recentDeps.pool(), game, QUICK_SETTINGS, {
       onEval(i, ev) {
         if (my !== token) return;
-        if (evals[i] === undefined) done++;
-        evals[i] = ev;
-        patch(id, { done });
+        labels.add(i, ev);
+        seen.add(i);
+        show({ done: seen.size });
       },
       onDone(full) {
         if (my === token) {
-          const review = buildReview(game, full, EMPTY_BOOK);
+          const review = labels.finish(full);
           const username = useRecent.getState().listedFor ?? entry.info[entry.info.userColor === 'w' ? 'white' : 'black'].username;
           const stat = summarizeGame(entry.info, username, game, review, QUICK_ENGINE_TAG);
           patch(id, { status: 'done', done: full.length, accuracy: review.accuracy, stat });
@@ -440,13 +502,16 @@ function reviewEntry(entry: RecentEntry, my: number): Promise<void> {
       resolve();
     };
     const seen = new Set<number>();
+    const show = progress(id);
     patch(id, { full: 'running', fullDone: 0 });
     const { settings } = useAnalysis.getState();
+    const labels = labelAsItGoes(entry.game!, settings, my);
     const analysis = analyzeGame(recentDeps.pool(), entry.game!, settings, {
-      onEval(i) {
+      onEval(i, ev) {
         if (my !== token || seen.has(i)) return;
+        labels.add(i, ev);
         seen.add(i);
-        patch(id, { fullDone: seen.size });
+        show({ fullDone: seen.size });
       },
       onDone(evals) {
         if (my === token) {
@@ -454,7 +519,7 @@ function reviewEntry(entry: RecentEntry, my: number): Promise<void> {
           rememberAnalyzed(entry.info, { full: settingsTag(settings) });
           // Train learns from the second line which answers were hard to find.
           const username = useRecent.getState().listedFor;
-          if (username) gameReviewed(entry.info, username, entry.game!, buildReview(entry.game!, evals, EMPTY_BOOK));
+          if (username) gameReviewed(entry.info, username, entry.game!, labels.finish(evals));
         }
         finish();
       },
@@ -499,6 +564,7 @@ export function pause() {
     void a.analysis.cancel();
     a.finish();
   }
+  if (!useRecent.getState().entries.some((e) => e.status === 'running' || e.full === 'running')) return;
   useRecent.setState((s) => ({
     entries: s.entries.map((e) =>
       e.status === 'running'

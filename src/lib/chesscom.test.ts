@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ChessComError, fetchRecentGames, isValidUsername, toRecentGames } from './chesscom';
+import { ChessComError, TIMEOUT_MS, fetchRecentGames, isValidUsername, toRecentGames } from './chesscom';
 
 const raw = (over: Record<string, unknown> = {}) => ({
   url: 'https://www.chess.com/game/live/1',
@@ -118,6 +118,22 @@ describe('fetchRecentGames', () => {
     });
     expect(await fetchRecentGames('alice')).toEqual([]);
     expect(calls.every((u) => u.startsWith('https://api.chess.com/'))).toBe(true);
+  });
+
+  it('gives up on an answer that never comes, and on one that isn’t data', async () => {
+    vi.useFakeTimers();
+    const hang = (_url: string, { signal }: RequestInit) => new Promise((_res, rej) => signal!.addEventListener('abort', () => rej(new DOMException('aborted', 'AbortError'))));
+    vi.stubGlobal('fetch', hang);
+    const slow = expect(fetchRecentGames('alice')).rejects.toThrow(/taking too long/);
+    await vi.advanceTimersByTimeAsync(TIMEOUT_MS);
+    await slow;
+    // Stopped by the caller: not an error to show.
+    const abort = new AbortController();
+    const stopped = expect(fetchRecentGames('alice', { signal: abort.signal })).rejects.toThrow('aborted');
+    abort.abort();
+    await stopped;
+    vi.stubGlobal('fetch', async () => new Response('<html>Sign in</html>'));
+    await expect(fetchRecentGames('alice')).rejects.toThrow(/couldn’t be read/);
   });
 
   it('reports network failures and rate limits plainly', async () => {

@@ -25,11 +25,11 @@ let analysisCounter = 0;
  * (cancelled, or replaced by a newer one), by cache key. A later analysis of
  * the same game and settings starts from them instead of from zero, so
  * pausing a background review to open another game loses nothing. Every
- * SAVE_EVERY positions they also go to the IndexedDB cache, for after a reload.
+ * SAVE_EVERY_MS, and when stopped, they also go to the IndexedDB cache, for after a reload.
  */
 const partials = new Map<string, (PositionEval | undefined)[]>();
 const MAX_PARTIALS = 40;
-export const SAVE_EVERY = 10;
+export const SAVE_EVERY_MS = 2000;
 
 function rememberPartial(key: string, evals: (PositionEval | undefined)[]) {
   partials.delete(key);
@@ -58,6 +58,8 @@ export function analyzeGame(
   let cancelled = false;
   const alive = () => !cancelled && id === analysisCounter;
   let runCancel: (() => Promise<void>) | null = null;
+  /** Saves what isn't in the cache yet. */
+  let savePartial = () => {};
 
   const key = reviewCacheKey(game.key, settings);
   const total = game.plies.length + 1;
@@ -91,12 +93,20 @@ export function analyzeGame(
           cb.onEval(i, t);
         } else jobs.push({ id: i, fen });
       }
-      let fresh = 0;
+      let unsaved = false;
+      let savedAt = Date.now();
+      savePartial = () => {
+        if (!unsaved) return;
+        unsaved = false;
+        savedAt = Date.now();
+        void cache.save(key, evals);
+      };
       const run = pool.run(jobs, settings, (i, ev) => {
         // Keep the result even when this analysis is no longer the live one:
         // the next analysis of this game picks it up.
         evals[i] = ev;
-        if (++fresh % SAVE_EVERY === 0) void cache.save(key, evals);
+        unsaved = true;
+        if (Date.now() - savedAt >= SAVE_EVERY_MS) savePartial();
         if (!alive()) return;
         cb.onEval(i, ev);
       });
@@ -106,6 +116,7 @@ export function analyzeGame(
       if (evals.every(Boolean)) {
         const full = evals as PositionEval[];
         partials.delete(key);
+        unsaved = false;
         await cache.save(key, full);
         if (alive()) cb.onDone(full, false);
       }
@@ -117,6 +128,7 @@ export function analyzeGame(
   return {
     id,
     cancel: async () => {
+      if (!cancelled) savePartial();
       cancelled = true;
       await runCancel?.();
     },

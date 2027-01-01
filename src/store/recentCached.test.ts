@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { EnginePool } from '../engine/pool';
+import { clearReviews } from '../engine/cache';
 import { FakeTransport } from '../test/fakeEngine';
 import { ChessComError, type RecentGame } from '../lib/chesscom';
-import { REFRESH_ON_RETURN_MS, recentDeps, startAutoRefresh, useRecent } from './recent';
+import { REFRESH_ON_RETURN_MS, RETRY_MS, recentDeps, startAutoRefresh, useRecent } from './recent';
 import { saveSavedList, useSaved } from './saved';
 
 function recent(id: string, endTime: number): RecentGame {
@@ -98,5 +99,46 @@ describe('searching a player whose list is saved', () => {
     doc.dispatchEvent(new Event('visibilitychange'));
     expect(fetch).toHaveBeenCalledTimes(2);
     stop();
+  });
+
+  it('checks again after a failure, less and less often', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }));
+    const stop = startAutoRefresh();
+    const fetch = vi.fn(async (): Promise<RecentGame[]> => {
+      throw new ChessComError('Couldn’t reach Chess.com.');
+    });
+    recentDeps.fetch = fetch;
+    // With a saved list shown, and with nothing to show.
+    for (const name of ['duke', 'someone']) {
+      fetch.mockClear();
+      await useRecent.getState().search(name);
+      for (const [minutes, calls] of [[1, 2], [1, 2], [1, 3], [4, 4], [4, 4], [1, 5]] as const) {
+        await vi.advanceTimersByTimeAsync(minutes * 60_000);
+        expect(fetch).toHaveBeenCalledTimes(calls);
+      }
+      useRecent.getState().clear();
+    }
+    await useRecent.getState().search('someone');
+    fetch.mockImplementation(async () => [recent('a', 1)]);
+    await vi.advanceTimersByTimeAsync(RETRY_MS);
+    expect(useRecent.getState()).toMatchObject({ status: 'ready', error: null });
+    expect(ids()).toEqual(['a']);
+    stop();
+    vi.useRealTimers();
+  });
+
+  it('tries games the engine failed on again at the next refresh', async () => {
+    await clearReviews();
+    recentDeps.fetch = async () => [recent('a', 1)];
+    const good = recentDeps.pool();
+    recentDeps.pool = () => new EnginePool(() => {
+      throw new Error('no memory');
+    }, 1);
+    await useRecent.getState().search('duke');
+    await vi.waitFor(() => expect(useRecent.getState().entries[0]!.status).toBe('error'));
+    recentDeps.pool = () => good;
+    await useRecent.getState().refresh();
+    await vi.waitFor(() => expect(useRecent.getState().entries[0]!.status).toBe('done'));
   });
 });

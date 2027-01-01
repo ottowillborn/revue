@@ -45,6 +45,9 @@ interface AnalysisState {
 
 let current: Analysis | null = null;
 
+/** Evaluations that come in quick succession (saved ones, all at once) are shown together: each update rebuilds the review. */
+const SHOW_EVERY_MS = 50;
+
 export const useAnalysis = create<AnalysisState>((set, get) => ({
   gameKey: null,
   evals: [],
@@ -60,21 +63,38 @@ export const useAnalysis = create<AnalysisState>((set, get) => ({
     void current?.cancel();
     const total = game.plies.length + 1;
     set({ gameKey: game.key, evals: new Array(total), done: 0, total, status: 'running', fromCache: false, error: null });
+    let pending = new Map<number, PositionEval>();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let shownAt = 0;
+    const show = () => {
+      clearTimeout(timer);
+      timer = undefined;
+      if (current !== a || !pending.size) return;
+      const batch = pending;
+      pending = new Map();
+      shownAt = Date.now();
+      set((s) => {
+        const evals = s.evals.slice();
+        let { done } = s;
+        for (const [i, ev] of batch) {
+          if (evals[i] === undefined) done++;
+          evals[i] = ev;
+        }
+        return { evals, done };
+      });
+    };
     const a = analyzeGame(getPool(), game, get().settings, {
       onEval(i, ev) {
-        if (current !== a) return;
-        set((s) => {
-          const evals = s.evals.slice();
-          const had = evals[i] !== undefined;
-          evals[i] = ev;
-          return { evals, done: had ? s.done : s.done + 1 };
-        });
+        pending.set(i, ev);
+        timer ??= setTimeout(show, Math.max(0, shownAt + SHOW_EVERY_MS - Date.now()));
       },
       onDone(_evals, fromCache) {
+        show();
         if (current !== a) return;
         set({ status: 'done', fromCache });
       },
       onError(err) {
+        show();
         if (current !== a) return;
         set({ status: 'error', error: err instanceof Error ? err.message : String(err) });
       },
@@ -115,3 +135,11 @@ onGameLoaded((game) => useAnalysis.getState().start(game));
 useGame.subscribe((s, prev) => {
   if (prev.game && !s.game) useAnalysis.getState().stop();
 });
+
+// A review that failed (the engine couldn't be downloaded, say) starts again with the connection.
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', () => {
+    const { game } = useGame.getState();
+    if (game && useAnalysis.getState().status === 'error') useAnalysis.getState().start(game);
+  });
+}

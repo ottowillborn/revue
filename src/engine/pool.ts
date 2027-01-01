@@ -33,12 +33,13 @@ export class EnginePool {
     private readonly size: number = defaultPoolSize(),
   ) {}
 
-  private async ensure(multiPv: number): Promise<UciEngine[]> {
-    this.engines = this.engines.filter((e) => !e.isDead);
-    while (this.engines.length < this.size) this.engines.push(new UciEngine(this.factory()));
-    await Promise.all(this.engines.map((e) => e.init({ MultiPV: multiPv, Hash: 16 })));
-    await Promise.all(this.engines.map((e) => e.setMultiPv(multiPv)));
-    return this.engines;
+  /** The engine of one lane, started (again) if needed. */
+  private async engine(lane: number, multiPv: number): Promise<UciEngine> {
+    let e = this.engines[lane];
+    if (!e || e.isDead) e = this.engines[lane] = new UciEngine(this.factory());
+    await e.init({ MultiPV: multiPv, Hash: 16 });
+    await e.setMultiPv(multiPv);
+    return e;
   }
 
   /** Cancels whatever is running and waits until every engine is idle. */
@@ -56,20 +57,60 @@ export class EnginePool {
       await this.cancel();
       if (runId !== this.runCounter) return;
       this.current = state;
-      const engines = await this.ensure(settings.multiPv);
       const live = () => !state.cancelled && this.current?.runId === runId;
-      await Promise.all(
-        engines.map(async (engine) => {
-          while (live()) {
-            const job = state.queue.shift();
+      const tries = new Map<number, number>();
+      let failure: unknown;
+      /** A position whose search failed is tried once more, then the run gives up. */
+      const again = (job: PoolJob, err: unknown) => {
+        const n = (tries.get(job.id) ?? 0) + 1;
+        if (n > 1) throw err;
+        tries.set(job.id, n);
+        state.queue.unshift(job);
+      };
+      const lane = async (i: number) => {
+        let deliver: (() => void) | undefined;
+        const settle = () => {
+          const d = deliver;
+          deliver = undefined;
+          if (live()) d?.();
+        };
+        try {
+          while (live() && state.queue.length) {
+            let engine: UciEngine;
+            try {
+              engine = await this.engine(i, settings.multiPv);
+            } catch (err) {
+              // This engine won't start; the others can do its share.
+              failure = err;
+              return;
+            }
+            const job = live() ? state.queue.shift() : undefined;
             if (!job) return;
-            const out = await engine.go(job.fen, { depth: settings.depth, movetimeMs: settings.movetimeMs });
-            if (!live() || out.stopped) return; // stale: discard
-            if (out.lines.length === 0) continue;
-            onResult(job.id, toPositionEval(job.fen, out.lines));
+            const search = engine.go(job.fen, { depth: settings.depth, movetimeMs: settings.movetimeMs });
+            // The last result is handled while the engine is already on the next position.
+            settle();
+            try {
+              const out = await search;
+              if (!live() || out.stopped) return; // stale: discard
+              if (out.lines.length === 0) again(job, new Error('The engine gave no evaluation.'));
+              else deliver = () => onResult(job.id, toPositionEval(job.fen, out.lines));
+            } catch (err) {
+              if (!live()) return;
+              again(job, err);
+            }
           }
-        }),
-      );
+        } finally {
+          settle();
+        }
+      };
+      try {
+        await Promise.all(Array.from({ length: this.size }, (_, i) => lane(i)));
+      } catch (err) {
+        // The other lanes stop too, rather than finish a run that has failed.
+        if (live()) await this.cancel();
+        throw err;
+      }
+      if (live() && state.queue.length) throw failure;
     })();
     return {
       runId,
