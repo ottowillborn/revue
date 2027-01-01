@@ -3,6 +3,10 @@ import { useAccount } from '../../store/account';
 import { useGame } from '../../store/game';
 import { useTutorial } from '../../store/tutorial';
 import type { Label } from '../../lib/review/config';
+import { useExtension } from '../../store/flagBridge';
+import { canUseExtension } from '../../lib/platform';
+import { ExtensionSteps } from '../ExtensionHint';
+import { Eye } from '../Eye';
 import { Icon } from '../icons';
 import { LABEL_META, LabelIcon } from '../labels';
 import { PRIMARY, SECONDARY } from '../train/shared';
@@ -103,6 +107,41 @@ function HeaderVisual() {
   );
 }
 
+/** The extension's prompt (extension/chesscom.js), on a finished game. */
+function ExtensionVisual() {
+  return (
+    <div aria-hidden="true">
+      <p className="mb-2 text-xs text-ink-400">On Chess.com, when a game ends</p>
+      <div className="flex h-40 flex-col justify-between rounded-xl border border-ink-700 bg-ink-950 p-3 sm:h-52">
+        <p className="mx-auto mt-3 rounded-lg bg-ink-800 px-6 py-3 text-sm text-ink-300 sm:mt-6">Game over</p>
+        <div className="flex items-center gap-2 self-start whitespace-nowrap rounded-xl border border-ink-600 bg-ink-900 px-2.5 py-2 text-xs font-semibold shadow-xl">
+          <Eye size={26} blink="loop" />
+          Flag for ReVue
+          <span className="ml-1 text-ember">Review now</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** How to get the extension, as far as this browser can. */
+function GetExtension() {
+  const { installed, outdated } = useExtension();
+  if (installed && !outdated) return <><B>It’s installed</B> in this browser, so you’re ready to go.</>;
+  if (!installed && !canUseExtension()) return <>To get it, open ReVue in <B>Chrome, Edge or Brave on a computer</B>.</>;
+  return (
+    <details>
+      <summary className="cursor-pointer font-medium text-ember underline-offset-2 hover:underline pointer-coarse:py-2">
+        {outdated ? 'How to update it' : 'How to install it'}
+      </summary>
+      <div className="mt-2">
+        <ExtensionSteps />
+      </div>
+      {!outdated && <p className="mt-2 text-xs text-ink-400">For later: “Get the extension” above your games has the same steps.</p>}
+    </details>
+  );
+}
+
 const STEPS: Step[] = [
   {
     title: 'Your games, analyzed for you',
@@ -140,6 +179,16 @@ const STEPS: Step[] = [
       <><B>Train</B> turns your own mistakes into puzzles, and your opening slips into drills. You can also learn any opening’s main lines there.</>,
       <>Miss one and it’s back tomorrow. Get it right and it returns after 1, 3, 7, then 21 days.</>,
       <><B>Ladder</B> is 250 puzzles from easy to hard. Faster answers score more.</>,
+    ],
+  },
+  {
+    title: 'Review straight from Chess.com',
+    visual: <ExtensionVisual />,
+    points: [
+      <>The free <B>browser extension</B> is optional. It asks what to do with each game you finish on Chess.com.</>,
+      <><B>Review now</B> opens the game’s review here straight away.</>,
+      <><B>Flag for ReVue</B> saves it for later: it’s marked with a flag in your games list, and the flag button above the list shows only those.</>,
+      <GetExtension />,
     ],
   },
   {
