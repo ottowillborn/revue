@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isEmpty, momentText, parseQuery, searchGames, type MomentQuery } from './query';
+import { isEmpty, momentText, parseQuery, searchGames, spans, type MomentQuery, type Sort } from './query';
 import type { IndexedGame, Moment } from './types';
 
 const NOW = new Date(2027, 0, 15, 12).getTime();
@@ -90,10 +90,21 @@ describe('searching', () => {
     game('theirs', { moments: [moment('king-march', { who: 'them', strength: 90 })] }),
     game('none'),
   ];
-  const ids = (q: Parameters<typeof searchGames>[1]) => searchGames(all, q).map((h) => h.game.id);
+  const ids = (q: Parameters<typeof searchGames>[1], sort?: Sort) => searchGames(all, q, undefined, sort).map((h) => h.game.id);
 
-  it('ranks the most striking first, one the game was lost by later', () => {
-    expect(ids({ moments: [{ tag: 'king-march', who: 'me' }] })).toEqual(['strong', 'weak', 'lost']);
+  it('puts the newest first, unless asked otherwise', () => {
+    const march = { moments: [{ tag: 'king-march' as const, who: 'me' as const }] };
+    expect(ids(march)).toEqual(['weak', 'lost', 'strong']);
+    expect(ids(march, 'oldest')[0]).toBe('strong');
+  });
+  it('offers the years there are games in', () => {
+    const offered = spans(all, NOW);
+    expect(offered.map((s) => s.text)).toEqual(['Last 7 days', 'Last 30 days', 'Last 90 days', '2026', '1970']);
+    expect(ids({ moments: [], played: offered[0] })).toEqual([]);
+    expect(ids({ moments: [], played: offered[2] })).toHaveLength(4);
+  });
+  it('can rank the most striking first, one the game was lost by later', () => {
+    expect(ids({ moments: [{ tag: 'king-march', who: 'me' }] }, 'striking')).toEqual(['strong', 'weak', 'lost']);
   });
   it('wants every part of the query', () => {
     expect(ids({ moments: [{ tag: 'king-march', who: 'me' }, { tag: 'mate', who: 'me', kind: 'rook' }] })).toEqual(['strong']);

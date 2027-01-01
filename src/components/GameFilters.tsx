@@ -20,7 +20,7 @@ const SORTS: Options = [
 
 const CONTROL = 'rounded-md border bg-ink-900 px-2 py-1.5 text-sm hover:border-ink-600 pointer-coarse:min-h-11';
 
-function Select({ label, value, options, onChange, active, className = '' }: {
+export function Select({ label, value, options, onChange, active, className = '' }: {
   label: string;
   value: string;
   options: Options;

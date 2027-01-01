@@ -18,6 +18,14 @@ export interface Query {
   unknown?: string;
 }
 
+/** The parts that are also set with the controls above the results. */
+export const FILTER_KEYS = ['outcome', 'color', 'timeClass', 'played'] as const;
+export type Filters = Pick<Query, (typeof FILTER_KEYS)[number]>;
+
+export type Sort = 'newest' | 'oldest' | 'striking';
+export const SORTS: readonly Sort[] = ['newest', 'oldest', 'striking'];
+export const SORT_TEXT: Record<Sort, string> = { newest: 'Newest first', oldest: 'Oldest first', striking: 'Most striking first' };
+
 export interface MomentQuery {
   tag: MomentTag;
   /** Null: either side. */
@@ -142,6 +150,17 @@ function playedIn(text: string, now: number): { played?: Query['played']; rest: 
   return { rest: text };
 }
 
+/** The dates to choose from: lately, and each year with games. */
+export function spans(games: readonly IndexedGame[], now: number): NonNullable<Query['played']>[] {
+  const d = new Date(now);
+  const day = (back: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() - back).getTime();
+  const years = [...new Set(games.map((g) => new Date(g.endTime * 1000).getFullYear()))].sort((a, b) => b - a);
+  return [
+    ...[7, 30, 90].map((n) => ({ from: day(n), to: day(-1), text: `Last ${n} days` })),
+    ...years.map((y) => ({ from: new Date(y, 0, 1).getTime(), to: new Date(y + 1, 0, 1).getTime(), text: String(y) })),
+  ];
+}
+
 /** Words of opening names that mean something else on their own. */
 const PLAIN = new Set(
   'the and with from game games opening defense defence attack variation line system king kings queen queens knight knights bishop bishops rook pawn pawns white black open closed main exchange center side counterattack accepted declined mate trap double three four two time against find where when that won lost win loss play played move moves'.split(' '),
@@ -154,7 +173,7 @@ const FILLER = new Set(
     'find show give want see look search game games match matches where when which that this those these there then than one ones some any all every time times ever once after before while during into onto over out off down up ' +
     'won win wins winning winner victory victories beat lost lose losing loss losses draw drew drawn draws against versus playing played play plays player opponent opponents enemy ' +
     'bullet blitz rapid daily white black board across whole just really very super actually almost only still even also but not anyway somehow nearly ' +
-    'took take taken side sides left clock seconds second move moves piece check checkmate mate mated mating opening defense defence please can could would should like kind sort'
+    'took take taken side sides left clock seconds second move moves piece check checkmate mate mated mating opening defense defence please can could would should like kind sort recent recently latest newest'
   ).split(' '),
 );
 
@@ -270,8 +289,8 @@ export interface Hit {
 const fits = (m: Moment, q: MomentQuery) =>
   m.tag === q.tag && (!q.who || m.who === q.who) && (!q.kind || !!m.kinds?.includes(q.kind)) && (!q.ms || (m.ms ?? Infinity) <= q.ms);
 
-/** The games with every part of the query, the most striking first, then the newest. `engine`: moments of analyzed games, by game id. */
-export function searchGames(games: readonly IndexedGame[], q: Query, engine: ReadonlyMap<string, readonly Moment[]> = new Map()): Hit[] {
+/** The games with every part of the query. `engine`: moments of analyzed games, by game id. */
+export function searchGames(games: readonly IndexedGame[], q: Query, engine: ReadonlyMap<string, readonly Moment[]> = new Map(), sort: Sort = 'newest'): Hit[] {
   if (isEmpty(q)) return [];
   const hits: (Hit & { strength: number })[] = [];
   for (const game of games) {
@@ -293,5 +312,7 @@ export function searchGames(games: readonly IndexedGame[], q: Query, engine: Rea
     const lost = moments.some((m) => m.tag === 'king-march' && (m.who === 'me' ? 'loss' : 'win') === game.outcome);
     hits.push({ game, moments, strength: moments.reduce((n, m) => n + m.strength, 0) - (lost ? 25 : 0) });
   }
-  return hits.sort((a, b) => b.strength - a.strength || b.game.endTime - a.game.endTime).map(({ game, moments }) => ({ game, moments }));
+  const newer = (a: Hit, b: Hit) => b.game.endTime - a.game.endTime;
+  hits.sort(sort === 'striking' ? (a, b) => b.strength - a.strength || newer(a, b) : sort === 'oldest' ? (a, b) => newer(b, a) : newer);
+  return hits.map(({ game, moments }) => ({ game, moments }));
 }

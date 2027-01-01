@@ -93,6 +93,21 @@ describe('searching a history', () => {
     useGame.getState().closeGame();
   });
 
+  it('keeps filters for the next search, unless its text says otherwise', () => {
+    openSearch('me', 'queen sacrifice I won');
+    expect(useSearch.getState()).toMatchObject({ query: { outcome: 'win' }, filters: {}, sort: 'newest' });
+    useSearch.getState().setFilter({ outcome: 'loss', color: 'b' });
+    expect(useSearch.getState().query).not.toHaveProperty('outcome');
+    expect(useSearch.getState().filters).toEqual({ outcome: 'loss', color: 'b' });
+    ask('I ran the king');
+    expect(useSearch.getState().filters).toEqual({ outcome: 'loss', color: 'b' });
+    ask('ran the king as white');
+    expect(useSearch.getState()).toMatchObject({ query: { color: 'w' }, filters: { outcome: 'loss' } });
+    useSearch.getState().clearFilters();
+    expect(useSearch.getState().filters).toEqual({});
+    expect(useSearch.getState().query).toEqual({ moments: [{ tag: 'king-march', who: 'me' }] });
+  });
+
   it('keeps a query changed by hand while games come in', async () => {
     ask('queen sacrifice');
     useSearch.getState().setQuery({ moments: [{ tag: 'queen-sac', who: 'them' }] });

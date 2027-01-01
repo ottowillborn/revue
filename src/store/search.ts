@@ -3,7 +3,7 @@ import { ChessComError, fetchMonth, fetchMonths, normalizeUsername } from '../li
 import { clearPlayer, loadEngine, loadIndex, loadMonth, monthKey, saveMonth, type StoredIndex } from '../lib/history/db';
 import { indexMonth } from '../lib/history/indexer';
 import { MOMENTS_VERSION, type IndexedGame, type Moment } from '../lib/moments/types';
-import { parseQuery, type Query } from '../lib/moments/query';
+import { FILTER_KEYS, parseQuery, type Filters, type Query, type Sort } from '../lib/moments/query';
 import { useAccount } from './account';
 import { useGame } from './game';
 import { openInfo } from './recent';
@@ -30,6 +30,9 @@ interface SearchState {
   query: Query | null;
   /** Parts of the query were changed by hand: it no longer follows the text. */
   edited: boolean;
+  /** Set with the controls. They stay for the next search, unless its text says otherwise. */
+  filters: Filters;
+  sort: Sort;
   opening: string | null;
   openError: string | null;
   /** Reads the player's history, or goes on with it. */
@@ -37,6 +40,10 @@ interface SearchState {
   /** Searches for `text`. */
   ask: (text: string) => void;
   setQuery: (query: Query) => void;
+  /** Sets a filter, or with undefined takes it out, also when it was typed. */
+  setFilter: (change: Filters) => void;
+  clearFilters: () => void;
+  setSort: (sort: Sort) => void;
   /** Opens a game found, at `ply`. */
   open: (game: IndexedGame, ply: number) => Promise<void>;
   /** Forgets the player's saved games. */
@@ -71,6 +78,8 @@ export const useSearch = create<SearchState>((set, get) => ({
   asked: '',
   query: null,
   edited: false,
+  filters: {},
+  sort: 'newest',
   opening: null,
   openError: null,
 
@@ -131,11 +140,37 @@ export const useSearch = create<SearchState>((set, get) => ({
 
   ask(text) {
     const asked = text.trim();
-    set({ text, asked, edited: false, openError: null, query: asked ? parseQuery(asked, get().games, searchDeps.now()) : null });
+    const query = asked ? parseQuery(asked, get().games, searchDeps.now()) : null;
+    const filters = { ...get().filters };
+    for (const k of FILTER_KEYS) if (query?.[k]) delete filters[k];
+    set({ text, asked, edited: false, openError: null, query, filters });
   },
 
   setQuery(query) {
     set({ query, edited: true });
+  },
+
+  setFilter(change) {
+    const { query, filters, edited } = get();
+    const nextFilters = { ...filters, ...change };
+    const nextQuery = query && { ...query };
+    let typed = false;
+    for (const k of FILTER_KEYS) {
+      if (!(k in change)) continue;
+      if (nextFilters[k] === undefined) delete nextFilters[k];
+      if (!nextQuery?.[k]) continue;
+      delete nextQuery[k];
+      typed = true;
+    }
+    set({ filters: nextFilters, query: nextQuery, edited: edited || typed });
+  },
+
+  clearFilters() {
+    get().setFilter({ outcome: undefined, color: undefined, timeClass: undefined, played: undefined });
+  },
+
+  setSort(sort) {
+    set({ sort });
   },
 
   async open(game, ply) {
@@ -178,6 +213,7 @@ export function openSearch(player: string, text = '') {
     abort = null;
     useSearch.setState({ player: name, status: 'idle', error: null, games: [], engine: new Map(), done: 0, total: 0 });
   }
+  useSearch.setState({ filters: {}, sort: 'newest' });
   useSearch.getState().ask(text);
   useAccount.getState().setView('search');
 }

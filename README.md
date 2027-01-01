@@ -130,7 +130,9 @@ the WASM by name). No other Stockfish build is shipped.
   Chess.com history, newest month first, and keeps it in this browser's IndexedDB
   (`revue-history`); later ones only read what is new. The text is matched to
   known moments in the browser (`src/lib/moments/query.ts`) and shown as
-  chips to remove or switch sides; words it can't look for are named. Moments are found from the moves and clocks
+  chips to remove or switch sides; words it can't look for are named.
+  Results are newest first, with filters for result, colour, time control and date; what the text
+  says about those shows there too, and the filters stay on for the next search. Moments are found from the moves and clocks
   (`src/lib/moments/detect.ts`); brilliant moves, and comebacks that don't show in
   material, only in games the engine has analyzed.
 - **Ladder (signed in only):** 250 puzzles from the Lichess database, not from

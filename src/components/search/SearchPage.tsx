@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { isValidUsername } from '../../lib/chesscom';
-import { hasSides, isEmpty, momentText, searchGames, type Hit, type Query } from '../../lib/moments/query';
+import { FILTER_KEYS, hasSides, isEmpty, momentText, searchGames, type Hit, type Query } from '../../lib/moments/query';
 import { turnOf } from '../../lib/chessutil';
 import { useAccount } from '../../store/account';
 import { useSearch } from '../../store/search';
@@ -9,6 +9,7 @@ import { Chessboard } from '../Chessboard';
 import { Icon } from '../icons';
 import { date } from '../stats/shared';
 import { PRIMARY, SECONDARY } from '../train/shared';
+import { SearchFilters } from './SearchFilters';
 
 const EXAMPLES = [
   'I ran the king',
@@ -44,7 +45,7 @@ function Chip({ children, onRemove, label }: { children: React.ReactNode; onRemo
   );
 }
 
-/** What the text was understood as, so a misreading is easy to put right. */
+/** What the text was understood as, so a misreading is easy to put right. The rest of it shows in the filters. */
 function Chips({ query, own }: { query: Query; own: boolean }) {
   const setQuery = useSearch((s) => s.setQuery);
   const without = (key: keyof Query) => () => {
@@ -52,13 +53,10 @@ function Chips({ query, own }: { query: Query; own: boolean }) {
     setQuery(rest as Query);
   };
   const filters: [keyof Query, string | undefined][] = [
-    ['outcome', query.outcome && OUTCOME[query.outcome].text],
-    ['color', query.color && (query.color === 'w' ? 'As White' : 'As Black')],
-    ['timeClass', query.timeClass && query.timeClass[0]!.toUpperCase() + query.timeClass.slice(1)],
     ['opponent', query.opponent && `vs ${query.opponent}`],
     ['opening', query.opening && `Opening: ${query.opening}`],
-    ['played', query.played?.text],
   ];
+  if (!query.moments.length && !filters.some(([, text]) => text)) return null;
   return (
     <ul className="mt-3 flex flex-wrap gap-2" aria-label="Searching for">
       {query.moments.map((m, i) => {
@@ -184,7 +182,9 @@ export function SearchPage() {
   const player = useSearch((s) => s.player);
   const games = useSearch((s) => s.games);
   const engine = useSearch((s) => s.engine);
-  const query = useSearch((s) => s.query);
+  const typed = useSearch((s) => s.query);
+  const filters = useSearch((s) => s.filters);
+  const sort = useSearch((s) => s.sort);
   const status = useSearch((s) => s.status);
   const openError = useSearch((s) => s.openError);
   const ask = useSearch((s) => s.ask);
@@ -193,7 +193,7 @@ export function SearchPage() {
   const edited = useSearch((s) => s.edited);
   const [text, setText] = useState(useSearch.getState().text);
   /** Show what the understood part of a search alone finds. */
-  const [anyway, setAnyway] = useState<Query | null>(null);
+  const [anyway, setAnyway] = useState('');
   const linked = useTrainPlayer();
   const [limit, setLimit] = useState(STEP);
   const account = useAccount((s) => (s.status === 'signedIn' ? s.chesscom : null));
@@ -205,8 +205,12 @@ export function SearchPage() {
     if (who) void load(who);
   }, [who, load]);
 
-  const hits = useMemo(() => (query ? searchGames(games, query, engine) : []), [games, query, engine]);
-  useEffect(() => setLimit(STEP), [query]);
+  const query = useMemo(() => typed && { ...typed, ...filters }, [typed, filters]);
+  // Filters kept from the search before don't make sense of a text that has none.
+  const understood = !!query && !isEmpty(query) && (edited || !isEmpty(typed!));
+  const filtered = !!query && FILTER_KEYS.some((k) => query[k]);
+  const hits = useMemo(() => (query ? searchGames(games, query, engine, sort) : []), [games, query, engine, sort]);
+  useEffect(() => setLimit(STEP), [query, sort]);
   const analyzed = useMemo(() => games.filter((g) => engine.has(g.id)).length, [games, engine]);
   const needsEngine = query?.moments.some((m) => m.tag === 'brilliant');
   const engineHelps = query?.moments.some((m) => m.tag === 'comeback' || m.tag === 'throw');
@@ -214,7 +218,7 @@ export function SearchPage() {
   // Typed since: what is on the page answers the search before.
   const stale = text.trim() !== asked;
   // "Won with a windmill" isn't answered by every game won.
-  const partial = !!query?.unknown && !query.moments.length && anyway !== query;
+  const partial = !!query?.unknown && !query.moments.length && anyway !== asked;
 
   function search(t: string) {
     setText(t);
@@ -250,7 +254,8 @@ export function SearchPage() {
               Find
             </button>
           </form>
-          {query && !isEmpty(query) && <Chips query={query} own={own} />}
+          {understood && <Chips query={typed!} own={own} />}
+          {understood && <SearchFilters query={query} />}
           <Progress />
           {openError && (
             <p role="alert" className="mt-3 text-sm text-rose-300">
@@ -258,10 +263,10 @@ export function SearchPage() {
             </p>
           )}
 
-          {query && isEmpty(query) && (
+          {query && !understood && (
             <p className="mt-5 text-sm text-ink-300">{query.unknown ? `ReVue can’t look for “${query.unknown}” yet. Try one of these:` : 'Say what happened in it. Try one of these:'}</p>
           )}
-          {(!query || isEmpty(query)) && (
+          {!understood && (
             <ul className="mt-4 flex flex-wrap gap-2" aria-label="Examples">
               {EXAMPLES.map((e) => (
                 <li key={e}>
@@ -273,21 +278,21 @@ export function SearchPage() {
             </ul>
           )}
 
-          {query && !isEmpty(query) && partial && (
+          {understood && partial && (
             <div className="enter mt-5 text-sm text-ink-300" role="status">
               <p>
                 ReVue can’t look for “{query.unknown}” yet, only for the rest of your search.
               </p>
-              <button type="button" onClick={() => setAnyway(query)} className={`${SECONDARY} mt-3`}>
+              <button type="button" onClick={() => setAnyway(asked)} className={`${SECONDARY} mt-3`}>
                 Show the {hits.length.toLocaleString()} {hits.length === 1 ? 'game' : 'games'} that fit the rest
               </button>
             </div>
           )}
-          {query && !isEmpty(query) && !partial && (
+          {understood && !partial && (
             // Keyed, so that a new search visibly brings a new list.
             <section key={asked} className={`enter mt-5 transition-opacity ${stale ? 'opacity-40' : ''}`} aria-label="Results">
               <h2 className="text-sm font-medium text-ink-300" aria-live="polite">
-                {hits.length ? `${hits.length.toLocaleString()} ${hits.length === 1 ? 'game' : 'games'}${edited ? '' : ` for “${asked}”`}` : status === 'reading' ? 'Nothing yet, still reading…' : 'No game like that.'}
+                {hits.length ? `${hits.length.toLocaleString()} ${hits.length === 1 ? 'game' : 'games'}${edited ? '' : ` for “${asked}”`}` : status === 'reading' ? 'Nothing yet, still reading…' : filtered ? 'No game like that with these filters.' : 'No game like that.'}
               </h2>
               {query.unknown && <p className="mt-1 text-xs text-ember">Left out, ReVue can’t look for it yet: “{query.unknown}”</p>}
               {(needsEngine || engineHelps) && (
