@@ -24,6 +24,8 @@ export function soundFor(before: string, after: string, lastMove?: readonly stri
 
 let ctx: AudioContext | null = null;
 let noise: AudioBuffer | null = null;
+/** The clips were asked for before sound was allowed. */
+let preload = false;
 
 function unlock() {
   if (typeof AudioContext === 'undefined') return;
@@ -32,11 +34,27 @@ function unlock() {
     const session = (navigator as { audioSession?: { type: string } }).audioSession;
     if (session) session.type = 'ambient';
     ctx = new AudioContext();
+    if (preload) preloadClips();
   }
   if (ctx.state !== 'running') void ctx.resume().catch(() => {});
 }
 if (typeof window !== 'undefined') {
-  for (const e of ['pointerdown', 'pointerup', 'keydown']) window.addEventListener(e, unlock, { capture: true, passive: true });
+  // Which of these counts as a tap differs: iOS wants the finger lifted.
+  for (const e of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(e, unlock, { capture: true, passive: true });
+}
+
+/** A sound this late no longer belongs to what is on the board. */
+const LATE_MS = 1000;
+/**
+ * Runs `play` once the audio is running, or `dropped` if that takes too long.
+ * Phones start it some time after the tap, and stop it while the app is in the background.
+ */
+function whenRunning(play: (c: AudioContext) => void, dropped = () => {}) {
+  const c = ctx;
+  if (!c) return dropped();
+  if (c.state === 'running') return play(c);
+  const asked = Date.now();
+  c.resume().then(() => (c.state === 'running' && Date.now() - asked < LATE_MS ? play(c) : dropped()), dropped);
 }
 
 /** A short burst of filtered noise: the piece touching the board. */
@@ -92,38 +110,41 @@ function clip(c: AudioContext, event: ClipEvent): Promise<AudioBuffer> {
   return b;
 }
 
-/** Loads the clips ahead of time, once sound is allowed at all. */
+/** Loads the clips ahead of time, as soon as sound is allowed at all. */
 export function preloadClips() {
-  if (!ctx) return;
+  if (!ctx) {
+    preload = true;
+    return;
+  }
   for (const event of Object.keys(MEME_CLIPS) as ClipEvent[]) clip(ctx, event).catch(() => {});
 }
 
 /** Plays a meme sound `delay` seconds from now. */
 export function playClip(event: ClipEvent, delay = 0) {
-  if (!ctx || ctx.state !== 'running') return;
-  const c = ctx;
-  const at = c.currentTime + delay;
   const asked = stops;
   if (event === 'loss') losing = true;
   const over = () => {
     if (event === 'loss' && asked === stops) losing = false;
   };
-  clip(c, event)
-    .then((buffer) => {
-      if (asked !== stops) return;
-      const src = c.createBufferSource();
-      src.buffer = buffer;
-      const g = c.createGain();
-      g.gain.value = MEME_CLIPS[event].gain;
-      src.connect(g).connect(c.destination);
-      src.onended = () => {
-        playing = playing.filter((s) => s !== src);
-        over();
-      };
-      playing.push(src);
-      src.start(Math.max(at, c.currentTime));
-    })
-    .catch(over);
+  whenRunning((c) => {
+    const at = c.currentTime + delay;
+    clip(c, event)
+      .then((buffer) => {
+        if (asked !== stops) return;
+        const src = c.createBufferSource();
+        src.buffer = buffer;
+        const g = c.createGain();
+        g.gain.value = MEME_CLIPS[event].gain;
+        src.connect(g).connect(c.destination);
+        src.onended = () => {
+          playing = playing.filter((s) => s !== src);
+          over();
+        };
+        playing.push(src);
+        src.start(Math.max(at, c.currentTime));
+      })
+      .catch(over);
+  }, over);
 }
 
 /** Cuts off every clip that is playing or about to. */
@@ -136,9 +157,10 @@ export function stopClips() {
 
 export function playSound(sound: Sound, memes = false) {
   if (memes && (sound === 'check' || (sound === 'mate' && !losing))) return playClip(sound);
-  if (!ctx || ctx.state !== 'running') return;
-  const at = ctx.currentTime;
-  tap(ctx, at, sound === 'capture' ? 2200 : 1300, sound === 'capture' ? 0.32 : 0.2, 0.05);
-  tone(ctx, at, sound === 'capture' ? 260 : 190, 90, 0.16, 0.07);
-  if (sound === 'check' || sound === 'mate') tone(ctx, at + 0.03, 740, 720, 0.05, 0.16);
+  whenRunning((c) => {
+    const at = c.currentTime;
+    tap(c, at, sound === 'capture' ? 2200 : 1300, sound === 'capture' ? 0.32 : 0.2, 0.05);
+    tone(c, at, sound === 'capture' ? 260 : 190, 90, 0.16, 0.07);
+    if (sound === 'check' || sound === 'mate') tone(c, at + 0.03, 740, 720, 0.05, 0.16);
+  });
 }
