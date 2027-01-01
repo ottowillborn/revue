@@ -64,19 +64,18 @@ export function Summary() {
         ))}
       </div>
       {counts && (
-        <details className="group mt-2">
-          <summary className="cursor-pointer list-none text-xs text-ink-400 hover:text-ink-300 pointer-coarse:py-3">
-            <span className="group-open:hidden">Show move breakdown</span>
-            <span className="hidden group-open:inline">Move breakdown</span>
-          </summary>
-          <button
-            type="button"
-            onClick={() => setMeanings((m) => !m)}
-            aria-expanded={meanings}
-            className="mt-1 text-xs text-ink-400 underline-offset-4 hover:text-ink-100 hover:underline pointer-coarse:py-2.5"
-          >
-            {meanings ? 'Hide what the labels mean' : 'What do the labels mean?'}
-          </button>
+        <div className="mt-2">
+          <div className="flex items-center justify-between gap-2 text-xs text-ink-400">
+            <h3>Move breakdown</h3>
+            <button
+              type="button"
+              onClick={() => setMeanings((m) => !m)}
+              aria-expanded={meanings}
+              className="underline-offset-4 hover:text-ink-100 hover:underline pointer-coarse:py-2.5"
+            >
+              {meanings ? 'Hide what the labels mean' : 'What do the labels mean?'}
+            </button>
+          </div>
           <table className="mt-1 w-full text-xs">
             <tbody>
               {ORDER.filter((l) => LABELS.includes(l)).map((l) => {
@@ -103,7 +102,7 @@ export function Summary() {
               })}
             </tbody>
           </table>
-        </details>
+        </div>
       )}
     </section>
   );
