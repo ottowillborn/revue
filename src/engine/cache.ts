@@ -7,7 +7,8 @@ const VERSION = 1;
 
 export interface CachedReview {
   key: string;
-  evals: PositionEval[];
+  /** With gaps when the analysis didn't get to finish. */
+  evals: (PositionEval | undefined)[];
   savedAt: number;
 }
 
@@ -53,7 +54,7 @@ function tx<T>(mode: IDBTransactionMode, fn: (store: IDBObjectStore) => IDBReque
 }
 
 /** Never throws: a broken or missing cache just means re-analysis. */
-export async function loadReview(key: string): Promise<PositionEval[] | null> {
+export async function loadReview(key: string): Promise<(PositionEval | undefined)[] | null> {
   try {
     const hit = await tx<CachedReview | undefined>('readonly', (s) => s.get(key) as IDBRequest<CachedReview | undefined>);
     return hit?.evals ?? null;
@@ -62,7 +63,7 @@ export async function loadReview(key: string): Promise<PositionEval[] | null> {
   }
 }
 
-export async function saveReview(key: string, evals: PositionEval[]): Promise<void> {
+export async function saveReview(key: string, evals: (PositionEval | undefined)[]): Promise<void> {
   try {
     await tx('readwrite', (s) => s.put({ key, evals, savedAt: Date.now() } satisfies CachedReview));
   } catch {

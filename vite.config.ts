@@ -13,6 +13,16 @@ function listFiles(dir: string): string[] {
   });
 }
 
+/** Changes with the code that turns evaluations into reviews, stats and puzzles; results saved by other code are rebuilt. */
+function reviewHash(): string {
+  const files = ['src/lib/review', 'src/lib/train', 'src/engine'].flatMap(listFiles);
+  const hash = createHash('sha256');
+  for (const f of [...files, 'src/lib/stats.ts', 'src/lib/pgn.ts', 'src/lib/chessutil.ts', 'src/data/openings.json'].sort()) {
+    if (!f.endsWith('.test.ts')) hash.update(readFileSync(f));
+  }
+  return hash.digest('hex').slice(0, 12);
+}
+
 /**
  * Writes dist/sw.js after the build: precaches every emitted file (including
  * public/engine/*, which Vite copies verbatim) so the app and engine work
@@ -49,7 +59,7 @@ const pkg = JSON.parse(readFileSync(join(import.meta.dirname, 'package.json'), '
 export default defineConfig({
   plugins: [react(), tailwindcss(), offlineServiceWorker()],
   // The release workflow bumps package.json, so the deployed build shows its own version.
-  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
+  define: { __APP_VERSION__: JSON.stringify(pkg.version), __REVIEW_HASH__: JSON.stringify(reviewHash()) },
   // The engine lives in public/engine/ and is loaded with `new Worker()` from
   // its public URL, so Vite never processes it.
   build: {

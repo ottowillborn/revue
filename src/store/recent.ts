@@ -16,6 +16,7 @@ import { summarizeGame, type GameStat } from '../lib/stats';
 import { localRecentGame } from '../lib/saved';
 import { loadOpened, loadSavedList, saveOpened, saveSavedList, savedGamesFor, useSaved } from './saved';
 import { gameReviewed } from '../lib/train/feed';
+import { analyzedGame, rememberAnalyzed, settingsTag } from '../lib/analyzed';
 import { gameKey, withFlagged } from '../lib/flags';
 import { rememberFlagged, useFlags } from './flags';
 
@@ -82,7 +83,13 @@ function savedUsername(): string {
 export function toEntry(info: RecentGame): RecentEntry {
   try {
     const game = parsePgn(info.pgn);
-    return { info, game, status: 'queued', done: 0, total: game.plies.length + 1, accuracy: null, full: 'pending', fullDone: 0 };
+    const total = game.plies.length + 1;
+    const known = analyzedGame(info);
+    if (known) {
+      const full = known.full === settingsTag(useAnalysis.getState().settings);
+      return { info, game, status: 'done', done: total, total, accuracy: known.accuracy, stat: known.stat, full: full ? 'done' : 'pending', fullDone: full ? total : 0 };
+    }
+    return { info, game, status: 'queued', done: 0, total, accuracy: null, full: 'pending', fullDone: 0 };
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
     return { info, game: null, status: 'error', done: 0, total: 0, accuracy: null, error, full: 'error', fullDone: 0 };
@@ -410,6 +417,7 @@ function analyzeEntry(entry: RecentEntry, my: number): Promise<void> {
           const username = useRecent.getState().listedFor ?? entry.info[entry.info.userColor === 'w' ? 'white' : 'black'].username;
           const stat = summarizeGame(entry.info, username, game, review, QUICK_ENGINE_TAG);
           patch(id, { status: 'done', done: full.length, accuracy: review.accuracy, stat });
+          rememberAnalyzed(entry.info, { accuracy: review.accuracy, stat });
           gameReviewed(entry.info, username, game, review);
         }
         finish();
@@ -433,7 +441,8 @@ function reviewEntry(entry: RecentEntry, my: number): Promise<void> {
     };
     const seen = new Set<number>();
     patch(id, { full: 'running', fullDone: 0 });
-    const analysis = analyzeGame(recentDeps.pool(), entry.game!, useAnalysis.getState().settings, {
+    const { settings } = useAnalysis.getState();
+    const analysis = analyzeGame(recentDeps.pool(), entry.game!, settings, {
       onEval(i) {
         if (my !== token || seen.has(i)) return;
         seen.add(i);
@@ -442,6 +451,7 @@ function reviewEntry(entry: RecentEntry, my: number): Promise<void> {
       onDone(evals) {
         if (my === token) {
           patch(id, { full: 'done', fullDone: evals.length });
+          rememberAnalyzed(entry.info, { full: settingsTag(settings) });
           // Train learns from the second line which answers were hard to find.
           const username = useRecent.getState().listedFor;
           if (username) gameReviewed(entry.info, username, entry.game!, buildReview(entry.game!, evals, EMPTY_BOOK));
@@ -552,7 +562,10 @@ useAnalysis.subscribe((s, prev) => {
   // A game reviewed in the foreground is just as ready.
   if (s.status === 'done' && prev.status !== 'done' && s.gameKey) {
     const hit = useRecent.getState().entries.find((e) => e.game?.key === s.gameKey && e.full !== 'done');
-    if (hit) patch(hit.info.id, { full: 'done', fullDone: hit.total });
+    if (hit) {
+      patch(hit.info.id, { full: 'done', fullDone: hit.total });
+      rememberAnalyzed(hit.info, { full: settingsTag(s.settings) });
+    }
   }
 });
 

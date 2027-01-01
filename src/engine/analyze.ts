@@ -24,11 +24,12 @@ let analysisCounter = 0;
  * Positions already evaluated for analyses that stopped before finishing
  * (cancelled, or replaced by a newer one), by cache key. A later analysis of
  * the same game and settings starts from them instead of from zero, so
- * pausing a background review to open another game loses nothing. Kept for
- * this page load only; the full result goes to the IndexedDB cache.
+ * pausing a background review to open another game loses nothing. Every
+ * SAVE_EVERY positions they also go to the IndexedDB cache, for after a reload.
  */
 const partials = new Map<string, (PositionEval | undefined)[]>();
 const MAX_PARTIALS = 40;
+export const SAVE_EVERY = 10;
 
 function rememberPartial(key: string, evals: (PositionEval | undefined)[]) {
   partials.delete(key);
@@ -65,12 +66,15 @@ export function analyzeGame(
     try {
       const cached = await cache.load(key);
       if (!alive()) return;
-      if (cached && cached.length === total) {
-        cached.forEach((ev, i) => cb.onEval(i, ev));
-        cb.onDone(cached, true);
+      const usable = cached?.length === total ? cached : undefined;
+      // Not every(): it skips the gaps.
+      if (usable && !usable.includes(undefined)) {
+        const full = usable as PositionEval[];
+        full.forEach((ev, i) => cb.onEval(i, ev));
+        cb.onDone(full, true);
         return;
       }
-      const prior = partials.get(key);
+      const prior = partials.get(key) ?? usable;
       const evals: (PositionEval | undefined)[] = prior?.length === total ? prior : new Array(total);
       rememberPartial(key, evals);
       const jobs: PoolJob[] = [];
@@ -87,10 +91,12 @@ export function analyzeGame(
           cb.onEval(i, t);
         } else jobs.push({ id: i, fen });
       }
+      let fresh = 0;
       const run = pool.run(jobs, settings, (i, ev) => {
         // Keep the result even when this analysis is no longer the live one:
         // the next analysis of this game picks it up.
         evals[i] = ev;
+        if (++fresh % SAVE_EVERY === 0) void cache.save(key, evals);
         if (!alive()) return;
         cb.onEval(i, ev);
       });

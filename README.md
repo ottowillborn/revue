@@ -249,6 +249,11 @@ src/
   data/ladder.json     picked from the Lichess puzzle database (CC0)
 ```
 
+- **What is cached.** Evaluations go to IndexedDB per game and engine settings, also
+  part-way through, so a reload carries on where it stopped. What the list shows of
+  each analyzed game (accuracy, stats, *reviewed*) is in `localStorage`
+  (`src/lib/analyzed.ts`), so a reload doesn't rebuild the reviews. A release that
+  changes the review code rebuilds them once, from the cached evaluations.
 - **Engine.** Workers load `/engine/stockfish-19-lite-single.js` directly
   (`new Worker`, not bundled). The single-threaded build needs no COOP/COEP.
   Each run has an ID; cancelling sends `stop`, waits for `bestmove`, and drops

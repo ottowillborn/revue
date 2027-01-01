@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useAnalysis } from '../store/analysis';
 import { clearReviews } from '../engine/cache';
+import { forgetAnalyzed } from '../lib/analyzed';
 import { defaultPoolSize } from '../engine/pool';
 import { DEFAULT_ENGINE_SETTINGS } from '../engine/types';
 import { SPRING } from './motion';
@@ -257,7 +258,10 @@ export function Settings() {
               <button
                 type="button"
                 className="text-xs text-ink-400 underline-offset-4 hover:text-ink-100 hover:underline pointer-coarse:py-3"
-                onClick={() => void clearReviews().then(() => setCleared(true))}
+                onClick={() => {
+                  forgetAnalyzed();
+                  void clearReviews().then(() => setCleared(true));
+                }}
               >
                 {cleared ? 'Saved reviews cleared' : 'Clear saved reviews'}
               </button>
