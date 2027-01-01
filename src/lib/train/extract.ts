@@ -8,7 +8,9 @@ import { causeOf } from '../review/causes';
 import { explainAt } from '../review/explain';
 import { bookKey, type OpeningBook } from '../review/book';
 import { openingFamily, openingFromHeaders } from '../stats';
+import type { MoveFeedback } from '../review/feedback';
 import { newSchedule } from './schedule';
+import { themeOf } from './themes';
 import type { TrainItem, TrainMeta, TrainMove } from './types';
 
 /** Labels that become puzzles. */
@@ -159,7 +161,17 @@ export function mergeItem(existing: TrainItem | undefined, fresh: TrainItem): Tr
 /** Whether the item is offered for training. */
 export const isTrainable = (item: TrainItem) => !item.hard;
 
-/** Whether `uci` (with its promotion piece, if any) solves the item. */
-export function isAccepted(item: TrainItem, uci: string): boolean {
-  return item.accept.includes(uci);
+/** Whether a move (with its promotion piece, if any) solves the item. Any mate does. */
+export function isAccepted(item: TrainItem, move: TrainMove): boolean {
+  return item.accept.includes(move.uci) || move.san.endsWith('#');
+}
+
+/** Whether a move that isn't the listed answer may be as good. Not the one that was a mistake, nor where the book move is asked for. */
+export const mayBeAsGood = (item: TrainItem, uci: string) => item.reason !== 'left-book' && uci !== item.played.uci;
+
+/** The engine's verdict on such a move: next to nothing lost, and still a forced mate where one was there. */
+export function isAsGood(item: TrainItem, { review, after }: Pick<MoveFeedback, 'review' | 'after'>): boolean {
+  if (review.pointsLost >= LABEL_CONFIG.excellentMaxLoss) return false;
+  if (themeOf(item) !== 'mate') return true;
+  return after.score.type === 'mate' && after.score.winner === item.side;
 }

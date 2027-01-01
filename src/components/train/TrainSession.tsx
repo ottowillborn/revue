@@ -7,7 +7,7 @@ import { useMoveFeedback } from '../../hooks/useMoveFeedback';
 import { useAdvanceKey } from '../../hooks/useAdvanceKey';
 import { inCheck, legalDests, playFromTo, uciLineToSan } from '../../lib/chessutil';
 import { whyWrong } from '../../lib/review/feedback';
-import { isAccepted } from '../../lib/train/extract';
+import { isAccepted, isAsGood, mayBeAsGood } from '../../lib/train/extract';
 import { dueItems, dueText } from '../../lib/train/schedule';
 import { THEME_TEXT, themeOf } from '../../lib/train/themes';
 import type { TrainItem, TrainMove } from '../../lib/train/types';
@@ -16,17 +16,20 @@ import { LABEL_META, LabelIcon, badgeSvg } from '../labels';
 import { RETRY, StepButtons, StepHint } from './StepButtons';
 import { NextUp } from './NextUp';
 import { TriedLine, triedLine, triedShapes } from './TriedLine';
-import { CARD, PRIMARY, SECONDARY, gameLine, moveNo } from './shared';
+import { CARD, FINISHED, PLAY, PLAY_BOARD, PLAY_CARD, PRIMARY, focusQuietly, SECONDARY, gameLine, moveNo } from './shared';
 
-type Phase = 'intro' | 'solve' | 'wrong' | 'solved' | 'revealed';
+/** checking: the engine decides whether a move that isn't the listed one is as good. */
+type Phase = 'intro' | 'solve' | 'checking' | 'wrong' | 'solved' | 'revealed';
 
 const STEP_MS = 550;
+/** A move still unchecked after this counts as wrong. */
+const CHECK_MS = 8000;
 
 const orient = (item: TrainItem) => (item.side === 'w' ? 'white' : 'black');
 const turnColor = (fen: string) => (fen.split(' ')[1] === 'b' ? 'black' : 'white');
 const lineText = (line: TrainMove[]) => line.map((m) => m.san).join(' ');
 
-function Solve({ item, last, onNext, onRetry }: { item: TrainItem; last: boolean; onNext: () => void; onRetry: () => void }) {
+function Solve({ item, last, again, onNext, onRetry }: { item: TrainItem; last: boolean; again: boolean; onNext: () => void; onRetry: () => void }) {
   const answer = useTrain((s) => s.answer);
   const opening = item.kind === 'opening';
   const [phase, setPhase] = useState<Phase>(opening && item.setup?.length ? 'intro' : 'solve');
@@ -95,20 +98,27 @@ function Solve({ item, last, onNext, onRetry }: { item: TrainItem; last: boolean
     if (!mv) return;
     setFen(mv.after);
     setLastMove([orig, dest]);
-    if (isAccepted(item, mv.uci)) {
-      if (!failed) answer(true);
-      setPhase('solved');
-      setFound(mv.uci);
-      setTried({ san: mv.san, uci: mv.uci });
-      setBadge({ sq: dest, svg: badgeSvg(opening && item.reason === 'left-book' && mv.uci !== item.best.uci ? 'book' : 'best') });
+    setBadge(null);
+    setTried({ san: mv.san, uci: mv.uci });
+    if (isAccepted(item, mv)) {
+      right(mv.uci);
       if (mv.uci === item.line[0]?.uci) followUp(mv.after, item.line.slice(1, 3));
-      return;
-    }
+    } else if (mayBeAsGood(item, mv.uci)) setPhase('checking');
+    else wrong(mv.uci);
+  }
+
+  function right(uci: string) {
+    if (!failed) answer(true);
+    setPhase('solved');
+    setFound(uci);
+    setBadge({ sq: uci.slice(2, 4) as Key, svg: badgeSvg(opening && item.reason === 'left-book' && uci !== item.best.uci ? 'book' : 'best') });
+  }
+
+  function wrong(uci: string) {
     if (!failed) answer(false);
     setFailed(true);
     setPhase('wrong');
-    setTried({ san: mv.san, uci: mv.uci });
-    setBadge({ sq: dest, svg: badgeSvg('blunder') });
+    setBadge({ sq: uci.slice(2, 4) as Key, svg: badgeSvg('blunder') });
     timers.current.push(
       window.setTimeout(() => {
         setFen(item.fen);
@@ -158,10 +168,21 @@ function Solve({ item, last, onNext, onRetry }: { item: TrainItem; last: boolean
   const { branch } = replay;
   // While solving, a wrong try is explained; afterwards, every move tried.
   const verdict = useMoveFeedback(
-    branch ? triedLine(branch) : phase === 'wrong' && tried ? { startFen: item.fen, ucis: [tried.uci] } : null,
+    branch ? triedLine(branch) : (phase === 'wrong' || phase === 'checking') && tried ? { startFen: item.fen, ucis: [tried.uci] } : null,
+    finished ? null : item.fen,
   );
+  useEffect(() => {
+    if (phase !== 'checking' || !tried || !verdict) return;
+    if (verdict.status === 'checking') {
+      const t = window.setTimeout(() => wrong(tried.uci), CHECK_MS);
+      return () => clearTimeout(t);
+    }
+    if (verdict.status === 'ready' && isAsGood(item, verdict.feedback)) right(tried.uci);
+    else wrong(tried.uci);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, tried, verdict]);
 
-  const from = finished ? shown : phase === 'intro' ? null : item.fen;
+  const from = finished ? shown : phase === 'intro' || phase === 'checking' ? null : item.fen;
   const dests = useMemo(() => (from ? legalDests(from) : undefined), [from]);
   const shapes = useMemo<DrawShape[]>(() => {
     if (branch) return triedShapes(branch, verdict);
@@ -182,8 +203,8 @@ function Solve({ item, last, onNext, onRetry }: { item: TrainItem; last: boolean
   const meta = LABEL_META[item.label];
 
   return (
-    <div className="mt-3 flex flex-col gap-4 lg:flex-row lg:items-start">
-      <div className="mx-auto w-full max-w-[max(280px,calc(100svh-230px))] lg:mx-0 lg:max-w-[min(600px,calc(100svh-150px))] lg:flex-1">
+    <div className={PLAY}>
+      <div className={PLAY_BOARD}>
         <div className="board-square overflow-hidden rounded-[3px] shadow-[0_6px_30px_rgba(0,0,0,0.45)]">
           <Chessboard
             fen={shown}
@@ -200,16 +221,22 @@ function Solve({ item, last, onNext, onRetry }: { item: TrainItem; last: boolean
         </div>
       </div>
 
-      <div className={`${CARD} w-full lg:w-80 lg:shrink-0`} aria-live="polite">
+      <div className={PLAY_CARD}>
         <p className="text-xs text-ink-400">
           {opening && item.meta.family ? `${item.meta.family} · ` : ''}
           {gameLine(item)}
         </p>
-        <h2 className="mt-1 text-lg font-medium">{prompt}</h2>
-        <p className="text-sm text-ink-400">
+        <h2 className={`mt-1 text-lg font-medium ${finished ? 'max-lg:hidden' : ''}`}>{prompt}</h2>
+        <p className={`text-sm text-ink-400 ${finished ? 'max-lg:hidden' : ''}`}>
           {toMove} to move · move <span className="font-mono tabular">{Math.ceil(item.ply / 2)}</span>
         </p>
 
+        <div aria-live="polite">
+        {phase === 'checking' && (
+          <p className="enter mt-3 text-sm text-ink-300">
+            Checking <span className="font-mono text-ink-100 tabular">{tried?.san}</span>…
+          </p>
+        )}
         {phase === 'wrong' && (
           <div key={tried?.uci} className="enter mt-3 text-sm">
             <p className="flex items-center gap-2 text-ink-100">
@@ -229,7 +256,8 @@ function Solve({ item, last, onNext, onRetry }: { item: TrainItem; last: boolean
           <p className="enter mt-3 flex items-center gap-2 text-sm text-ink-100">
             <LabelIcon label={opening && item.reason === 'left-book' && tried?.uci !== item.best.uci ? 'book' : 'best'} title="Right" />
             <span>
-              <span className="font-mono tabular">{tried?.san}</span> is right{failed ? '.' : ' — first try.'}
+              <span className="font-mono tabular">{tried?.san}</span> {item.accept.includes(tried?.uci ?? '') || tried?.san.endsWith('#') ? 'is right' : 'is just as good'}
+              {failed || again ? '.' : ' — first try.'}
             </span>
           </p>
         )}
@@ -241,6 +269,8 @@ function Solve({ item, last, onNext, onRetry }: { item: TrainItem; last: boolean
             </span>
           </p>
         )}
+
+        </div>
 
         {finished && !branch && (
           <dl className="enter mt-3 space-y-1.5 text-sm">
@@ -263,20 +293,20 @@ function Solve({ item, last, onNext, onRetry }: { item: TrainItem; last: boolean
           </dl>
         )}
 
-        <div className="mt-4 flex flex-wrap gap-2">
+        <div className={`flex flex-wrap gap-2 ${finished ? FINISHED : 'mt-4'}`}>
           {phase === 'intro' && (
             <button type="button" onClick={skipIntro} className={SECONDARY}>
               Skip
             </button>
           )}
-          {(phase === 'solve' || phase === 'wrong') && (
+          {(phase === 'solve' || phase === 'checking' || phase === 'wrong') && (
             <button type="button" onClick={reveal} className={SECONDARY}>
               Show solution
             </button>
           )}
           {finished && (
             <>
-              <button type="button" onClick={onNext} className={PRIMARY} autoFocus>
+              <button type="button" onClick={onNext} className={PRIMARY} ref={focusQuietly}>
                 {last ? 'Finish' : 'Next'}
               </button>
               <button type="button" onClick={onRetry} className={RETRY}>
@@ -333,7 +363,7 @@ function Summary() {
       </ul>
       <NextUp />
       <div className="mt-4 flex flex-wrap gap-2">
-        <button type="button" onClick={end} className={PRIMARY} autoFocus>
+        <button type="button" onClick={end} className={PRIMARY} ref={focusQuietly}>
           Back to Train
         </button>
         {more > 0 && (
@@ -399,7 +429,11 @@ export function TrainSession() {
           key={`${session.index}:${item.id}:${round}`}
           item={item}
           last={session.index === session.ids.length - 1}
-          onNext={next}
+          again={round > 0}
+          onNext={() => {
+            setRound(0);
+            next();
+          }}
           onRetry={() => setRound((r) => r + 1)}
         /> : null}
     </div>

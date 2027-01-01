@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { Chess } from 'chess.js';
 import { parsePgn } from '../pgn';
 import { SAMPLE_PGN } from '../sample';
-import { bookMoves, extractOpeningDrill, extractPuzzles, isAccepted, isTrainable, mergeItem } from './extract';
+import { bookMoves, extractOpeningDrill, extractPuzzles, isAccepted, isAsGood, isTrainable, mayBeAsGood, mergeItem } from './extract';
 import { bookOf, fakeReview, sampleInfo } from '../../test/trainFixtures';
+import type { Score } from '../../engine/types';
 import { review } from './schedule';
 
 const game = parsePgn(SAMPLE_PGN);
@@ -51,10 +52,26 @@ describe('extractPuzzles', () => {
     expect(ps[0]!.meta.opponent).toBe('Duke');
   });
 
-  it('accepts only the listed moves', () => {
+  it('accepts the listed moves and any mate', () => {
     const p = extractPuzzles(sampleInfo(), 'duke', game, rev, NOW)[0]!;
-    expect(isAccepted(p, 'b8c6')).toBe(true);
-    expect(isAccepted(p, 'c8g4')).toBe(false);
+    expect(isAccepted(p, { san: 'Nc6', uci: 'b8c6' })).toBe(true);
+    expect(isAccepted(p, { san: 'Bg4', uci: 'c8g4' })).toBe(false);
+    expect(isAccepted(p, { san: 'Qh4#', uci: 'd8h4' })).toBe(true);
+  });
+
+  it('takes a move the engine finds as good, but not a slower win for a missed mate', () => {
+    const p = extractPuzzles(sampleInfo(), 'duke', game, rev, NOW)[0]!;
+    const verdict = (pointsLost: number, score: Score) =>
+      ({ review: { pointsLost }, after: { score } }) as unknown as Parameters<typeof isAsGood>[1];
+    const even: Score = { type: 'cp', cp: 0 };
+    expect(isAsGood(p, verdict(1.9, even))).toBe(true);
+    expect(isAsGood(p, verdict(2, even))).toBe(false);
+    const mate = { ...p, cause: 'missed-mate' as const };
+    expect(isAsGood(mate, verdict(0, { type: 'cp', cp: -1000 }))).toBe(false);
+    expect(isAsGood(mate, verdict(0, { type: 'mate', moves: 2, winner: 'b' }))).toBe(true);
+    expect(mayBeAsGood(p, 'g8f6')).toBe(true);
+    expect(mayBeAsGood(p, p.played.uci)).toBe(false);
+    expect(mayBeAsGood({ ...p, reason: 'left-book' }, 'g8f6')).toBe(false);
   });
 });
 

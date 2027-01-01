@@ -13,7 +13,7 @@ import { dueText } from '../../lib/train/schedule';
 import { NextUp } from '../train/NextUp';
 import { RETRY, StepButtons, StepHint } from '../train/StepButtons';
 import { TriedLine, triedLine, triedShapes } from '../train/TriedLine';
-import { CARD, PRIMARY, SECONDARY } from '../train/shared';
+import { CARD, FINISHED, PLAY, PLAY_BOARD, PLAY_CARD, PRIMARY, focusQuietly, SECONDARY } from '../train/shared';
 import { numbered } from './text';
 
 /** How long the app waits before answering, and before a wrong move goes back. */
@@ -140,8 +140,8 @@ function PlayLine({ line, isNew, last }: { line: BookLine; isNew: boolean; last:
       : 'The app answers…';
 
   return (
-    <div className="mt-3 flex flex-col gap-4 lg:flex-row lg:items-start">
-      <div className="mx-auto w-full max-w-[max(280px,calc(100svh-230px))] lg:mx-0 lg:max-w-[min(600px,calc(100svh-150px))] lg:flex-1">
+    <div className={PLAY}>
+      <div className={PLAY_BOARD}>
         <div className="board-square overflow-hidden rounded-[3px] shadow-[0_6px_30px_rgba(0,0,0,0.45)]">
           <Chessboard
             fen={shown}
@@ -158,7 +158,7 @@ function PlayLine({ line, isNew, last }: { line: BookLine; isNew: boolean; last:
         </div>
       </div>
 
-      <div className={`${CARD} w-full lg:w-80 lg:shrink-0`}>
+      <div className={PLAY_CARD}>
         <p className="text-xs text-ink-400">{line.name || 'Main moves'}</p>
         <div aria-live="polite">
           <h2 className="mt-1 text-lg font-medium">{title}</h2>
@@ -184,10 +184,10 @@ function PlayLine({ line, isNew, last }: { line: BookLine; isNew: boolean; last:
           <p aria-label="Moves so far">{numbered(line.moves.slice(0, done ? replay.at : ply))}</p>
         </div>
         {branch && <TriedLine replay={replay} branch={branch} verdict={verdict} />}
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className={`flex flex-wrap gap-2 ${done ? FINISHED : 'mt-3'}`}>
           {done ? (
             <>
-              <button key={mode} type="button" onClick={advance} className={PRIMARY} autoFocus>
+              <button key={mode} type="button" onClick={advance} className={PRIMARY} ref={focusQuietly}>
                 {mode === 'watch' ? 'Start' : last ? 'Finish' : 'Next line'}
               </button>
               {mode === 'recall' && (
@@ -240,7 +240,7 @@ function Summary() {
         ))}
       </ul>
       <NextUp />
-      <button type="button" onClick={end} className={`${PRIMARY} mt-4`} autoFocus>
+      <button type="button" onClick={end} className={`${PRIMARY} mt-4`} ref={focusQuietly}>
         Back to the opening
       </button>
     </div>

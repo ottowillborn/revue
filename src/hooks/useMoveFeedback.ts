@@ -13,11 +13,17 @@ export interface Tried {
 
 export type FeedbackState = { status: 'checking' } | { status: 'failed' } | { status: 'ready'; feedback: MoveFeedback };
 
+const SHORT_MS = 700;
 const CHECKING: FeedbackState = { status: 'checking' };
 
-/** The engine's verdict on the last move of `tried` (null = nothing to check). */
-export function useMoveFeedback(tried: Tried | null): FeedbackState | null {
-  const { depth, movetimeMs } = useAnalysis((s) => s.settings);
+/**
+ * The engine's verdict on the last move of `tried` (null = nothing to check).
+ * `ahead` is a position to evaluate before anything is tried in it, so the first verdict comes sooner;
+ * with it, checks are kept short: someone is waiting to hear whether the move is right.
+ */
+export function useMoveFeedback(tried: Tried | null, ahead: string | null = null): FeedbackState | null {
+  const { depth, movetimeMs: full } = useAnalysis((s) => s.settings);
+  const movetimeMs = ahead ? Math.min(full, SHORT_MS) : full;
   const book = useReview((s) => s.book);
   const evals = useRef(new Map<string, PositionEval>());
   const key = tried?.ucis.length ? `${tried.startFen}|${tried.ucis.join(' ')}` : null;
@@ -28,7 +34,7 @@ export function useMoveFeedback(tried: Tried | null): FeedbackState | null {
 
   useEffect(() => {
     const ply = line?.plies.at(-1);
-    if (!line || !ply) return;
+    if (!ply && !ahead) return;
     let alive = true;
     const at = (fen: string) => `${depth}|${movetimeMs}|${fen}`;
     const evaluate = async (fen: string) => {
@@ -38,7 +44,8 @@ export function useMoveFeedback(tried: Tried | null): FeedbackState | null {
       if (ev) evals.current.set(at(fen), ev);
       return ev;
     };
-    void (async () => {
+    if (!line || !ply) void evaluate(ahead!);
+    else void (async () => {
       const before = await evaluate(ply.before);
       if (!alive) return;
       const after = before && (await evaluate(ply.after));
@@ -54,7 +61,7 @@ export function useMoveFeedback(tried: Tried | null): FeedbackState | null {
       alive = false;
       getLiveEngine().cancel();
     };
-  }, [line, depth, movetimeMs, book]);
+  }, [line, ahead, depth, movetimeMs, book]);
 
   if (!line) return null;
   return result?.key === line.key ? result.state : CHECKING;

@@ -15,7 +15,7 @@ import { Chessboard } from '../Chessboard';
 import { LabelIcon, badgeSvg } from '../labels';
 import { RETRY, StepButtons, StepHint } from '../train/StepButtons';
 import { TriedLine, triedLine, triedShapes } from '../train/TriedLine';
-import { CARD, PRIMARY, SECONDARY } from '../train/shared';
+import { FINISHED, PLAY, PLAY_BOARD, PLAY_CARD, PRIMARY, focusQuietly, SECONDARY } from '../train/shared';
 import { Pips, Unsaved } from './LadderPage';
 
 /** setup: the opponent's first move. wrong and reply: the board is briefly closed. */
@@ -205,8 +205,8 @@ export function LadderPlay({ puzzle, rungs }: { puzzle: LadderPuzzle; rungs: Run
         <Pips rung={rung} current={puzzle.id} />
       </div>
 
-      <div className="mt-3 flex flex-col gap-4 lg:flex-row lg:items-start">
-        <div className="mx-auto w-full max-w-[max(280px,calc(100svh-230px))] lg:mx-0 lg:max-w-[min(600px,calc(100svh-150px))] lg:flex-1">
+      <div className={PLAY}>
+        <div className={PLAY_BOARD}>
           <div className="board-square overflow-hidden rounded-[3px] shadow-[0_6px_30px_rgba(0,0,0,0.45)]">
             <Chessboard
               fen={shown}
@@ -223,7 +223,7 @@ export function LadderPlay({ puzzle, rungs }: { puzzle: LadderPuzzle; rungs: Run
           </div>
         </div>
 
-        <div className={`${CARD} w-full lg:w-80 lg:shrink-0`}>
+        <div className={PLAY_CARD}>
           <div className="flex items-baseline justify-between gap-3">
             <span className="font-mono text-3xl text-ink-100 tabular" role="timer" aria-label="Time">
               {clockText((!practice && result?.timeMs) || timeMs)}
@@ -247,8 +247,8 @@ export function LadderPlay({ puzzle, rungs }: { puzzle: LadderPuzzle; rungs: Run
             </p>
           )}
 
-          <h2 className="mt-3 text-lg font-medium">{color === 'white' ? 'White' : 'Black'} to play</h2>
-          <p className="text-sm text-ink-400">
+          <h2 className={`mt-3 text-lg font-medium ${finished ? 'max-lg:hidden' : ''}`}>{color === 'white' ? 'White' : 'Black'} to play</h2>
+          <p className={`text-sm text-ink-400 ${finished ? 'max-lg:hidden' : ''}`}>
             {count === 1 ? 'Find the best move' : `Find ${count} moves`} · rated{' '}
             <span className="font-mono tabular">{puzzle.rating}</span>
           </p>
@@ -301,10 +301,10 @@ export function LadderPlay({ puzzle, rungs }: { puzzle: LadderPuzzle; rungs: Run
             )}
           </div>
 
-          <div className="mt-4 flex flex-wrap gap-2">
+          <div className={`flex flex-wrap gap-2 ${finished ? FINISHED : 'mt-4'}`}>
             {finished ? (
               <>
-                <button type="button" onClick={next} className={PRIMARY} autoFocus>
+                <button type="button" onClick={next} className={PRIMARY} ref={focusQuietly}>
                   {top ? 'Finish' : rungDone ? `Rung ${rung.number + 1}` : 'Next'}
                 </button>
                 <button type="button" onClick={() => again(puzzle)} className={RETRY}>
