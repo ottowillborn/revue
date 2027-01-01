@@ -63,7 +63,8 @@ the WASM by name). No other Stockfish build is shipped.
   patterns shown only when 8+ games show a clear difference.
 - **Import:** paste, drop a `.pgn`, open a file, or load the sample game
   (Morphy's Opera game). Clock comments (`[%clk]`), variations, NAGs, custom
-  start positions (`[FEN]`) and multi-game files (pick one) are supported.
+  start positions (`[FEN]`, or a FEN on its own) and multi-game files (pick one)
+  are supported. A file can be dropped anywhere on the page.
   Bad input gets an error naming the problem, e.g. the first illegal move.
 - **Review:** the board is usable immediately; the graph and labels fill in as
   positions finish. The eval bar, badges on the destination square, best-move

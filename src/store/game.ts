@@ -47,7 +47,7 @@ export const useGame = create<GameState>((set, get) => ({
       }
       loadGame(parsePgn(games[0]!.text));
     } catch (e) {
-      set({ importError: e instanceof Error ? e.message : String(e) });
+      set({ importError: e instanceof Error ? e.message : String(e), picker: null });
     }
   },
 
@@ -55,7 +55,8 @@ export const useGame = create<GameState>((set, get) => ({
     try {
       loadGame(parsePgn(summary.text));
     } catch (e) {
-      set({ importError: e instanceof Error ? e.message : String(e), picker: null });
+      // The file's other games can still be picked.
+      set({ importError: e instanceof Error ? e.message : String(e) });
     }
   },
 
