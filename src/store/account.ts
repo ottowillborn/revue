@@ -271,9 +271,10 @@ function retrySoon() {
 
 /** Loads again what couldn't be, and saves what wasn't. */
 function retryAccount() {
-  const { status, profileLoaded, statsStatus, loadProfile } = useAccount.getState();
+  const { status, profileLoaded, statsStatus, error, loadProfile } = useAccount.getState();
   if (status !== 'signedIn') return;
-  if (!profileLoaded || statsStatus === 'error') void loadProfile();
+  // Not while it is still loading.
+  if (statsStatus === 'error' || (!profileLoaded && error)) void loadProfile();
   retryAt = 0;
   void saveFinished();
 }
