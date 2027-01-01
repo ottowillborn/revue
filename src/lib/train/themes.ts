@@ -1,7 +1,8 @@
 import type { PieceSymbol } from 'chess.js';
 import type { Cause } from '../review/causes';
-import { parseBoard, sqIndex } from '../review/board';
-import { alreadyHanging, detectFork, isEndgame, materialAlongLine, settledAlongLine } from '../review/motifs';
+import { VALUE, attackersOf, material, parseBoard, sqIndex, type Board } from '../review/board';
+import { alreadyHanging, detectFork, isEndgame } from '../review/motifs';
+import { bestLegalCaptureGain } from '../review/see';
 import type { TrainItem } from './types';
 
 /** What a puzzle trains. Every puzzle has exactly one. */
@@ -41,6 +42,68 @@ function forks({ fen, best }: TrainItem): boolean {
   return !!detectFork(board, to);
 }
 
+/** A board as the first field of a FEN. */
+function placement(board: Board): string {
+  const rows: string[] = [];
+  for (let rank = 7; rank >= 0; rank--) {
+    const row = board.slice(rank * 8, rank * 8 + 8).map((p) => (!p ? '1' : p.color === 'w' ? p.type.toUpperCase() : p.type));
+    rows.push(row.join('').replace(/1+/g, (e) => String(e.length)));
+  }
+  return rows.join('/');
+}
+
+/**
+ * What the best line gains its side, and the quiet position where that is counted:
+ * `materialAlongLine` from motifs.ts, with the pieces moved by hand. The stored moves are legal, and replaying them with the rules takes ten times as long.
+ */
+export function gainAlongLine({ fen, line, side }: Pick<TrainItem, 'fen' | 'line' | 'side'>, maxPlies = WIN_PLIES): { gain: number; end: string } {
+  const board = parseBoard(fen);
+  const foe = side === 'w' ? 'b' : 'w';
+  const balance = () => material(board, side) - material(board, foe);
+  const base = balance();
+  let gain = 0;
+  let end = fen;
+  let turn = side;
+  for (let k = 0; k < Math.min(maxPlies, line.length); k++) {
+    const { san, uci } = line[k]!;
+    const from = sqIndex(uci.slice(0, 2));
+    const to = sqIndex(target(uci));
+    const piece = board[from];
+    if (!piece) break;
+    // En passant: the pawn taken stands beside the one that takes.
+    if (piece.type === 'p' && san.includes('x') && !board[to]) board[from - (from % 8) + (to % 8)] = null;
+    if (san.startsWith('O-O')) {
+      const row = from - (from % 8);
+      const [rook, next] = to > from ? [row + 7, row + 5] : [row, row + 3];
+      board[next] = board[rook]!;
+      board[rook] = null;
+    }
+    board[to] = uci[4] ? { ...piece, type: uci[4] as PieceSymbol } : piece;
+    board[from] = null;
+    turn = turn === 'w' ? 'b' : 'w';
+    const after = line[k + 1];
+    // Quiet: nothing taken or checked here, nor taken next, or the line stops.
+    if (!after || (!/[x+#]/.test(san) && !after.san.includes('x'))) {
+      gain = balance() - base;
+      end = `${placement(board)} ${turn} - - 0 1`;
+    }
+  }
+  return { gain, end };
+}
+
+/** No capture in `fen` can win more than this from `side`. Cheap, where working out the real figure is slow. */
+function mostTakeable(fen: string, side: 'w' | 'b'): number {
+  const board = parseBoard(fen);
+  const foe = side === 'w' ? 'b' : 'w';
+  let most = 0;
+  let promotes = 0;
+  board.forEach((p, sq) => {
+    if (p?.color === side && VALUE[p.type] > most && p.type !== 'k' && attackersOf(board, sq, foe).length) most = VALUE[p.type];
+    if (p?.color === foe && p.type === 'p' && Math.floor(sq / 8) === (foe === 'w' ? 6 : 1)) promotes = VALUE.q - VALUE.p;
+  });
+  return most && most + promotes;
+}
+
 /** The best move strikes a blow, rather than taking back or taking what was taken anyway. */
 function wins(item: TrainItem): boolean {
   const { best, prev, played } = item;
@@ -52,9 +115,11 @@ function wins(item: TrainItem): boolean {
   if (forks(item)) return true;
   // Replaying the line is slow, and there can be hundreds of puzzles: skip it when it takes nothing.
   if (!item.line.some((m, i) => i % 2 === 0 && /[x=]/.test(m.san))) return false;
-  const line = item.line.map((m) => m.uci);
   // The recaptures still to come only need counting when the line itself wins enough.
-  return materialAlongLine(item.fen, line, item.side, WIN_PLIES).delta >= WIN_MIN && settledAlongLine(item.fen, line, item.side, WIN_PLIES).delta >= WIN_MIN;
+  const { gain, end } = gainAlongLine(item);
+  if (gain < WIN_MIN) return false;
+  if (end.split(' ')[1] === item.side || gain - mostTakeable(end, item.side) >= WIN_MIN) return true;
+  return gain - bestLegalCaptureGain(end) >= WIN_MIN;
 }
 
 function classify(item: TrainItem): Theme {

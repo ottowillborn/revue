@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { uciLineToSan } from '../chessutil';
 import { newSchedule } from './schedule';
-import { ofTheme, themeOf } from './themes';
+import { materialAlongLine } from '../review/motifs';
+import { gainAlongLine, ofTheme, themeOf } from './themes';
 import type { TrainItem } from './types';
 
 /** A puzzle from `fen` where `played` was chosen over the first move of `line`. */
@@ -65,4 +66,23 @@ describe('themeOf', () => {
     expect(themeOf(drill)).toBeNull();
     expect(ofTheme([drill], 'quiet')).toEqual([]);
   });
+});
+
+it('counts material by hand as the rules do: castling, en passant, promotion, exchanges cut short', () => {
+  const lines: [string, string[]][] = [
+    ['r3k2r/8/8/8/8/8/6p1/R3K2R w KQkq - 0 1', ['e1c1', 'g2h1q', 'd1h1', 'h8h1', 'a1a1']],
+    ['r3k2r/8/8/8/8/8/6p1/R3K2R b KQkq - 0 1', ['e8g8', 'h1h5', 'f8f1', 'e1e2', 'f1a1']],
+    ['4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 2', ['e5d6', 'e8d7', 'e1d2', 'd7d6']],
+    ['4k3/P7/8/8/8/8/8/4K3 w - - 0 1', ['a7a8n', 'e8d7', 'a8b6', 'd7c6']],
+    [LOOSE, ['d1d5', 'a8d8', 'd5d8', 'f8d8', 'a1d1', 'd8d1', 'g1h1']],
+  ];
+  for (const [fen, ucis] of lines) {
+    const line = uciLineToSan(fen, ucis);
+    const side = fen.split(' ')[1] as 'w' | 'b';
+    for (let n = 1; n <= line.length; n++) {
+      const old = materialAlongLine(fen, ucis.slice(0, n), side, 6);
+      const { gain, end } = gainAlongLine({ fen, line: line.slice(0, n), side });
+      expect([gain, ...end.split(' ').slice(0, 2)]).toEqual([old.delta, ...old.end.split(' ').slice(0, 2)]);
+    }
+  }
 });
