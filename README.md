@@ -93,7 +93,7 @@ the WASM by name). No other Stockfish build is shipped.
   blunders you get the position before the move. Your move is checked live and
   accepted if it loses less than 5 win-percentage points; a wrong try says why. Hint (highlights the
   piece), Show answer, Next mistake.
-- **Train** (**My mistakes** on the Puzzles page)**:** each listed game's quick pass (and a finished full review) turns
+- **Train** (linked on the Puzzles page)**:** each listed game's quick pass (and a finished full review) turns
   the listed player's mistakes, misses and blunders into puzzles, and their
   first slip in the opening (leaving the book, or losing a mistake's worth in
   the first 12 moves) into a drill. Find the best (or book) move, or show the
@@ -119,7 +119,10 @@ the WASM by name). No other Stockfish build is shipped.
   roughly three in four: a hidden rating follows your answers, two misses in a row bring an
   easier one, and every twelfth is a tough one. Every third puzzle is one of your
   own mistakes while any are due, and counts for its schedule in Train. One try
-  each; swiping past costs nothing. Counts your solves in a row. Needs no account;
+  each; swiping past costs nothing. The filter button starts a feed of only your
+  mistakes, only Lichess puzzles or one kind (forks, checkmates, endgames…,
+  `src/lib/feed/filter.ts`), easier or harder than your level if you like. The
+  choice is remembered. Counts your solves in a row. Needs no account;
   your level is kept in this browser.
 - **Find a game:** describe what happened (“I ran the king”, “won with 2 seconds
   left”, “smothered mate in the Sicilian last year”) and get the games where it

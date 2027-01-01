@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import 'fake-indexeddb/auto';
 import type { TrainItem } from '../lib/train/types';
 import { NO_PROGRESS, type FeedPuzzle } from '../lib/feed/feed';
+import { NO_FILTER } from '../lib/feed/filter';
 import { feedDeps, useFeed } from './feed';
 import { trainDeps, useTrain } from './train';
 import { useRecent } from './recent';
@@ -22,9 +23,9 @@ beforeEach(() => {
   saved.length = 0;
   useRecent.setState({ listedFor: 'me', username: 'me' });
   useTrain.setState({ items: [] });
-  useFeed.setState({ player: null, cards: [], results: {}, index: 0, progress: NO_PROGRESS, error: false });
+  useFeed.setState({ player: null, cards: [], results: {}, index: 0, progress: NO_PROGRESS, error: false, filter: NO_FILTER, ended: false });
 });
-const { fill, goTo, answer } = useFeed.getState();
+const { fill, goTo, answer, setFilter } = useFeed.getState();
 
 describe('the feed', () => {
   it('stays ahead of the player, without repeats', async () => {
@@ -50,6 +51,58 @@ describe('the feed', () => {
     answer(mine[0]!.key, false); // only the first answer counts
     expect(saved.map((i) => [i.id, i.srs.box])).toEqual([['due', 2]]);
     expect(useFeed.getState().progress).toMatchObject({ combo: 1, played: 1, rating: NO_PROGRESS.rating });
+  });
+
+  it('starts over with only the kind asked for', async () => {
+    useTrain.setState({ items: [own('due', NOW - 1)] });
+    await fill();
+    goTo(1);
+    setFilter({ show: 'pins', level: 'auto' });
+    expect(useFeed.getState()).toMatchObject({ index: 0, cards: [] });
+    for (let i = 1; i < 30; i++) {
+      await fill();
+      goTo(i);
+    }
+    await fill();
+    const { cards } = useFeed.getState();
+    expect(cards.length).toBeGreaterThan(25);
+    expect(cards.every((c) => c.kind === 'lichess' && c.puzzle.motif === 'pin')).toBe(true);
+  });
+
+  it('shows the feed chosen last when it changes while loading', async () => {
+    const loading = fill();
+    setFilter({ show: 'pins', level: 'auto' });
+    setFilter({ show: 'forks', level: 'auto' });
+    await loading;
+    await fill();
+    const { cards } = useFeed.getState();
+    expect(cards).toHaveLength(3);
+    expect(cards.every((c) => c.kind === 'lichess' && c.puzzle.motif === 'fork')).toBe(true);
+  });
+
+  it('shows all own mistakes, due ones first, and then ends', async () => {
+    useTrain.setState({ items: [own('later', NOW + 9 * 86_400_000), own('soon', NOW + 2 * 86_400_000), own('due', NOW - 1)] });
+    setFilter({ show: 'own', level: 'auto' });
+    await fill();
+    goTo(2);
+    await fill();
+    expect(useFeed.getState().cards.map((c) => c.kind === 'own' && c.item.id)).toEqual(['due', 'soon', 'later']);
+    expect(useFeed.getState().ended).toBe(true);
+    goTo(3); // the end is a card of its own
+    goTo(4);
+    expect(useFeed.getState().index).toBe(3);
+  });
+
+  it('is easier or harder when asked', async () => {
+    const first = async (level: 'easier' | 'auto' | 'harder') => {
+      setFilter({ show: 'lichess', level });
+      await fill();
+      const c = useFeed.getState().cards[0]!;
+      return c.kind === 'lichess' ? c.puzzle.rating : 0;
+    };
+    const [easier, auto, harder] = [await first('easier'), await first('auto'), await first('harder')];
+    expect(easier).toBeLessThan(auto);
+    expect(harder).toBeGreaterThan(auto);
   });
 
   it('swiping past a card costs nothing', async () => {

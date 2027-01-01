@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { NO_PROGRESS, OWN_EVERY, answered, bandOf, loadProgress, nextTarget, pickPuzzle, saveProgress, FIRST_BAND, LAST_BAND, type FeedProgress, type FeedPuzzle } from '../lib/feed/feed';
+import { SHIFT, fits, loadFilter, saveFilter, type FeedFilter } from '../lib/feed/filter';
 import { dueItems } from '../lib/train/schedule';
 import type { TrainItem } from '../lib/train/types';
 import { useAccount } from './account';
@@ -23,12 +24,20 @@ interface FeedState {
   index: number;
   progress: FeedProgress;
   error: boolean;
+  filter: FeedFilter;
+  /** There is nothing left to add that fits the filter. */
+  ended: boolean;
+  /** Starts the feed of that filter. */
+  setFilter: (filter: FeedFilter) => void;
   /** Starts the feed, or goes on with this visit's, and keeps it ahead of the player. */
   fill: () => Promise<void>;
   goTo: (index: number) => void;
   /** Records the first answer to a card. */
   answer: (key: number, solved: boolean) => void;
 }
+
+/** Of a kind of puzzle, this many to choose from are enough not to look further from the player's level. */
+const CHOICE = 8;
 
 /** Cards ready after the one on screen. Few, so the difficulty follows the last answers. */
 const AHEAD = 2;
@@ -61,27 +70,37 @@ let nextKey = 0;
 let filling: Promise<void> | null = null;
 
 async function nextCard(): Promise<FeedCard | null> {
-  const { cards, progress } = useFeed.getState();
+  const { cards, progress, filter } = useFeed.getState();
+  const { show } = filter;
   const at = cards.length;
-  if (at % OWN_EVERY === 1) {
+  if (show === 'own' || (show === 'mixed' && at % OWN_EVERY === 1)) {
     const shown = new Set(cards.flatMap((c) => (c.kind === 'own' ? [c.item.id] : [])));
-    const item = dueItems(mine(useTrain.getState().items), trainDeps.now(), 'puzzle').find((i) => !shown.has(i.id));
+    const items = mine(useTrain.getState().items).filter((i) => i.kind === 'puzzle' && !shown.has(i.id));
+    const item =
+      dueItems(items, trainDeps.now())[0] ??
+      // Asked for: then the ones not due yet, soonest first.
+      (show === 'own' ? items.sort((a, b) => a.srs.due - b.srs.due)[0] : undefined);
     if (item) return { key: nextKey++, kind: 'own', item };
+    if (show === 'own') return null;
   }
-  const { rating, tough } = nextTarget(progress, at);
+  const { rating, tough } = nextTarget({ ...progress, rating: progress.rating + SHIFT[filter.level] }, at);
   const used = new Set([...progress.seen, ...cards.flatMap((c) => (c.kind === 'lichess' ? [c.puzzle.id] : []))]);
   const last = cards.findLast((c) => c.kind === 'lichess');
   const after = last?.kind === 'lichess' ? last.puzzle.motif : null;
   // The player's band, then the ones around it once that is used up.
   const home = bandOf(rating);
+  const enough = fits({ motif: '' }, show) ? 1 : CHOICE;
+  const found: FeedPuzzle[] = [];
   for (let d = 0; d <= LAST_BAND - FIRST_BAND; d += 100) {
     for (const b of d ? [home - d, home + d] : [home]) {
       if (b < FIRST_BAND || b > LAST_BAND) continue;
-      const puzzle = pickPuzzle(await band(b), rating, used, after, feedDeps.random);
-      if (puzzle) return { key: nextKey++, kind: 'lichess', puzzle, tough };
+      found.push(...(await band(b)).filter((p) => fits(p, show) && !used.has(p.id)));
     }
+    if (found.length >= enough) break;
   }
-  return null;
+  // Few of a kind: the nearest ones, or a narrow choice would jump about in difficulty.
+  const puzzle = pickPuzzle(enough > 1 ? found.sort((a, b) => Math.abs(a.rating - rating) - Math.abs(b.rating - rating)).slice(0, CHOICE) : found, rating, used, after, feedDeps.random);
+  return puzzle && { key: nextKey++, kind: 'lichess', puzzle, tough };
 }
 
 export const useFeed = create<FeedState>((set, get) => ({
@@ -91,6 +110,16 @@ export const useFeed = create<FeedState>((set, get) => ({
   index: 0,
   progress: NO_PROGRESS,
   error: false,
+  filter: loadFilter(),
+  ended: false,
+
+  setFilter(filter) {
+    const now = get().filter;
+    if (filter.show === now.show && filter.level === now.level) return;
+    saveFilter(filter);
+    set({ filter, cards: [], results: {}, index: 0, error: false, ended: false });
+    void get().fill();
+  },
 
   fill() {
     const p = player();
@@ -102,11 +131,12 @@ export const useFeed = create<FeedState>((set, get) => ({
       try {
         await useTrain.getState().load();
         while (get().cards.length <= get().index + AHEAD) {
-          const of = get().player;
+          const of = get();
           const card = await nextCard();
+          // The player or the filter may have changed while it loaded.
+          if (get().player !== of.player || get().filter !== of.filter) continue;
+          set((s) => ({ cards: card ? [...s.cards, card] : s.cards, error: false, ended: !card }));
           if (!card) break;
-          // The player may have changed while it loaded.
-          if (get().player === of) set((s) => ({ cards: [...s.cards, card], error: false }));
         }
       } catch {
         set({ error: true });
@@ -118,7 +148,7 @@ export const useFeed = create<FeedState>((set, get) => ({
   },
 
   goTo(index) {
-    if (index === get().index || index < 0 || index >= get().cards.length) return;
+    if (index === get().index || index < 0 || index >= get().cards.length + (get().ended ? 1 : 0)) return;
     set({ index });
     void get().fill();
   },

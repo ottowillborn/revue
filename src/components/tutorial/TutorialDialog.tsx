@@ -175,7 +175,7 @@ const STEPS: Step[] = [
     title: 'Practise a little each day',
     visual: <PracticeVisual />,
     points: [
-      <><B>Puzzles</B> is an endless feed at your level, with your own mistakes mixed in. <B>My mistakes</B> there also has drills for your opening slips and any opening’s main lines.</>,
+      <><B>Puzzles</B> is an endless feed at your level, with your own mistakes mixed in, or only the kind you choose. <B>Train</B> there has drills for your opening slips and any opening’s main lines.</>,
       <>Miss one and it’s back tomorrow. Get it right and it returns after 1, 3, 7, then 21 days.</>,
       <><B>Ladder</B> is 250 puzzles from easy to hard. Faster answers score more.</>,
     ],
