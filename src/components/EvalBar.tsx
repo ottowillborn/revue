@@ -40,8 +40,8 @@ export function EvalBar({ whiteWin, text, orientation, pending }: Props) {
           } ${whiteAhead === whiteBottom ? 'bottom-1' : 'top-1'}`}
           style={{ writingMode: 'horizontal-tb' }}
         >
-          {/* The label sits at the leading side's end, so the sign is redundant (and wouldn't fit on phones). */}
-          {text.replace(/^[+-]/, '')}
+          {/* The label sits at the leading side's end, so the sign is redundant (and wouldn't fit). Nor would "10.3". */}
+          {text.replace(/^[+-]/, '').replace(/^(\d\d+)\.\d$/, '$1')}
         </span>
       )}
     </div>

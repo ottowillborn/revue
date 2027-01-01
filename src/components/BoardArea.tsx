@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { DrawShape } from '@lichess-org/chessground/draw';
 import type { Dests, Key } from '@lichess-org/chessground/types';
 import { useGame } from '../store/game';
@@ -6,6 +6,8 @@ import { useAnalysis } from '../store/analysis';
 import { useUi } from '../store/ui';
 import { useDisplayed } from '../hooks/useDisplayed';
 import { useLiveEval } from '../hooks/useLiveEval';
+import { useShortcuts } from '../store/shortcuts';
+import { describeBoard, isPromotion } from '../lib/boardText';
 import { inCheck, turnOf } from '../lib/chessutil';
 import { materialLead, takenPieces } from '../lib/captured';
 import { scoreToCp, formatScore } from '../engine/score';
@@ -13,8 +15,11 @@ import { winPercent } from '../lib/review/win';
 import { Chessboard } from './Chessboard';
 import { EvalBar } from './EvalBar';
 import { PlayerBar } from './PlayerBar';
+import { Promotion } from './Promotion';
 import { badgeSvg } from './labels';
 import type { PositionEval } from '../engine/types';
+
+type OnMove = (orig: Key, dest: Key, promotion?: string) => void;
 
 interface Props {
   /** Override what the board shows (retry mode). */
@@ -24,14 +29,14 @@ interface Props {
     shapes: DrawShape[];
     dests?: Dests;
     movableColor?: 'white' | 'black';
-    onMove?: (orig: Key, dest: Key) => void;
+    onMove?: OnMove;
     highlights?: Map<Key, string>;
     ev?: PositionEval | null;
     evPending?: boolean;
   };
   /** Legal moves for exploring from the displayed position. */
   dests?: Dests;
-  onMove?: (orig: Key, dest: Key) => void;
+  onMove?: OnMove;
 }
 
 export function BoardArea({ override, dests, onMove }: Props) {
@@ -98,6 +103,13 @@ export function BoardArea({ override, dests, onMove }: Props) {
   }, [game, index, overrideFen, line, clockIndex]);
   const lead = useMemo(() => materialLead(fen), [fen]);
 
+  const text = useMemo(() => describeBoard(fen), [fen]);
+  const play = override ? override.onMove : onMove;
+  // A pawn on the last rank, waiting for its piece. Dropped when the board moves on.
+  const [promoting, setPromoting] = useState<{ fen: string; orig: Key; dest: Key } | null>(null);
+  const [sync, setSync] = useState(0);
+  const choosing = promoting?.fen === fen ? promoting : null;
+
   return (
     <div className="w-full">
       <div className="pl-[26px] sm:pl-7">
@@ -117,12 +129,32 @@ export function BoardArea({ override, dests, onMove }: Props) {
             shapes={shapes}
             dests={override ? override.dests : dests}
             movableColor={override ? override.movableColor : 'both'}
-            onMove={override ? override.onMove : onMove}
+            onMove={(orig, dest) => {
+              useShortcuts.getState().stopAutoplay();
+              if (isPromotion(fen, orig, dest)) setPromoting({ fen, orig, dest });
+              else play?.(orig, dest);
+            }}
+            sync={sync}
             highlights={override?.highlights}
           />
+          {choosing && (
+            <Promotion
+              dest={choosing.dest}
+              orientation={orientation}
+              onPick={(piece) => {
+                setPromoting(null);
+                play?.(choosing.orig, choosing.dest, piece);
+              }}
+              onCancel={() => {
+                setPromoting(null);
+                setSync((n) => n + 1);
+              }}
+            />
+          )}
         </div>
       </div>
       <div className="pl-[26px] sm:pl-7">
+        <p className="sr-only">{text}</p>
         <PlayerBar game={game} side={bottom} index={clockIndex} toMove={turn === bottom} taken={taken[bottom]} lead={bottom === 'w' ? lead : -lead} />
       </div>
     </div>

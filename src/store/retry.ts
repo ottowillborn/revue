@@ -43,7 +43,7 @@ interface RetryState {
   start: (side?: Side) => void;
   setSide: (side: Side) => void;
   exit: () => void;
-  play: (from: string, to: string) => void;
+  play: (from: string, to: string, promotion?: string) => void;
   showHint: () => void;
   reveal: () => void;
   next: () => void;
@@ -103,13 +103,13 @@ export const useRetry = create<RetryState>((set, get) => ({
     if (ply) useGame.getState().goto(ply);
   },
 
-  play(from, to) {
+  play(from, to, promotion) {
     const st = get();
     const plyNo = currentPly(st);
     const game = useGame.getState().game;
     if (!game || !plyNo || (st.status !== 'thinking' && st.status !== 'wrong')) return;
     const ply = game.plies[plyNo - 1]!;
-    const mv = playFromTo(ply.before, from, to);
+    const mv = playFromTo(ply.before, from, to, promotion);
     if (!mv) return;
     const review = useReview.getState().review?.moves[plyNo - 1];
     const beforeEval = useAnalysis.getState().evals[plyNo - 1];

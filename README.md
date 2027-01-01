@@ -122,7 +122,8 @@ the WASM by name). No other Stockfish build is shipped.
   side ahead, by how many points, in side lines and retries too.
 - **Explore:** drag any legal move to branch a side line with a live
   evaluation. On every board, the king can also castle by being dropped on its
-  rook, or by clicking the king and then the rook. **Back to game** (or Esc) returns.
+  rook, or by clicking the king and then the rook. In a review or a retry, a pawn reaching the
+  last rank asks which piece it becomes. **Back to game** (or Esc) returns.
 - **Keys** (review screen; `?` lists them): ← → step · Home/End first/last ·
   ↑ ↓ previous/next mistake (the side at the bottom, or either side if it made
   none) · k / Shift+K next/previous key moment · Space auto-play on/off (in
