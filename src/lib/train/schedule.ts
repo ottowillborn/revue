@@ -54,12 +54,13 @@ export function practise(s: Schedule, right: boolean, now: number): Schedule {
 
 /** Due by the end of today. */
 export function isDue(s: Schedule, now: number): boolean {
-  return s.due < startOfDay(now) + DAY;
+  return s.due < addDays(now, 1);
 }
 
 export function dueItems(items: readonly TrainItem[], now: number, kind?: TrainKind): TrainItem[] {
+  const end = addDays(now, 1);
   return items
-    .filter((i) => (!kind || i.kind === kind) && isDue(i.srs, now))
+    .filter((i) => (!kind || i.kind === kind) && i.srs.due < end)
     .sort((a, b) => {
       // Reviews before new items, earliest due first; newest new items first.
       const an = a.srs.seen === 0;
@@ -69,6 +70,10 @@ export function dueItems(items: readonly TrainItem[], now: number, kind?: TrainK
       return a.srs.due - b.srs.due || a.srs.box - b.srs.box;
     });
 }
+
+/** The copy whose schedule was answered last: another tab may have trained the item since this one read it. */
+export const withLatestSchedule = (item: TrainItem, other: TrainItem | undefined): TrainItem =>
+  other && (other.srs.lastAt ?? 0) > (item.srs.lastAt ?? 0) ? { ...item, srs: other.srs, createdAt: other.createdAt } : item;
 
 /** The items for one session: up to SESSION_SIZE due ones. */
 export function pickSession(items: readonly TrainItem[], now: number, kind: TrainKind, size = SESSION_SIZE): TrainItem[] {

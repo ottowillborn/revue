@@ -1,3 +1,4 @@
+import { withLatestSchedule } from './schedule';
 import type { TrainItem } from './types';
 
 /** Training items live in their own IndexedDB database, in this browser only. */
@@ -51,11 +52,15 @@ export async function loadItems(): Promise<TrainItem[]> {
   }
 }
 
+/** A schedule answered later than the item's, by another tab or a visit whose items couldn't be read, is kept. */
 export async function saveItems(items: readonly TrainItem[]): Promise<void> {
   if (!items.length) return;
   try {
     await run('readwrite', (s) => {
-      for (const it of items) s.put(it);
+      for (const it of items) {
+        const stored = s.get(it.id);
+        stored.onsuccess = () => s.put(withLatestSchedule(it, stored.result as TrainItem | undefined));
+      }
     });
   } catch {
     /* quota or private mode: ignore */

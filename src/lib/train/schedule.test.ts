@@ -100,3 +100,18 @@ it('practising early leaves the schedule alone unless missed', () => {
   // On the day it is due it counts as usual.
   expect(practise(known, true, known.due).box).toBe(2);
 });
+
+it('on the day the clocks go forward, tomorrow is not due yet', () => {
+  const tz = process.env.TZ;
+  try {
+    process.env.TZ = 'America/New_York';
+    const now = Date.parse('2026-03-08T12:00-04:00');
+    const s = review(newSchedule(now), true, now);
+    expect(new Date(s.due).getHours()).toBe(0);
+    expect(isDue(s, now)).toBe(false);
+    expect(dueText(s, now)).toBe('tomorrow');
+  } finally {
+    if (tz === undefined) delete process.env.TZ;
+    else process.env.TZ = tz;
+  }
+});

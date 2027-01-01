@@ -35,6 +35,22 @@ describe('day streak', () => {
     expect(currentStreak(s, day(5))).toBe(0);
     expect(trained(s, day(5)).days).toBe(1);
   });
+
+  it('goes on after flying west', () => {
+    const tz = process.env.TZ;
+    try {
+      process.env.TZ = 'Asia/Tokyo';
+      const s = trained(trained(NO_STREAK, Date.parse('2026-06-01T12:00+09:00')), Date.parse('2026-06-02T12:00+09:00'));
+      process.env.TZ = 'America/Los_Angeles';
+      expect(new Date(0).getHours()).toBe(16);
+      // Still June 2 there, then June 3.
+      expect(trained(s, Date.parse('2026-06-02T18:00-07:00'))).toBe(s);
+      expect(trained(s, Date.parse('2026-06-03T12:00-07:00')).days).toBe(3);
+    } finally {
+      if (tz === undefined) delete process.env.TZ;
+      else process.env.TZ = tz;
+    }
+  });
 });
 
 it('new games: played since the first visit and not opened', () => {
