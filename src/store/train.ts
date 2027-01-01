@@ -43,6 +43,8 @@ interface TrainState {
   start: (kind: TrainKind, opts?: { ids?: string[]; theme?: Theme }) => boolean;
   /** Records the current item's result (only the first answer counts) and reschedules it. */
   answer: (right: boolean) => void;
+  /** Reschedules an item answered outside a session. */
+  record: (id: string, right: boolean) => void;
   next: () => void;
   end: () => void;
 }
@@ -128,10 +130,16 @@ export const useTrain = create<TrainState>((set, get) => ({
     const id = s.ids[s.index]!;
     const results = s.results.slice();
     results[s.index] = right;
+    set({ session: { ...s, results } });
+    get().record(id, right);
+  },
+
+  record(id, right) {
     const item = get().items.find((i) => i.id === id);
-    const updated = item ? { ...item, srs: reschedule(item.srs, right, trainDeps.now()) } : null;
-    set((st) => ({ session: { ...s, results }, items: updated ? st.items.map((i) => (i.id === id ? updated : i)) : st.items }));
-    if (updated) void trainDeps.save([updated]);
+    if (!item) return;
+    const updated = { ...item, srs: reschedule(item.srs, right, trainDeps.now()) };
+    set((s) => ({ items: s.items.map((i) => (i.id === id ? updated : i)) }));
+    void trainDeps.save([updated]);
   },
 
   next() {

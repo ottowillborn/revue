@@ -198,6 +198,36 @@ export async function fetchRecentGames(
   return kept();
 }
 
+/** A month of a player's games, as Chess.com archives them. */
+export interface ArchiveMonth {
+  /** "2025/03" */
+  month: string;
+  url: string;
+}
+
+/** Every month the player has games in, oldest first. */
+export async function fetchMonths(username: string, signal?: AbortSignal): Promise<ArchiveMonth[]> {
+  const name = normalizeUsername(username);
+  if (!isValidUsername(name)) throw new ChessComError('That doesn’t look like a Chess.com username.');
+  const base = `${API}/${encodeURIComponent(name)}/games`;
+  try {
+    const { archives = [] } = await getJson<{ archives?: string[] }>(`${base}/archives`, signal, 'no-cache');
+    return archives.flatMap((a) => {
+      const month = /\/(\d{4}\/\d{2})$/.exec(a)?.[1];
+      return month ? [{ month, url: `${base}/${month}` }] : [];
+    });
+  } catch (e) {
+    if (e instanceof ChessComError && e.message === 'NOT_FOUND') throw new ChessComError(`No Chess.com player named “${name}”.`);
+    throw e;
+  }
+}
+
+/** One month's standard games, newest first. */
+export async function fetchMonth(username: string, url: string, signal?: AbortSignal): Promise<RecentGame[]> {
+  const { games = [] } = await getJson<{ games?: RawGame[] }>(url, signal, 'no-cache');
+  return toRecentGames(games, username);
+}
+
 /** The player's canonical username, or a ChessComError when there is no such player. */
 export async function fetchPlayer(username: string, signal?: AbortSignal): Promise<string> {
   const name = normalizeUsername(username);

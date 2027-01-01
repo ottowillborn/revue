@@ -18,7 +18,7 @@ import { useTutorial } from './tutorial';
  */
 
 /** home: the dashboard (or the landing page when signed out). analyze: look up any player or paste a PGN. train: puzzles and opening drill. ladder: the puzzle ladder (signed in only). */
-export type View = 'home' | 'analyze' | 'train' | 'ladder';
+export type View = 'home' | 'analyze' | 'feed' | 'train' | 'ladder' | 'search';
 
 export interface AccountUser {
   id: string;

@@ -3,6 +3,7 @@ import { MotionConfig } from 'motion/react';
 import { useGame } from './store/game';
 import './store/analysis';
 import './store/review';
+import './store/engineMoments';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Settings } from './components/Settings';
 import { OfflineBadge } from './components/OfflineBadge';
@@ -28,6 +29,8 @@ const ReviewScreen = lazyPage(() => import('./components/ReviewScreen').then((m)
 const Dashboard = lazyPage(() => import('./components/Dashboard').then((m) => m.Dashboard));
 const ImportView = lazyPage(() => import('./components/ImportView').then((m) => m.ImportView));
 const TrainPage = lazyPage(() => import('./components/train/TrainPage').then((m) => m.TrainPage));
+const FeedPage = lazyPage(() => import('./components/feed/FeedPage').then((m) => m.FeedPage));
+const SearchPage = lazyPage(() => import('./components/search/SearchPage').then((m) => m.SearchPage));
 const LadderPage = lazyPage(() => import('./components/ladder/LadderPage').then((m) => m.LadderPage));
 
 const ignore = () => {}; // Shown, or tried again, when the page is opened.
@@ -36,6 +39,8 @@ const ignore = () => {}; // Shown, or tried again, when the page is opened.
 export function preloadFirstPage() {
   const route = (history.state as { route?: Route } | null)?.route;
   if (route?.game) void ReviewScreen.preload().catch(ignore);
+  else if (route?.view === 'feed') void FeedPage.preload().catch(ignore);
+  else if (route?.view === 'search') void SearchPage.preload().catch(ignore);
   else if (route?.view === 'train') void TrainPage.preload().catch(ignore);
   else if (route?.view === 'ladder') void LadderPage.preload().catch(ignore);
   else if (route?.view === 'analyze' || !useAccount.getState().enabled) void ImportView.preload().catch(ignore);
@@ -44,7 +49,7 @@ export function preloadFirstPage() {
 
 /** The other pages, once there is nothing better to do: they then open at once, also after a new release has replaced them. */
 export async function preloadPages() {
-  for (const page of [Dashboard, ImportView, ReviewScreen, TrainPage, LadderPage, TutorialDialog]) {
+  for (const page of [Dashboard, ImportView, ReviewScreen, FeedPage, TrainPage, LadderPage, SearchPage, TutorialDialog]) {
     await new Promise<void>((r) => ('requestIdleCallback' in window ? requestIdleCallback(() => r(), { timeout: 3000 }) : setTimeout(r, 200)));
     await page.preload().catch(ignore);
   }
@@ -64,7 +69,8 @@ function AccountError({ error }: { error: string }) {
 
 /** Header link: icon and label, or just the icon on phones and narrow windows. */
 function NavLink({ to, label, icon, due = 0 }: { to: View; label: string; icon: string; due?: number }) {
-  const current = useAccount((s) => s.view === to);
+  // Train is part of Puzzles.
+  const current = useAccount((s) => s.view === to || (to === 'feed' && s.view === 'train'));
   const inGame = useGame((s) => s.game !== null);
   const setView = useAccount((s) => s.setView);
   return (
@@ -96,8 +102,9 @@ function NavLink({ to, label, icon, due = 0 }: { to: View; label: string; icon: 
   );
 }
 
-function TrainLink() {
-  return <NavLink to="train" label="Train" icon="target" due={useDue().today} />;
+/** Opens straight on a puzzle; Train and its schedule are one tap further. */
+function PuzzlesLink() {
+  return <NavLink to="feed" label="Puzzles" icon="target" due={useDue().today} />;
 }
 
 export default function App() {
@@ -121,6 +128,16 @@ export default function App() {
     // What was clicked is gone with its page: the keyboard goes on from the new one.
     if (!first && document.activeElement === document.body) main.current?.focus({ preventScroll: true });
   }, [shown]);
+  // Train and the ladder are also reached from the feed, and a search from Analyze.
+  const cameFrom = useRef<View>('home');
+  const lastView = useRef(view);
+  useEffect(() => {
+    const from = lastView.current;
+    lastView.current = view;
+    if (from === view) return;
+    const inside = (from === 'feed' && (view === 'train' || view === 'ladder')) || (from === 'analyze' && view === 'search');
+    cameFrom.current = inside ? from : 'home';
+  }, [view]);
   const goHome = () => setView('home');
   // Back leaves the open game, or the opening being learned, for the page it was opened from.
   const back = () => {
@@ -130,9 +147,15 @@ export default function App() {
     else if (view === 'train' && useTrain.getState().session) useTrain.getState().end();
     else if (view === 'ladder' && useLadder.getState().playing) useLadder.getState().stop();
     else if (learn.opening && learn.from === 'train') learn.close();
-    else setView('home');
+    else setView(cameFrom.current);
   };
-  const page = view === 'train' ? (
+  // One puzzle fills the screen, and the feed does its own scrolling.
+  const full = view === 'feed' && !game && reviewNow.status !== 'opening';
+  const page = view === 'feed' ? (
+    <FeedPage />
+  ) : view === 'search' ? (
+    <SearchPage />
+  ) : view === 'train' ? (
     <TrainPage />
   ) : view === 'ladder' && status === 'signedIn' ? (
     <LadderPage />
@@ -151,7 +174,7 @@ export default function App() {
   );
   return (
     <MotionConfig reducedMotion="user">
-      <div className="flex min-h-screen flex-col">
+      <div className={`flex flex-col ${full ? 'h-dvh overflow-hidden' : 'min-h-screen'}`}>
         <header className="sticky top-0 z-40 flex items-center justify-between border-b border-ink-800 bg-ink-950/90 px-3 py-2.5 backdrop-blur sm:px-4 pointer-coarse:py-1 short:py-1">
           <div className="flex min-w-0 shrink-0 items-center gap-1 whitespace-nowrap">
             {/* Opens from zero width, sliding the logo over; closed, the logo sits flush left (-mr-1 cancels the gap). */}
@@ -177,13 +200,13 @@ export default function App() {
           <div className="flex items-center sm:gap-1">
             <OfflineBadge />
             {accounts && <NavLink to="analyze" label="Analyze" icon="search" />}
-            <TrainLink />
+            <PuzzlesLink />
             {status === 'signedIn' && <NavLink to="ladder" label="Ladder" icon="ladder" />}
             <AccountMenu />
             <Settings />
           </div>
         </header>
-        <main ref={main} tabIndex={-1} className="flex-1 outline-none">
+        <main ref={main} tabIndex={-1} className={`flex-1 outline-none ${full ? 'min-h-0' : ''}`}>
           <ErrorBoundary onReset={goHome} page={shown}>
             {game ? (
               <ReviewScreen key={game.key} />
@@ -201,9 +224,11 @@ export default function App() {
             )}
           </ErrorBoundary>
         </main>
-        <footer className="px-4 py-3 text-xs text-ink-400">
-          <p className="text-center">Not affiliated with Chess.com or Lichess. · GPL-3.0 · Engine: Stockfish 19 (lite)</p>
-        </footer>
+        {!full && (
+          <footer className="px-4 py-3 text-xs text-ink-400">
+            <p className="text-center">Not affiliated with Chess.com or Lichess. · GPL-3.0 · Engine: Stockfish 19 (lite)</p>
+          </footer>
+        )}
       </div>
     </MotionConfig>
   );

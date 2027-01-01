@@ -13,6 +13,7 @@ import { gameKey } from '../lib/flags';
 import { endingOf } from '../lib/ending';
 import { isNewGame } from '../lib/newGames';
 import { filterGames } from '../lib/gameFilter';
+import { FindGame } from './search/FindGame';
 import { ClearFilters, GameFilters, GameSortMenu } from './GameFilters';
 
 const OUTCOME_STYLE = {
@@ -382,6 +383,7 @@ export function RecentGames() {
       )}
 
       {!own && <RecentList />}
+      {!own && status === 'ready' && listedFor && <FindGame player={listedFor} className="mt-4" />}
     </section>
   );
 }

@@ -38,6 +38,8 @@ import { findOpening } from '../lib/learn/lines';
 import { useLearn } from '../store/learn';
 import { Loading } from './Eye';
 import { Icon } from './icons';
+import { FeedLink } from './feed/FeedLink';
+import { FindGame } from './search/FindGame';
 import { TrainCard } from './train/TrainCard';
 import { LadderCard } from './ladder/LadderCard';
 
@@ -412,6 +414,8 @@ export function Dashboard() {
 
       <div className="mt-5 space-y-4">
         <SyncStatus chesscom={chesscom} />
+        <FindGame player={chesscom} />
+        <FeedLink />
         <div className="grid gap-4 sm:grid-cols-2">
           <TrainCard />
           <LadderCard />

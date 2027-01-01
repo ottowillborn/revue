@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { NO_STREAK, loadStreak, saveStreak, streakKey, trained, type Streak } from '../lib/streak';
 import { useAccount } from './account';
+import { useFeed } from './feed';
 import { useLadder } from './ladder';
 import { useLearn } from './learn';
 import { useRecent } from './recent';
@@ -38,6 +39,9 @@ useTrain.subscribe((s, p) => {
 });
 useLearn.subscribe((s, p) => {
   if (s.session !== p.session && answered(s.session) > answered(p.session)) count();
+});
+useFeed.subscribe((s, p) => {
+  if (s.player === p.player && s.progress.played > p.progress.played) count();
 });
 useLadder.subscribe((s, p) => {
   // `playing` tells a finished puzzle from results arriving with the account.

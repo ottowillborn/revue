@@ -54,16 +54,15 @@ export function Landing() {
       </div>
 
       <div className="mt-10 rounded-xl border border-dashed border-ink-700 px-4 py-4 sm:flex sm:items-center sm:justify-between sm:gap-4">
-        <p className="text-sm text-ink-300">
-          Just want to look at one game? Look up any player or paste a PGN, no account needed.
-        </p>
-        <button
-          type="button"
-          onClick={() => setView('analyze')}
-          className="mt-3 shrink-0 rounded-lg border border-ink-600 px-4 py-2 text-sm text-ink-100 hover:bg-ink-800 sm:mt-0"
-        >
-          Analyze a game
-        </button>
+        <p className="text-sm text-ink-300">No account needed to look up any player, paste a PGN or solve puzzles.</p>
+        <div className="mt-3 flex shrink-0 gap-2 sm:mt-0">
+          <button type="button" onClick={() => setView('analyze')} className="rounded-lg border border-ink-600 px-4 py-2 text-sm text-ink-100 hover:bg-ink-800">
+            Analyze a game
+          </button>
+          <button type="button" onClick={() => setView('feed')} className="rounded-lg border border-ink-600 px-4 py-2 text-sm text-ink-100 hover:bg-ink-800">
+            Solve puzzles
+          </button>
+        </div>
       </div>
     </div>
   );

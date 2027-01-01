@@ -1,0 +1,258 @@
+import type { Outcome } from '../chesscom';
+import type { Side } from '../types';
+import type { IndexedGame, Moment, MomentTag, Who } from './types';
+
+/** What a typed search was understood as. Each part is shown and can be taken out. */
+export interface Query {
+  moments: MomentQuery[];
+  outcome?: Outcome;
+  timeClass?: string;
+  color?: Side;
+  /** Lower case. */
+  opponent?: string;
+  /** Words of the opening's name. */
+  opening?: string;
+  /** Played from, up to but not including, `to` (ms). */
+  played?: { from: number; to: number; text: string };
+}
+
+export interface MomentQuery {
+  tag: MomentTag;
+  /** Null: either side. */
+  who: Who | null;
+  kind?: string;
+  /** Time scramble: at most this much left. */
+  ms?: number;
+}
+
+/** Things both players do, or the game itself. */
+const SHARED: ReadonlySet<MomentTag> = new Set<MomentTag>(['opposite-castling', 'marathon', 'stalemate']);
+
+export const TAG_TEXT: Record<MomentTag, string> = {
+  'king-march': 'King walk',
+  'king-hunt': 'King hunt',
+  'queen-sac': 'Queen sacrifice',
+  'queen-loss': 'Queen lost',
+  underpromotion: 'Underpromotion',
+  mate: 'Checkmate',
+  'opposite-castling': 'Opposite castling',
+  'time-scramble': 'Low on time',
+  comeback: 'Comeback',
+  throw: 'Lost lead',
+  'royal-fork': 'King and queen fork',
+  'greek-gift': 'Bishop sacrifice on h7',
+  'many-queens': 'Two queens',
+  miniature: 'Quick win',
+  marathon: 'Very long game',
+  stalemate: 'Stalemate',
+  brilliant: 'Brilliant move',
+};
+export const hasSides = (tag: MomentTag) => !SHARED.has(tag);
+
+export function momentText({ tag, kind, ms }: MomentQuery): string {
+  if (tag === 'mate' && kind) return /^(pawn|knight|bishop|rook|queen|king)$/.test(kind) ? `Mate with a ${kind}` : `${kind[0]!.toUpperCase()}${kind.slice(1)} mate`;
+  if (tag === 'underpromotion' && kind) return `Promotion to a ${kind}`;
+  if (tag === 'time-scramble' && ms) return `Under ${Math.round(ms / 1000)} seconds`;
+  return TAG_TEXT[tag];
+}
+
+const WALK = 'ran|run|runs|running|walk\\w*|march\\w*|wander\\w*|stroll\\w*|travel\\w*|journey|adventure\\w*|escap\\w*';
+const SAC = 'sac|sacs|sack\\w*|sacc?ed|sacrific\\w*|gave up|give up|gave away|offered';
+const HUNT = 'chas\\w*|hunt\\w*|drag\\w*|drove|dragged';
+const LOSE = 'lost|lose|losing|blunder\\w*|hung|hang\\w*|dropped';
+const PIECE = 'pawn|knight|bishop|rook|queen|king';
+
+/** Words near each other, in either order. */
+const near = (a: string, b: string) => new RegExp(`\\b(?:${a})\\b.{0,30}\\b(?:${b})\\b|\\b(?:${b})\\b.{0,30}\\b(?:${a})\\b`);
+
+interface Rule {
+  tag: MomentTag;
+  test: RegExp;
+  /** Used instead of the general guess at whose moment it is. */
+  who?: (text: string) => Who;
+}
+
+const THEIRS = "(?:his|her|their|(?:my |the )?opponents?|enemy|enemys)";
+const they = /\b(?:he|she|they|opponent)\b/;
+/** "he sacked his queen" is theirs, "I chased his king" is mine. */
+const subject = (t: string): Who => (they.test(t) && !/\bi\b/.test(t) ? 'them' : 'me');
+/** Whose piece it is. */
+const owner = (piece: string) => (t: string): Who => (new RegExp(`\\b${THEIRS}\\s+(?:\\w+\\s+)?${piece}`).test(t) || (subject(t) === 'them' && !new RegExp(`\\bmy ${piece}`).test(t)) ? 'them' : 'me');
+
+const RULES: Rule[] = [
+  { tag: 'king-hunt', test: near(HUNT, 'king'), who: (t) => (/\bmy king\b/.test(t) ? 'them' : subject(t)) },
+  { tag: 'king-march', test: new RegExp(`${near(WALK, 'king').source}|\\bking\\b.{0,30}\\b(?:up|across) the board\\b|\\bactive king\\b`), who: owner('king') },
+  { tag: 'queen-sac', test: near(SAC, 'queen'), who: owner('queen') },
+  { tag: 'queen-loss', test: new RegExp(`\\b(?:${LOSE}|won|trapped)\\b.{0,12}\\bqueen\\b`), who: (t) => (new RegExp(`\\b${THEIRS} queen`).test(t) ? 'them' : subject(t)) },
+  { tag: 'underpromotion', test: new RegExp(`under ?promot\\w*|\\bpromot\\w*\\b.{0,15}\\b(?:knight|rook|bishop)\\b`) },
+  { tag: 'greek-gift', test: /greek gift|bishop.{0,15}\bon h[27]\b|bxh[27]/ },
+  { tag: 'royal-fork', test: /royal fork|fork\w*\b.{0,25}\bqueen|family fork/ },
+  { tag: 'many-queens', test: /\b(?:two|2|three|3|second|extra|multiple) queens?\b/ },
+  { tag: 'opposite-castling', test: /opposite.{0,12}(?:castl|side)|castl\w*.{0,15}opposite/ },
+  { tag: 'stalemate', test: /stalemat/ },
+  {
+    tag: 'mate',
+    test: /\b(?:check ?)?mat(?:e|ed|es|ing)\b|\bcheckmat\w*|smother|back ?-?rank/,
+    who: (t) => (/\b(?:got|was|were|get|getting|being)\b.{0,20}(?:mated|smothered)|\bmated me\b|\bi lost\b/.test(t) ? 'them' : subject(t)),
+  },
+  { tag: 'comeback', test: /come ?back|came back|turn\w* (?:it |the game )?around|\b(?:won|win|winning|saved?)\b.{0,20}\b(?:lost|losing|down)\b(?! to)|swindl/ },
+  { tag: 'throw', test: /\bthr[eo]w\b|threw|blew|\b(?:lost|lose|losing)\b.{0,20}\b(?:won|winning|ahead|up)\b|choked/ },
+  { tag: 'time-scramble', test: /\bseconds?\b|time (?:scramble|trouble|pressure)|low on time|flagg(?:ed|ing)|almost (?:flagged|out of time)|on the clock/ },
+  { tag: 'miniature', test: /miniature|(?:quick|fast|short)(?:est)? (?:win|game|mate|victory)|(?:won|win) (?:quickly|fast)/ },
+  { tag: 'marathon', test: /(?:very |really )?long(?:est)? game|marathon|endless game/ },
+  { tag: 'brilliant', test: /brilliant|brilliancy|best move|great move|genius/ },
+];
+
+const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+const NUMBERS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+
+/** A time span in the text, and the text without it: "in march" is no king's march. */
+function playedIn(text: string, now: number): { played?: Query['played']; rest: string } {
+  const d = new Date(now);
+  const [y, m, day] = [d.getFullYear(), d.getMonth(), d.getDate()];
+  const span = (from: Date, to: Date, label: string, match: string) => ({ played: { from: from.getTime(), to: to.getTime(), text: label }, rest: text.replace(match, ' ') });
+  const tomorrow = new Date(y, m, day + 1);
+  let hit: RegExpExecArray | null;
+  if ((hit = /\btoday\b/.exec(text))) return span(new Date(y, m, day), tomorrow, 'Today', hit[0]);
+  if ((hit = /\byesterday\b/.exec(text))) return span(new Date(y, m, day - 1), new Date(y, m, day), 'Yesterday', hit[0]);
+  if ((hit = /\b(?:this|last|past) week\b/.exec(text))) return span(new Date(y, m, day - 7), tomorrow, 'Past week', hit[0]);
+  if ((hit = /\bthis month\b/.exec(text))) return span(new Date(y, m, 1), tomorrow, 'This month', hit[0]);
+  if ((hit = /\blast month\b/.exec(text))) return span(new Date(y, m - 1, 1), new Date(y, m, 1), 'Last month', hit[0]);
+  if ((hit = /\bthis year\b/.exec(text))) return span(new Date(y, 0, 1), tomorrow, String(y), hit[0]);
+  if ((hit = /\blast year\b/.exec(text))) return span(new Date(y - 1, 0, 1), new Date(y, 0, 1), String(y - 1), hit[0]);
+  if ((hit = new RegExp(`\\b(?:in|from|during|last) (${MONTHS.join('|')})(?: (20\\d\\d))?\\b`).exec(text))) {
+    const month = MONTHS.indexOf(hit[1]!);
+    const year = hit[2] ? Number(hit[2]) : month > m ? y - 1 : y;
+    return span(new Date(year, month, 1), new Date(year, month + 1, 1), `${hit[1]![0]!.toUpperCase()}${hit[1]!.slice(1)} ${year}`, hit[0]);
+  }
+  if ((hit = /\b(?:in |from )?(20[0-3]\d)\b/.exec(text))) return span(new Date(Number(hit[1]), 0, 1), new Date(Number(hit[1]) + 1, 0, 1), hit[1]!, hit[0]);
+  return { rest: text };
+}
+
+/** Words of opening names that mean something else on their own. */
+const PLAIN = new Set(
+  'the and with from game games opening defense defence attack variation line system king kings queen queens knight knights bishop bishops rook pawn pawns white black open closed main exchange center side counterattack accepted declined mate trap double three four two time against find where when that won lost win loss play played move moves'.split(' '),
+);
+
+/** The longest run of words that is part of some opening's name. */
+function openingIn(words: readonly string[], openings: Iterable<string>): string | undefined {
+  const names = [...new Set(openings)].map((n) => ` ${n} `);
+  for (let size = Math.min(5, words.length); size > 0; size--) {
+    for (let i = 0; i + size <= words.length; i++) {
+      const run = words.slice(i, i + size);
+      if (!run.some((w) => w.length >= 4 && !PLAIN.has(w))) continue;
+      // So that the run doesn't start or end on a word like "the".
+      const text = run.join(' ');
+      if (names.some((n) => n.includes(` ${text} `))) return text;
+    }
+  }
+  return undefined;
+}
+
+/** `games`: the index searched, which opponents and openings are recognised by. */
+export function parseQuery(input: string, games: readonly IndexedGame[], now: number): Query {
+  const clean = input
+    .toLowerCase()
+    .replace(/['’`]/g, '')
+    .replace(/[^\p{L}\p{N}_\-.]+/gu, ' ')
+    .replace(/\.(?!\d)/g, ' ')
+    .trim();
+  const { played, rest: undated } = playedIn(clean, now);
+  let text = undated;
+  const query: Query = { moments: [], ...(played ? { played } : {}) };
+
+  // Names first, and out of the way: an opponent can be called anything.
+  const named = /\b(?:against|vs\.?|versus|beat|lost to|beaten by|playing)\s+([\w-]{3,25})/.exec(text);
+  if (named) {
+    const name = named[1]!;
+    const known = [...new Set(games.map((g) => g.opponent.toLowerCase()))];
+    const opponent = known.find((o) => o === name) ?? known.find((o) => name.length >= 4 && o.startsWith(name));
+    if (opponent) {
+      query.opponent = opponent;
+      text = text.replace(name, ' ');
+    }
+  }
+  const words = text.replace(/-/g, ' ').split(/\s+/).filter(Boolean);
+  const opening = openingIn(words, games.map((g) => g.opening));
+  if (opening) {
+    query.opening = opening;
+    text = ` ${words.join(' ')} `.replace(` ${opening} `, ' ').trim();
+  }
+
+  for (const rule of RULES) {
+    if (!rule.test.test(text)) continue;
+    const has = (tag: MomentTag) => query.moments.some((m) => m.tag === tag);
+    // "lost a winning game" is not also a win, nor "sacked and lost my queen" two things.
+    if (rule.tag === 'queen-loss' && has('queen-sac')) continue;
+    if (rule.tag === 'throw' && has('comeback')) continue;
+    if (rule.tag === 'miniature' && has('mate') && !/miniature/.test(text)) query.moments = query.moments.filter((m) => m.tag !== 'mate');
+    const m: MomentQuery = { tag: rule.tag, who: SHARED.has(rule.tag) ? null : (rule.who ?? subject)(text) };
+    if (rule.tag === 'mate') m.kind = mateKind(text);
+    if (rule.tag === 'underpromotion') m.kind = /\b(knight|rook|bishop)\b/.exec(text)?.[1];
+    if (rule.tag === 'time-scramble') {
+      const n = /\b(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten) seconds?\b/.exec(text)?.[1];
+      // "2 seconds left" includes 2.9.
+      if (n) m.ms = (Number.isNaN(Number(n)) ? NUMBERS.indexOf(n) : Number(n)) * 1000 + 999;
+    }
+    if (m.kind === undefined) delete m.kind;
+    query.moments.push(m);
+  }
+
+  const has = (tag: MomentTag) => query.moments.some((m) => m.tag === tag);
+  if (!has('comeback') && !has('throw')) {
+    if (/\bdr[ae]w(?:n|s)?\b/.test(text)) query.outcome = 'draw';
+    else if (/\b(?:lost|losing|lose|loss(?:es)?|lost to)\b/.test(text) && !has('queen-loss')) query.outcome = 'loss';
+    else if (/\b(?:won|win|wins|winning|victor\w*|beat)\b/.test(text) && !has('queen-loss') && !has('miniature')) query.outcome = 'win';
+  }
+  const timeClass = /\b(bullet|blitz|rapid|daily)\b/.exec(text)?.[1];
+  if (timeClass) query.timeClass = timeClass;
+  const color = /\b(?:as|with|playing|had) (?:the )?(white|black)\b/.exec(text)?.[1];
+  if (color) query.color = color === 'white' ? 'w' : 'b';
+  return query;
+}
+
+function mateKind(text: string): string | undefined {
+  if (/smother/.test(text)) return 'smothered';
+  if (/back ?-?rank/.test(text)) return 'back-rank';
+  if (/en ?passant/.test(text)) return 'en passant';
+  if (/castl/.test(text) && !/opposite/.test(text)) return 'castling';
+  if (/scholar/.test(text)) return 'scholar’s';
+  return new RegExp(`\\b(?:check)?mat\\w*\\b.{0,12}\\b(?:with|by|using) (?:a |an |the |my |his |her |their )?(${PIECE})\\b|\\b(${PIECE}) (?:check)?mate\\b`).exec(text)?.slice(1).find(Boolean);
+}
+
+export const isEmpty = (q: Query) => !q.moments.length && !q.outcome && !q.timeClass && !q.color && !q.opponent && !q.opening && !q.played;
+
+export interface Hit {
+  game: IndexedGame;
+  /** The moments asked for, or none when only filters were. */
+  moments: Moment[];
+}
+
+const fits = (m: Moment, q: MomentQuery) =>
+  m.tag === q.tag && (!q.who || m.who === q.who) && (!q.kind || !!m.kinds?.includes(q.kind)) && (!q.ms || (m.ms ?? Infinity) <= q.ms);
+
+/** The games with every part of the query, the most striking first, then the newest. `engine`: moments of analyzed games, by game id. */
+export function searchGames(games: readonly IndexedGame[], q: Query, engine: ReadonlyMap<string, readonly Moment[]> = new Map()): Hit[] {
+  if (isEmpty(q)) return [];
+  const hits: (Hit & { strength: number })[] = [];
+  for (const game of games) {
+    if (q.outcome && game.outcome !== q.outcome) continue;
+    if (q.timeClass && game.timeClass !== q.timeClass) continue;
+    if (q.color && game.color !== q.color) continue;
+    if (q.opponent && game.opponent.toLowerCase() !== q.opponent) continue;
+    if (q.opening && !` ${game.opening} `.includes(` ${q.opening} `)) continue;
+    if (q.played && (game.endTime * 1000 < q.played.from || game.endTime * 1000 >= q.played.to)) continue;
+    const all = [...(engine.get(game.id) ?? []), ...game.moments];
+    const moments: Moment[] = [];
+    for (const want of q.moments) {
+      const best = all.filter((m) => fits(m, want)).sort((a, b) => b.strength - a.strength)[0];
+      if (!best) break;
+      moments.push(best);
+    }
+    if (moments.length < q.moments.length) continue;
+    // A walk the game was lost by is less of a story than one that was survived.
+    const lost = moments.some((m) => m.tag === 'king-march' && (m.who === 'me' ? 'loss' : 'win') === game.outcome);
+    hits.push({ game, moments, strength: moments.reduce((n, m) => n + m.strength, 0) - (lost ? 25 : 0) });
+  }
+  return hits.sort((a, b) => b.strength - a.strength || b.game.endTime - a.game.endTime).map(({ game, moments }) => ({ game, moments }));
+}

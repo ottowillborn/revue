@@ -93,7 +93,7 @@ the WASM by name). No other Stockfish build is shipped.
   blunders you get the position before the move. Your move is checked live and
   accepted if it loses less than 5 win-percentage points; a wrong try says why. Hint (highlights the
   piece), Show answer, Next mistake.
-- **Train:** each listed game's quick pass (and a finished full review) turns
+- **Train** (**My mistakes** on the Puzzles page)**:** each listed game's quick pass (and a finished full review) turns
   the listed player's mistakes, misses and blunders into puzzles, and their
   first slip in the opening (leaving the book, or losing a mistake's worth in
   the first 12 moves) into a drill. Find the best (or book) move, or show the
@@ -113,6 +113,24 @@ the WASM by name). No other Stockfish build is shipped.
   that leave your side clearly worse are left out. Progress is kept in this
   browser. The lines (`src/data/lines.json`) come from lichess-org/chess-openings
   and play counts from the Lichess database, built by `scripts/build-lines.mjs`.
+- **Puzzles:** an endless feed, one puzzle per screen. Swipe up, scroll, or press ↓
+  or Space for the next; a solved one moves on by itself after a second unless you
+  touch the screen. 10,000 puzzles from the Lichess database in files of 100 rating
+  points (`src/data/feed`, built by `scripts/build-feed.mjs`), picked so you solve
+  roughly three in four: a hidden rating follows your answers, two misses in a row bring an
+  easier one, and every twelfth is a tough one. Every third puzzle is one of your
+  own mistakes while any are due, and counts for its schedule in Train. One try
+  each; swiping past costs nothing. Counts your solves in a row. Needs no account;
+  your level is kept in this browser.
+- **Find a game:** describe what happened (“I ran the king”, “won with 2 seconds
+  left”, “smothered mate in the Sicilian last year”) and get the games where it
+  did, each opening at that move. The first search reads the player's whole
+  Chess.com history, newest month first, and keeps it in this browser's IndexedDB
+  (`revue-history`); later ones only read what is new. The text is matched to
+  known moments in the browser (`src/lib/moments/query.ts`) and shown as
+  chips to remove or switch sides. Moments are found from the moves and clocks
+  (`src/lib/moments/detect.ts`); brilliant moves, and comebacks that don't show in
+  material, only in games the engine has analyzed.
 - **Ladder (signed in only):** 250 puzzles from the Lichess database, not from
   anyone's games, in 25 rungs of 10 from easy to hard. Solving one earns 100
   points plus up to 100 for speed: the full bonus within 5 seconds per move to

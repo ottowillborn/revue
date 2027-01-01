@@ -357,3 +357,92 @@ summary,
     font-size: 16px !important;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Puzzle feed: one card per screen. The board is as big as the card allows
+   with room under it for the text and a thumb; beside it on a wide, low card. */
+.feed {
+  position: relative; /* Holds the boards’ hidden text, which would make the page scroll. */
+  container-type: size;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+}
+.feed::-webkit-scrollbar {
+  display: none;
+}
+.feed-card {
+  height: 100cqh;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 0.25rem 1rem 0.5rem;
+  overflow: hidden;
+}
+.feed-board {
+  width: min(100cqw - 2rem, 100cqh - 13.5rem);
+  flex-shrink: 0;
+  border-radius: 3px;
+}
+.feed-text {
+  width: min(100cqw - 2rem, max(100cqh - 13.5rem, 20rem));
+  height: 12rem;
+  display: flex;
+  flex-direction: column;
+}
+@container (min-aspect-ratio: 5 / 4) {
+  .feed-card {
+    flex-direction: row;
+    gap: 1.5rem;
+  }
+  .feed-board {
+    width: min(58cqw, 100cqh - 1.5rem, 44rem);
+  }
+  .feed-text {
+    width: min(36cqw, 20rem);
+    height: min(100cqh - 1.5rem, 20rem);
+  }
+}
+.feed-solved {
+  box-shadow: 0 0 0 3px #3cc9a8;
+}
+.feed-missed {
+  box-shadow: 0 0 0 3px #e0565b;
+}
+/* Fills while a solved card waits to move on. */
+.feed-wait {
+  transform-origin: left;
+  animation: feed-wait linear both;
+}
+@keyframes feed-wait {
+  from {
+    transform: scaleX(0);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .feed-solved {
+    animation: feed-flash 450ms var(--ease-out-soft);
+  }
+  .feed-pop {
+    animation: feed-pop 320ms var(--ease-out-soft);
+  }
+}
+@keyframes feed-flash {
+  from {
+    box-shadow: 0 0 0 14px #3cc9a866;
+  }
+}
+@keyframes feed-pop {
+  from {
+    transform: scale(1.5);
+  }
+}
+/* Boards in a list of results: too small for coordinates. */
+.mini-board coords {
+  display: none;
+}

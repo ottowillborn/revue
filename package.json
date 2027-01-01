@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "build:book": "node scripts/build-book.mjs",
-    "build:ladder": "node scripts/build-ladder.mjs"
+    "build:ladder": "node scripts/build-ladder.mjs",
+    "build:feed": "node scripts/build-feed.mjs"
   },
   "license": "GPL-3.0-or-later",
   "type": "module",

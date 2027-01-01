@@ -82,7 +82,7 @@ function PracticeVisual() {
 
 const HEADER: { icon: string; name: string; text: string }[] = [
   { icon: 'search', name: 'Analyze', text: 'any player’s games, or a PGN' },
-  { icon: 'target', name: 'Train', text: 'puzzles from your games' },
+  { icon: 'target', name: 'Puzzles', text: 'endless, with your own mistakes' },
   { icon: 'ladder', name: 'Ladder', text: 'timed puzzles' },
   { icon: 'user', name: 'You', text: 'your page; again for your account' },
   { icon: 'sliders', name: 'Settings', text: 'board colours and engine' },
@@ -175,7 +175,7 @@ const STEPS: Step[] = [
     title: 'Practise a little each day',
     visual: <PracticeVisual />,
     points: [
-      <><B>Train</B> turns your own mistakes into puzzles, and your opening slips into drills. You can also learn any opening’s main lines there.</>,
+      <><B>Puzzles</B> is an endless feed at your level, with your own mistakes mixed in. <B>My mistakes</B> there also has drills for your opening slips and any opening’s main lines.</>,
       <>Miss one and it’s back tomorrow. Get it right and it returns after 1, 3, 7, then 21 days.</>,
       <><B>Ladder</B> is 250 puzzles from easy to hard. Faster answers score more.</>,
     ],

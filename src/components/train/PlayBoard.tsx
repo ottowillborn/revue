@@ -9,10 +9,12 @@ import { PLAY_BOARD } from './shared';
 type Props = Pick<ChessboardProps, 'fen' | 'orientation' | 'lastMove' | 'dests' | 'movableColor' | 'shapes'> & {
   /** `promotion` is the piece chosen for a pawn on the last rank. */
   onMove: (orig: Key, dest: Key, promotion?: string) => void;
+  /** How the board is sized, where it isn't beside or above a play card. */
+  className?: string;
 };
 
 /** The board of a puzzle or line being played. */
-export function PlayBoard({ onMove, ...board }: Props) {
+export function PlayBoard({ onMove, className = PLAY_BOARD, ...board }: Props) {
   const { fen, orientation } = board;
   const check = useMemo(() => inCheck(fen), [fen]);
   const text = useMemo(() => describeBoard(fen), [fen]);
@@ -21,7 +23,7 @@ export function PlayBoard({ onMove, ...board }: Props) {
   const [sync, setSync] = useState(0);
   const choosing = promoting?.fen === fen ? promoting : null;
   return (
-    <div className={PLAY_BOARD}>
+    <div className={className}>
       <div className="board-square overflow-hidden rounded-[3px] shadow-[0_6px_30px_rgba(0,0,0,0.45)]">
         <Chessboard
           {...board}

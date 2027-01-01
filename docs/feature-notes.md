@@ -1,6 +1,27 @@
 # Feature notes
 
-Working notes, started 2027-01-01. Nothing here is built. Items marked **Open** need a decision.
+Working notes, started 2027-01-01. Both features are built; the README says how they work. What
+follows is the plan they were built from.
+
+## Status
+
+Decided, following the recommendations below:
+- "Ran the king" is your own king, with the side switchable on the chip. Walks in games you lost rank lower.
+- Search covers any listed player, one at a time.
+- The feed is what the header's Puzzles link opens; Train and Ladder are linked from it. It works signed out. No timer.
+
+Differs from the plan:
+- Comebacks and lost leads are also judged by material, so they work without the engine.
+- A swipe also works from empty squares of the board; only touching a piece doesn't scroll.
+- Extra moments: queen lost, king and queen fork, bishop sacrifice on h7, two queens, quick win, very long game, stalemate.
+
+Not built:
+- The language model fallback, and recording phrases that match nothing. Nobody would see a record kept in the browser.
+- Measuring puzzles per session, days returned and solve rate on repeated own mistakes.
+- Engine moments for games analyzed before this was released: they count once analyzed again.
+
+Still to check: the swipe on a real phone, and the history import against the live Chess.com API
+(the build machine is blocked by it; it was tested with a stand-in).
 
 ## 1. Find a game by describing a moment
 
