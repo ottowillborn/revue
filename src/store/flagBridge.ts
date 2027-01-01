@@ -1,10 +1,15 @@
 import { create } from 'zustand';
+import { version as latest } from '../../extension/manifest.json';
+import { isOlder } from '../lib/platform';
 import { isFlagChange } from '../lib/flags';
 import { receiveFlags, useFlags } from './flags';
 import { useRecent } from './recent';
 
 /** Whether the extension is in this browser: it says so on every page load. */
-export const useExtension = create<{ installed: boolean }>(() => ({ installed: false }));
+export const useExtension = create<{ installed: boolean; /** A newer one came with this version of ReVue. */ outdated: boolean }>(() => ({
+  installed: false,
+  outdated: false,
+}));
 
 /**
  * Takes in the games flagged on Chess.com with the browser extension, whose
@@ -13,9 +18,13 @@ export const useExtension = create<{ installed: boolean }>(() => ({ installed: f
  */
 export function startFlagBridge() {
   const post = (data: unknown) => window.postMessage(data, location.origin);
-  window.addEventListener('message', (e: MessageEvent<{ type?: unknown; flags?: unknown } | null>) => {
+  window.addEventListener('message', (e: MessageEvent<{ type?: unknown; flags?: unknown; version?: unknown } | null>) => {
     if (e.source !== window || e.origin !== location.origin) return;
-    if (e.data?.type === 'revue:extension') useExtension.setState({ installed: true });
+    if (e.data?.type === 'revue:extension') {
+      // Before 1.2.0 it didn't say which version it was.
+      const { version } = e.data;
+      useExtension.setState({ installed: true, outdated: typeof version !== 'string' || isOlder(version, latest) });
+    }
     if (e.data?.type !== 'revue:flags' || !Array.isArray(e.data.flags)) return;
     const changes = e.data.flags.filter(isFlagChange);
     if (!changes.length) return;

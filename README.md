@@ -177,8 +177,9 @@ browsers on a computer. It has no build step:
 4. Reload any open Chess.com and ReVue tabs.
 
 Above the games list, **Get the extension** gives the same steps until it is installed.
-Loaded this way it doesn't update by itself: replace the folder and reload it in
-`chrome://extensions`. Raise `version` in `extension/manifest.json` with every change to it.
+Loaded this way it doesn't update by itself: replace the folder's files and reload it in
+`chrome://extensions`. ReVue says **Extension update available** when the installed one is
+older than the `version` in `extension/manifest.json`, so raise that with every change to it.
 
 When a game on chess.com ends, a prompt with the blinking eye offers **Flag for
 ReVue**, with Undo. The flag waits in the extension's storage until ReVue is open in

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import '../../extension/core.js';
 import { gameKey } from './flags';
+import { isOlder } from './platform';
 
 interface Look {
   path: string;
@@ -48,4 +49,10 @@ describe('extension: when to ask', () => {
   it('stays quiet for games without an address, such as bots', () => {
     expect(run(['/play/computer', false, 0], ['/play/computer', true, 60, ['https://www.chess.com/analysis']])).toEqual([]);
   });
+});
+
+it('compares extension versions by number', () => {
+  expect(isOlder('1.1.0', '1.2.0')).toBe(true);
+  expect(isOlder('1.9', '1.10.0')).toBe(true);
+  for (const v of ['1.2.0', '1.2', '1.2.1', '2.0.0']) expect(isOlder(v, '1.2.0')).toBe(false);
 });

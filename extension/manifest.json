@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Flag for ReVue",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "When a Chess.com game ends, review it in ReVue, or flag it for later. Not affiliated with Chess.com.",
   "icons": { "48": "icons/48.png", "128": "icons/128.png" },
   "permissions": ["storage"],

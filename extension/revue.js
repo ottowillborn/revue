@@ -38,6 +38,6 @@
     if (Object.entries(changes).some(([k, c]) => k.startsWith(PREFIX) && c.newValue)) quietly(send());
   });
   quietly(send());
-  // The page may have asked before this script was there.
-  window.postMessage({ type: 'revue:extension' }, location.origin);
+  // The page may have asked before this script was there. The version lets it offer an update.
+  window.postMessage({ type: 'revue:extension', version: chrome.runtime.getManifest().version }, location.origin);
 })();
