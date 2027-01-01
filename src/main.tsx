@@ -1,7 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
-import App from './App';
+import App, { preloadFirstPage, preloadPages } from './App';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { initAccount } from './store/account';
 import { restoreSavedGamesIfOffline, startAutoRefresh, useRecent } from './store/recent';
 import { useSaved } from './store/saved';
@@ -19,6 +20,7 @@ import { Tutorial } from './components/tutorial/Tutorial';
 import { AutoplayChip, ShortcutsHelp } from './components/ShortcutsHelp';
 
 initInstall();
+preloadFirstPage();
 initNav();
 initAccount();
 startAutoRefresh();
@@ -33,14 +35,16 @@ window.addEventListener('online', () => {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
-    <ShortcutsHelp />
-    <Tutorial />
-    <AutoplayChip />
+    <ErrorBoundary onReset={() => location.reload()}>
+      <App />
+      <ShortcutsHelp />
+      <Tutorial />
+      <AutoplayChip />
+    </ErrorBoundary>
   </StrictMode>,
 );
 
-void liftSplash();
+void liftSplash().then(preloadPages);
 
 // Dev-only handle for inspecting state from the console.
 if (import.meta.env.DEV) {

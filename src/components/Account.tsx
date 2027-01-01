@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useAccount } from '../store/account';
 import { useGame } from '../store/game';
-import { SPRING } from './motion';
+import { usePopover } from '../hooks/usePopover';
 import { Icon } from './icons';
 
 export const MIN_PASSWORD = 8;
@@ -18,14 +17,21 @@ export function SignInForm({ initialMode = 'signin' }: { initialMode?: 'signin' 
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const signup = mode === 'signup';
-  const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) && password.length >= (signup ? MIN_PASSWORD : 1);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!valid || busy) return;
-    setBusy(true);
-    setError(null);
+    if (busy) return;
+    const missing = !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+      ? 'Enter your email address.'
+      : !password
+        ? 'Enter your password.'
+        : signup && password.length < MIN_PASSWORD
+          ? `Use at least ${MIN_PASSWORD} characters for the password.`
+          : null;
     setNote(null);
+    setError(missing);
+    if (missing) return;
+    setBusy(true);
     try {
       if (signup) {
         const r = await signUp(email, password);
@@ -43,11 +49,12 @@ export function SignInForm({ initialMode = 'signin' }: { initialMode?: 'signin' 
   const field =
     'w-full rounded-md border border-ink-700 bg-ink-950 px-3 py-1.5 text-sm text-ink-100 placeholder:text-ink-600 focus:border-ember focus:outline-none pointer-coarse:py-2.5';
   return (
-    <form onSubmit={submit} className="space-y-2">
+    <form onSubmit={submit} noValidate className="space-y-2">
       <label className="block text-sm text-ink-300">
         Email
         <input
           type="email"
+          name="email"
           autoComplete="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
@@ -59,6 +66,7 @@ export function SignInForm({ initialMode = 'signin' }: { initialMode?: 'signin' 
         Password
         <input
           type="password"
+          name="password"
           autoComplete={signup ? 'new-password' : 'current-password'}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
@@ -78,7 +86,7 @@ export function SignInForm({ initialMode = 'signin' }: { initialMode?: 'signin' 
       )}
       <button
         type="submit"
-        disabled={!valid || busy}
+        disabled={busy}
         className="w-full rounded-md bg-ember px-3 py-1.5 text-sm font-medium text-ink-950 hover:opacity-90 disabled:opacity-40 pointer-coarse:py-2.5"
       >
         {busy ? (signup ? 'Creating account…' : 'Signing in…') : signup ? 'Create account' : 'Sign in'}
@@ -113,24 +121,26 @@ export function AccountMenu() {
   const signOut = useAccount((s) => s.signOut);
   const unlink = useAccount((s) => s.unlink);
   const [open, setOpen] = useState(false);
-  const panel = useRef<HTMLDivElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<string | null>(null);
+  const panel = usePopover<HTMLDivElement>(open, setOpen);
 
   // Signing in (or out) closes the menu.
   useEffect(() => setOpen(false), [status]);
+  useEffect(() => setFailed(null), [open]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: PointerEvent) => {
-      if (panel.current && !panel.current.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    window.addEventListener('pointerdown', onDown);
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('pointerdown', onDown);
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
+  async function change() {
+    setBusy(true);
+    setFailed(null);
+    try {
+      await unlink();
+      setOpen(false);
+    } catch (e) {
+      setFailed(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   if (!enabled || status === 'loading') return null;
   const signedIn = status === 'signedIn';
@@ -150,59 +160,55 @@ export function AccountMenu() {
         <Icon name="user" className="h-5 w-5 md:h-4 md:w-4" />
         <span className="hidden max-w-[9rem] truncate md:inline">{signedIn ? (chesscom ?? 'Account') : 'Sign in'}</span>
       </button>
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            role="dialog"
-            aria-label={signedIn ? 'Account' : 'Sign in'}
-            initial={{ opacity: 0, y: -4, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -4, scale: 0.97 }}
-            transition={SPRING}
-            className="absolute right-0 z-30 origin-top-right mt-1 w-72 rounded-xl border border-ink-700 bg-ink-900 p-4 shadow-2xl"
-          >
-            {signedIn ? (
-              <div className="space-y-3 text-sm">
-                <div>
-                  <p className="text-xs text-ink-400">Signed in as</p>
-                  <p className="truncate text-ink-100">{user?.email ?? 'your account'}</p>
-                </div>
-                <div className="flex items-end justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-xs text-ink-400">Chess.com</p>
-                    <p className="truncate text-ink-100">{chesscom ?? 'not linked'}</p>
-                  </div>
-                  {chesscom && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOpen(false);
-                        setView('home');
-                        void unlink();
-                      }}
-                      className="shrink-0 text-xs text-ink-400 hover:text-ink-100 hover:underline"
-                    >
-                      Change
-                    </button>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setOpen(false);
-                    void signOut();
-                  }}
-                  className="w-full rounded-md bg-ink-800 px-3 py-1.5 text-ink-100 hover:bg-ink-700 pointer-coarse:py-2.5"
-                >
-                  Sign out
-                </button>
+      {open && (
+        <div
+          role="dialog"
+          aria-label={signedIn ? 'Account' : 'Sign in'}
+          className="enter absolute -right-11 z-30 mt-1 w-72 sm:right-0 rounded-xl border border-ink-700 bg-ink-900 p-4 shadow-2xl"
+        >
+          {signedIn ? (
+            <div className="space-y-3 text-sm">
+              <div>
+                <p className="text-xs text-ink-400">Signed in as</p>
+                <p className="truncate text-ink-100">{user?.email ?? 'your account'}</p>
               </div>
-            ) : (
-              <SignInForm />
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
+              <div className="flex items-end justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-xs text-ink-400">Chess.com</p>
+                  <p className="truncate text-ink-100">{chesscom ?? 'not linked'}</p>
+                </div>
+                {chesscom && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void change()}
+                    className="shrink-0 text-xs text-ink-400 hover:text-ink-100 hover:underline disabled:opacity-40 pointer-coarse:py-3"
+                  >
+                    Change
+                  </button>
+                )}
+              </div>
+              {failed && (
+                <p role="alert" className="text-xs text-rose-300">
+                  {failed}
+                </p>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  void signOut();
+                }}
+                className="w-full rounded-md bg-ink-800 px-3 py-1.5 text-ink-100 hover:bg-ink-700 pointer-coarse:py-2.5"
+              >
+                Sign out
+              </button>
+            </div>
+          ) : (
+            <SignInForm />
+          )}
+        </div>
+      )}
     </div>
   );
 }

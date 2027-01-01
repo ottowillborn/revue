@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { useEffect, useState, type KeyboardEvent } from 'react';
 import { useAnalysis } from '../store/analysis';
 import { clearReviews } from '../engine/cache';
 import { forgetAnalyzed } from '../lib/analyzed';
 import { defaultPoolSize } from '../engine/pool';
 import { DEFAULT_ENGINE_SETTINGS } from '../engine/types';
-import { SPRING } from './motion';
+import { usePopover } from '../hooks/usePopover';
 import { Icon } from './icons';
 import { BOARD_THEMES } from '../lib/boardTheme';
 import { playClip, playSound } from '../lib/sound';
@@ -18,10 +17,20 @@ import { useTutorial } from '../store/tutorial';
 function BoardThemePicker() {
   const theme = usePrefs((s) => s.boardTheme);
   const setTheme = usePrefs((s) => s.setBoardTheme);
+  // A radio group is one Tab stop, with the arrow keys inside it.
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!step) return;
+    e.preventDefault();
+    const n = BOARD_THEMES.length;
+    const i = (BOARD_THEMES.findIndex((t) => t.id === theme) + step + n) % n;
+    setTheme(BOARD_THEMES[i]!.id);
+    e.currentTarget.querySelectorAll('button')[i]?.focus();
+  };
   return (
     <fieldset>
       <legend className="text-xs text-ink-400">Board</legend>
-      <div role="radiogroup" aria-label="Board theme" className="mt-2 grid grid-cols-5 gap-1.5">
+      <div role="radiogroup" aria-label="Board theme" onKeyDown={onKeyDown} className="mt-2 grid grid-cols-5 gap-1.5">
         {BOARD_THEMES.map((t) => {
           const on = t.id === theme;
           return (
@@ -30,6 +39,7 @@ function BoardThemePicker() {
               type="button"
               role="radio"
               aria-checked={on}
+              tabIndex={on ? 0 : -1}
               title={t.name}
               onClick={() => setTheme(t.id)}
               className={`flex flex-col items-center gap-1 rounded-lg p-1 text-[11px] pointer-coarse:min-h-11 ${
@@ -92,7 +102,7 @@ export function Settings() {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(settings);
   const [cleared, setCleared] = useState(false);
-  const panel = useRef<HTMLDivElement>(null);
+  const panel = usePopover<HTMLDivElement>(open, setOpen);
 
   useEffect(() => {
     if (open) {
@@ -100,20 +110,6 @@ export function Settings() {
       setCleared(false);
     }
   }, [open, settings]);
-
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: PointerEvent) => {
-      if (panel.current && !panel.current.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    window.addEventListener('pointerdown', onDown);
-    window.addEventListener('keydown', onKey);
-    return () => {
-      window.removeEventListener('pointerdown', onDown);
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [open]);
 
   const field = 'w-20 rounded-md border border-ink-700 bg-ink-950 px-2 py-1 text-right font-mono text-sm tabular pointer-coarse:py-2';
   const changed =
@@ -132,163 +128,157 @@ export function Settings() {
         <Icon name="sliders" className="h-5 w-5 md:h-4 md:w-4" />
         <span className="hidden md:inline">Settings</span>
       </button>
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            role="dialog"
-            aria-label="Settings"
-            initial={{ opacity: 0, y: -4, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -4, scale: 0.97 }}
-            transition={SPRING}
-            className="scrollbar-thin absolute right-0 z-30 origin-top-right mt-1 max-h-[calc(100dvh-4rem)] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-xl border border-ink-700 bg-ink-900 p-4 shadow-2xl"
-          >
-            <BoardThemePicker />
-            <label className="mt-3 flex min-h-11 items-center justify-between gap-3 border-t border-ink-800 pt-3 text-sm">
-              Move sounds
+      {open && (
+        <div
+          role="dialog"
+          aria-label="Settings"
+          className="enter scrollbar-thin absolute right-0 z-30 mt-1 max-h-[calc(100dvh-4rem)] w-72 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-xl border border-ink-700 bg-ink-900 p-4 shadow-2xl"
+        >
+          <BoardThemePicker />
+          <label className="mt-3 flex min-h-11 items-center justify-between gap-3 border-t border-ink-800 pt-3 text-sm">
+            Move sounds
+            <input
+              type="checkbox"
+              checked={sound}
+              onChange={(e) => {
+                setSound(e.target.checked);
+                if (e.target.checked) playSound('move');
+              }}
+              className="h-5 w-5 shrink-0 accent-ember"
+            />
+          </label>
+          {sound && (
+            <label className="flex min-h-11 items-center justify-between gap-3 text-sm">
+              <span>
+                Extra sounds
+                <span className="block text-xs text-ink-400">For checks, mates, wins and losses</span>
+              </span>
               <input
                 type="checkbox"
-                checked={sound}
+                checked={memeSounds}
                 onChange={(e) => {
-                  setSound(e.target.checked);
-                  if (e.target.checked) playSound('move');
+                  setMemeSounds(e.target.checked);
+                  if (e.target.checked) playClip('check');
                 }}
                 className="h-5 w-5 shrink-0 accent-ember"
               />
             </label>
-            {sound && (
-              <label className="flex min-h-11 items-center justify-between gap-3 text-sm">
-                <span>
-                  Extra sounds
-                  <span className="block text-xs text-ink-400">For checks, mates, wins and losses</span>
-                </span>
-                <input
-                  type="checkbox"
-                  checked={memeSounds}
-                  onChange={(e) => {
-                    setMemeSounds(e.target.checked);
-                    if (e.target.checked) playClip('check');
-                  }}
-                  className="h-5 w-5 shrink-0 accent-ember"
-                />
-              </label>
-            )}
-            <p className="mt-3 border-t border-ink-800 pt-3 text-xs text-ink-400">Engine</p>
-            <p className="mt-1 text-xs text-ink-400">
-              Stockfish 19 lite · {defaultPoolSize()} worker{defaultPoolSize() > 1 ? 's' : ''} · runs locally
-            </p>
-            <form
-              className="mt-3 space-y-2.5 text-sm"
-              onSubmit={(e) => {
-                e.preventDefault();
-                // Clamp on apply so typing a multi-digit value isn't fought mid-keystroke.
-                setSettings({
-                  depth: clampInt(draft.depth, 8, 30),
-                  movetimeMs: clampInt(draft.movetimeMs, 200, 20000),
-                  multiPv: clampInt(draft.multiPv, 2, 5),
-                });
-                setOpen(false);
-              }}
-            >
-              <label className="flex items-center justify-between gap-2">
-                Depth
-                <input
-                  type="number"
-                  min={8}
-                  max={30}
-                  value={draft.depth}
-                  onChange={(e) => setDraft({ ...draft, depth: Number(e.target.value) })}
-                  className={field}
-                />
-              </label>
-              <label className="flex items-center justify-between gap-2">
-                Time per move (ms)
-                <input
-                  type="number"
-                  min={200}
-                  max={20000}
-                  step={100}
-                  value={draft.movetimeMs}
-                  onChange={(e) => setDraft({ ...draft, movetimeMs: Number(e.target.value) })}
-                  className={field}
-                />
-              </label>
-              <label className="flex items-center justify-between gap-2">
-                Lines (MultiPV)
-                <input
-                  type="number"
-                  min={2}
-                  max={5}
-                  value={draft.multiPv}
-                  onChange={(e) => setDraft({ ...draft, multiPv: Number(e.target.value) })}
-                  className={field}
-                />
-              </label>
-              <p className="text-xs text-ink-400">Labels need at least two lines. Changing a setting re-analyzes the game.</p>
-              <div className="flex items-center justify-between gap-2 pt-1">
-                <button
-                  type="button"
-                  className="text-xs text-ink-400 underline-offset-4 hover:text-ink-100 hover:underline pointer-coarse:py-3"
-                  onClick={() => setDraft(DEFAULT_ENGINE_SETTINGS)}
-                >
-                  Defaults
-                </button>
-                <button
-                  type="submit"
-                  disabled={!changed}
-                  className="rounded-md bg-ember px-3 py-1.5 text-sm font-medium text-ink-950 disabled:opacity-40"
-                >
-                  Apply
-                </button>
-              </div>
-            </form>
-            <label className="mt-3 flex min-h-11 items-center justify-between gap-3 border-t border-ink-800 pt-3 text-sm">
-              <span>
-                Review listed games in the background
-                <span className="block text-xs text-ink-400">Opened games then show their review at once.</span>
-              </span>
+          )}
+          <p className="mt-3 border-t border-ink-800 pt-3 text-xs text-ink-400">Engine</p>
+          <p className="mt-1 text-xs text-ink-400">
+            Stockfish 19 lite · {defaultPoolSize()} worker{defaultPoolSize() > 1 ? 's' : ''} · runs locally
+          </p>
+          <form
+            className="mt-3 space-y-2.5 text-sm"
+            onSubmit={(e) => {
+              e.preventDefault();
+              // Clamp on apply so typing a multi-digit value isn't fought mid-keystroke.
+              setSettings({
+                depth: clampInt(draft.depth, 8, 30, settings.depth),
+                movetimeMs: clampInt(draft.movetimeMs, 200, 20000, settings.movetimeMs),
+                multiPv: clampInt(draft.multiPv, 2, 5, settings.multiPv),
+              });
+              setOpen(false);
+            }}
+          >
+            <label className="flex items-center justify-between gap-2">
+              Depth
               <input
-                type="checkbox"
-                checked={backgroundReview}
-                onChange={(e) => setBackgroundReview(e.target.checked)}
-                className="h-5 w-5 shrink-0 accent-ember"
+                type="number"
+                min={8}
+                max={30}
+                value={Number.isNaN(draft.depth) ? '' : draft.depth}
+                onChange={(e) => setDraft({ ...draft, depth: e.target.valueAsNumber })}
+                className={field}
               />
             </label>
+            <label className="flex items-center justify-between gap-2">
+              Time per move (ms)
+              <input
+                type="number"
+                min={200}
+                max={20000}
+                step={100}
+                value={Number.isNaN(draft.movetimeMs) ? '' : draft.movetimeMs}
+                onChange={(e) => setDraft({ ...draft, movetimeMs: e.target.valueAsNumber })}
+                className={field}
+              />
+            </label>
+            <label className="flex items-center justify-between gap-2">
+              Lines (MultiPV)
+              <input
+                type="number"
+                min={2}
+                max={5}
+                value={Number.isNaN(draft.multiPv) ? '' : draft.multiPv}
+                onChange={(e) => setDraft({ ...draft, multiPv: e.target.valueAsNumber })}
+                className={field}
+              />
+            </label>
+            <p className="text-xs text-ink-400">Labels need at least two lines. Changing a setting re-analyzes the game.</p>
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <button
+                type="button"
+                className="text-xs text-ink-400 underline-offset-4 hover:text-ink-100 hover:underline pointer-coarse:py-3"
+                onClick={() => setDraft(DEFAULT_ENGINE_SETTINGS)}
+              >
+                Defaults
+              </button>
+              <button
+                type="submit"
+                disabled={!changed}
+                className="rounded-md bg-ember px-3 py-1.5 text-sm font-medium text-ink-950 disabled:opacity-40"
+              >
+                Apply
+              </button>
+            </div>
+          </form>
+          <label className="mt-3 flex min-h-11 items-center justify-between gap-3 border-t border-ink-800 pt-3 text-sm">
+            <span>
+              Review listed games in the background
+              <span className="block text-xs text-ink-400">Opened games then show their review at once.</span>
+            </span>
+            <input
+              type="checkbox"
+              checked={backgroundReview}
+              onChange={(e) => setBackgroundReview(e.target.checked)}
+              className="h-5 w-5 shrink-0 accent-ember"
+            />
+          </label>
+          <div className="mt-3 border-t border-ink-800 pt-3">
+            <button
+              type="button"
+              className="text-xs text-ink-400 underline-offset-4 hover:text-ink-100 hover:underline pointer-coarse:py-3"
+              onClick={() => {
+                forgetAnalyzed();
+                void clearReviews().then(() => setCleared(true));
+              }}
+            >
+              {cleared ? 'Saved reviews cleared' : 'Clear saved reviews'}
+            </button>
+          </div>
+          {signedIn && (
             <div className="mt-3 border-t border-ink-800 pt-3">
               <button
                 type="button"
                 className="text-xs text-ink-400 underline-offset-4 hover:text-ink-100 hover:underline pointer-coarse:py-3"
                 onClick={() => {
-                  forgetAnalyzed();
-                  void clearReviews().then(() => setCleared(true));
+                  setOpen(false);
+                  useTutorial.getState().start();
                 }}
               >
-                {cleared ? 'Saved reviews cleared' : 'Clear saved reviews'}
+                How ReVue works
               </button>
             </div>
-            {signedIn && (
-              <div className="mt-3 border-t border-ink-800 pt-3">
-                <button
-                  type="button"
-                  className="text-xs text-ink-400 underline-offset-4 hover:text-ink-100 hover:underline pointer-coarse:py-3"
-                  onClick={() => {
-                    setOpen(false);
-                    useTutorial.getState().start();
-                  }}
-                >
-                  How ReVue works
-                </button>
-              </div>
-            )}
-            <InstallApp />
-          </motion.div>
-        )}
-      </AnimatePresence>
+          )}
+          <InstallApp />
+        </div>
+      )}
     </div>
   );
 }
 
-function clampInt(v: number, lo: number, hi: number): number {
-  const n = Math.round(Number(v));
-  return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : lo;
+/** An emptied field keeps the setting it had. */
+function clampInt(v: number, lo: number, hi: number, was: number): number {
+  return Number.isFinite(v) ? Math.max(lo, Math.min(hi, Math.round(v))) : was;
 }
