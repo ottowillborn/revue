@@ -5,15 +5,15 @@ import { useLearn } from '../../store/learn';
 import { useReplay, type Frame } from '../../hooks/useReplay';
 import { useMoveFeedback } from '../../hooks/useMoveFeedback';
 import { useAdvanceKey } from '../../hooks/useAdvanceKey';
-import { inCheck, legalDests, playFromTo, turnOf } from '../../lib/chessutil';
+import { legalDests, playFromTo } from '../../lib/chessutil';
 import { isOtherLine, lineId, lineSteps, type BookLine } from '../../lib/learn/lines';
-import { Chessboard } from '../Chessboard';
+import { PlayBoard } from '../train/PlayBoard';
 import { LABEL_META, LabelIcon } from '../labels';
 import { dueText } from '../../lib/train/schedule';
 import { NextUp } from '../train/NextUp';
 import { RETRY, StepButtons, StepHint } from '../train/StepButtons';
 import { TriedLine, triedLine, triedShapes } from '../train/TriedLine';
-import { CARD, FINISHED, PLAY, PLAY_BOARD, PLAY_CARD, PRIMARY, focusQuietly, SECONDARY } from '../train/shared';
+import { CARD, FINISHED, PLAY, PLAY_CARD, PRIMARY, focusQuietly, SECONDARY } from '../train/shared';
 import { numbered } from './text';
 
 /** How long the app waits before answering, and before a wrong move goes back. */
@@ -61,13 +61,13 @@ function PlayLine({ line, isNew, last }: { line: BookLine; isNew: boolean; last:
     if (done && mode === 'recall') finish(!missed);
   }, [done, mode, missed, finish]);
 
-  function onMove(orig: Key, dest: Key) {
+  function onMove(orig: Key, dest: Key, promotion?: string) {
     if (done) {
-      replay.tryMove(orig, dest);
+      replay.tryMove(orig, dest, promotion);
       return;
     }
     if (!step || !mine || wrong) return;
-    const mv = playFromTo(step.before, orig, dest, step.uci[4] ?? 'q');
+    const mv = playFromTo(step.before, orig, dest, promotion);
     if (!mv) return;
     if (mv.san === step.san) {
       setNote(null);
@@ -114,7 +114,6 @@ function PlayLine({ line, isNew, last }: { line: BookLine; isNew: boolean; last:
     const [orig, dest] = squares(step.uci);
     return [{ orig, dest, brush: 'pmBest' }];
   }, [branch, verdict, showArrow, step]);
-  const check = useMemo(() => inCheck(shown), [shown]);
 
   const title = done
     ? mode === 'watch'
@@ -141,22 +140,15 @@ function PlayLine({ line, isNew, last }: { line: BookLine; isNew: boolean; last:
 
   return (
     <div className={PLAY}>
-      <div className={PLAY_BOARD}>
-        <div className="board-square overflow-hidden rounded-[3px] shadow-[0_6px_30px_rgba(0,0,0,0.45)]">
-          <Chessboard
-            fen={shown}
-            orientation={color}
-            turnColor={turnOf(shown)}
-            lastMove={replay.frame ? replay.frame.lastMove : lastUci ? squares(lastUci) : undefined}
-            check={check}
-            dests={dests}
-            movableColor={done ? 'both' : color}
-            shapes={shapes}
-            animate
-            onMove={onMove}
-          />
-        </div>
-      </div>
+      <PlayBoard
+        fen={shown}
+        orientation={color}
+        lastMove={replay.frame ? replay.frame.lastMove : lastUci ? squares(lastUci) : undefined}
+        dests={dests}
+        movableColor={done ? 'both' : color}
+        shapes={shapes}
+        onMove={onMove}
+      />
 
       <div className={PLAY_CARD}>
         <p className="text-xs text-ink-400">{line.name || 'Main moves'}</p>

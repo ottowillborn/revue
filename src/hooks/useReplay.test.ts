@@ -23,4 +23,6 @@ it('branches: extends, follows its own next move, and replaces what came after a
   expect(extendBranch({ ...two, cursor: 0 }, 'e2', 'e4')).toEqual({ ...two, cursor: 1 });
   expect(extendBranch(two, 'e4', 'e5')).toBeNull();
   expect(branchFrame({ ...two, cursor: 0 })).toBe(start.start);
+  const pawn = { start: { fen: '8/P6k/8/8/8/8/8/K7 w - - 0 1' }, moves: [], cursor: 0 };
+  expect(extendBranch(pawn, 'a7', 'a8', 'n')!.moves[0]!.san).toBe('a8=N');
 });

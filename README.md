@@ -95,7 +95,7 @@ the WASM by name). No other Stockfish build is shipped.
   the listed player's mistakes, misses and blunders into puzzles, and their
   first slip in the opening (leaving the book, or losing a mistake's worth in
   the first 12 moves) into a drill. Find the best (or book) move, or show the
-  solution; the line then plays on. Leitner spaced repetition: wrong comes back
+  solution; a move the engine finds as good as the best one counts too, and so does any mate; the line then plays on. Leitner spaced repetition: wrong comes back
   tomorrow, right in 1, 3, 7, then 21 days; sessions of up to 10 due items.
   Kept in this browser's IndexedDB (`revue-train`), with or without an account.
   **Puzzles by kind** sorts them into missed mates, missed crushing blows (the best
@@ -105,7 +105,7 @@ the WASM by name). No other Stockfish build is shipped.
   wrong; the most frequent kind of mistake found in three or more games heads
   "What you keep doing" on the dashboard.
 - **Learn an opening:** under Train, or from the dashboard's Openings table.
-  Pick any of the named openings and a side; each new line is shown move by
+  Pick any of the named openings (or search for a variation, like Najdorf) and a side; each new line is shown move by
   move, then you play it from memory while the app answers. Lines come back on
   the same schedule as the puzzles. The most played lines come first, and lines
   that leave your side clearly worse are left out. Progress is kept in this
@@ -122,8 +122,8 @@ the WASM by name). No other Stockfish build is shipped.
   side ahead, by how many points, in side lines and retries too.
 - **Explore:** drag any legal move to branch a side line with a live
   evaluation. On every board, the king can also castle by being dropped on its
-  rook, or by clicking the king and then the rook. In a review or a retry, a pawn reaching the
-  last rank asks which piece it becomes. **Back to game** (or Esc) returns.
+  rook, or by clicking the king and then the rook. A pawn reaching the last rank asks
+  which piece it becomes. **Back to game** (or Esc) returns.
 - **Keys** (review screen; `?` lists them): ← → step · Home/End first/last ·
   ↑ ↓ previous/next mistake (the side at the bottom, or either side if it made
   none) · k / Shift+K next/previous key moment · Space auto-play on/off (in

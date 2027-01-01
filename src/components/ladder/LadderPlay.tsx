@@ -7,15 +7,15 @@ import { useLadder } from '../../store/ladder';
 import { useReplay, type Frame } from '../../hooks/useReplay';
 import { useMoveFeedback } from '../../hooks/useMoveFeedback';
 import { useAdvanceKey } from '../../hooks/useAdvanceKey';
-import { inCheck, legalDests, playFromTo, turnOf, uciLineToSan } from '../../lib/chessutil';
+import { legalDests, playFromTo, turnOf, uciLineToSan } from '../../lib/chessutil';
 import { loadClock, saveClock } from '../../lib/ladder/local';
 import { COMPLETION_POINTS, MISTAKE_MS, clockText, playerMoves, speedBonus, type Rung } from '../../lib/ladder/score';
 import type { LadderPuzzle } from '../../lib/ladder/types';
-import { Chessboard } from '../Chessboard';
+import { PlayBoard } from '../train/PlayBoard';
 import { LabelIcon, badgeSvg } from '../labels';
 import { RETRY, StepButtons, StepHint } from '../train/StepButtons';
 import { TriedLine, triedLine, triedShapes } from '../train/TriedLine';
-import { FINISHED, PLAY, PLAY_BOARD, PLAY_CARD, PRIMARY, focusQuietly, SECONDARY } from '../train/shared';
+import { FINISHED, PLAY, PLAY_CARD, PRIMARY, focusQuietly, SECONDARY } from '../train/shared';
 import { Pips, Unsaved } from './LadderPage';
 
 /** setup: the opponent's first move. wrong and reply: the board is briefly closed. */
@@ -105,14 +105,13 @@ export function LadderPlay({ puzzle, rungs }: { puzzle: LadderPuzzle; rungs: Run
     setPhase(solved ? 'solved' : 'revealed');
   }
 
-  function onMove(orig: Key, dest: Key) {
+  function onMove(orig: Key, dest: Key, promotion?: string) {
     if (finished) {
-      replay.tryMove(orig, dest);
+      replay.tryMove(orig, dest, promotion);
       return;
     }
     if (phase !== 'solve') return;
     const want = steps[step]!;
-    const promotion = want.uci.startsWith(orig + dest) ? want.uci[4] : undefined;
     const mv = playFromTo(want.fenBefore, orig, dest, promotion);
     if (!mv) return;
     setFen(mv.after);
@@ -172,7 +171,6 @@ export function LadderPlay({ puzzle, rungs }: { puzzle: LadderPuzzle; rungs: Run
     if (branch) return triedShapes(branch, verdict);
     return badge && (!replay.frame || replay.at === replay.last) ? [{ orig: badge.sq, customSvg: { html: badge.svg } }] : [];
   }, [branch, verdict, badge, replay.frame, replay.at, replay.last]);
-  const check = useMemo(() => inCheck(shown), [shown]);
 
   const index = rungs.findIndex((r) => r.puzzles.some((p) => p.id === puzzle.id));
   const rung = rungs[index]!;
@@ -206,22 +204,15 @@ export function LadderPlay({ puzzle, rungs }: { puzzle: LadderPuzzle; rungs: Run
       </div>
 
       <div className={PLAY}>
-        <div className={PLAY_BOARD}>
-          <div className="board-square overflow-hidden rounded-[3px] shadow-[0_6px_30px_rgba(0,0,0,0.45)]">
-            <Chessboard
-              fen={shown}
-              orientation={color}
-              turnColor={turnOf(shown)}
-              lastMove={replay.frame ? replay.frame.lastMove : lastMove}
-              check={check}
-              dests={dests}
-              movableColor={finished ? 'both' : color}
-              shapes={shapes}
-              animate
-              onMove={onMove}
-            />
-          </div>
-        </div>
+        <PlayBoard
+          fen={shown}
+          orientation={color}
+          lastMove={replay.frame ? replay.frame.lastMove : lastMove}
+          dests={dests}
+          movableColor={finished ? 'both' : color}
+          shapes={shapes}
+          onMove={onMove}
+        />
 
         <div className={PLAY_CARD}>
           <div className="flex items-baseline justify-between gap-3">

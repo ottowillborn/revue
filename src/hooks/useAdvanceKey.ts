@@ -18,6 +18,7 @@ export function useAdvanceKey(handler: () => void, active: boolean) {
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
       if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
       if (e.key !== 'Enter' && e.key !== ' ') return;
+      if (document.querySelector('dialog[open], [role="dialog"]')) return;
       // A button tabbed to does its own thing; one clicked with the mouse doesn't hold on to the keys.
       if (tabbed && t?.closest?.('button, a, select')) return;
       e.preventDefault();

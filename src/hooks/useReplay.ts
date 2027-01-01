@@ -29,7 +29,7 @@ export interface Replay {
   /** Steps through the branch while on one, else through the frames. */
   step: (delta: number) => void;
   /** Plays any legal move from the position shown, starting or extending a branch. */
-  tryMove: (orig: Key, dest: Key) => void;
+  tryMove: (orig: Key, dest: Key, promotion?: string) => void;
   /** Puts `cursor` moves of the branch on the board. */
   goBranch: (cursor: number) => void;
   /** Back to the puzzle's own moves, where the branch started. */
@@ -54,8 +54,8 @@ export function branchFrame(b: Branch): Frame {
 }
 
 /** Plays a move on the branch: along it if it is the next one, else replacing what followed. Null if illegal. */
-export function extendBranch(b: Branch, orig: string, dest: string): Branch | null {
-  const mv = playFromTo(branchFrame(b).fen, orig, dest);
+export function extendBranch(b: Branch, orig: string, dest: string, promotion?: string): Branch | null {
+  const mv = playFromTo(branchFrame(b).fen, orig, dest, promotion);
   if (!mv) return null;
   if (b.moves[b.cursor]?.uci === mv.uci) return { ...b, cursor: b.cursor + 1 };
   const moves = [...b.moves.slice(0, b.cursor), mv];
@@ -89,22 +89,22 @@ export function useReplay(frames: readonly Frame[], active: boolean, fen: string
     stop?.();
     setStepped((s) => stepTo(frames, s, fen, delta));
   };
-  const tryMove = (orig: Key, dest: Key) => {
+  const tryMove = (orig: Key, dest: Key, promotion?: string) => {
     if (!active) return;
     if (branch) {
-      const next = extendBranch(branch, orig, dest);
+      const next = extendBranch(branch, orig, dest, promotion);
       if (next) setTried(next);
       return;
     }
     const here = frames[at];
     const onFrame = here && (own !== null || here.fen === fen);
-    const next = onFrame ? frames[at + 1]?.lastMove : undefined;
-    if (next && next[0] === orig && next[1] === dest) {
+    const next = onFrame ? frames[at + 1]?.fen : undefined;
+    if (next && next === playFromTo(here!.fen, orig, dest, promotion)?.after) {
       step(1);
       return;
     }
     stop?.();
-    setTried(extendBranch({ start: onFrame ? here : { fen }, moves: [], cursor: 0 }, orig, dest));
+    setTried(extendBranch({ start: onFrame ? here : { fen }, moves: [], cursor: 0 }, orig, dest, promotion));
   };
   const goBranch = (cursor: number) => setTried((b) => b && clampCursor(b, cursor));
   const leaveBranch = () => setTried(null);

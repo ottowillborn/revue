@@ -5,18 +5,18 @@ import { useTrain } from '../../store/train';
 import { useReplay, type Frame } from '../../hooks/useReplay';
 import { useMoveFeedback } from '../../hooks/useMoveFeedback';
 import { useAdvanceKey } from '../../hooks/useAdvanceKey';
-import { inCheck, legalDests, playFromTo, uciLineToSan } from '../../lib/chessutil';
+import { legalDests, playFromTo, uciLineToSan } from '../../lib/chessutil';
 import { whyWrong } from '../../lib/review/feedback';
 import { isAccepted, isAsGood, mayBeAsGood } from '../../lib/train/extract';
 import { dueItems, dueText } from '../../lib/train/schedule';
 import { THEME_TEXT, themeOf } from '../../lib/train/themes';
 import type { TrainItem, TrainMove } from '../../lib/train/types';
-import { Chessboard } from '../Chessboard';
+import { PlayBoard } from './PlayBoard';
 import { LABEL_META, LabelIcon, badgeSvg } from '../labels';
 import { RETRY, StepButtons, StepHint } from './StepButtons';
 import { NextUp } from './NextUp';
 import { TriedLine, triedLine, triedShapes } from './TriedLine';
-import { CARD, FINISHED, PLAY, PLAY_BOARD, PLAY_CARD, PRIMARY, focusQuietly, SECONDARY, gameLine, moveNo } from './shared';
+import { CARD, FINISHED, PLAY, PLAY_CARD, PRIMARY, focusQuietly, SECONDARY, gameLine, moveNo } from './shared';
 
 /** checking: the engine decides whether a move that isn't the listed one is as good. */
 type Phase = 'intro' | 'solve' | 'checking' | 'wrong' | 'solved' | 'revealed';
@@ -26,7 +26,6 @@ const STEP_MS = 550;
 const CHECK_MS = 8000;
 
 const orient = (item: TrainItem) => (item.side === 'w' ? 'white' : 'black');
-const turnColor = (fen: string) => (fen.split(' ')[1] === 'b' ? 'black' : 'white');
 const lineText = (line: TrainMove[]) => line.map((m) => m.san).join(' ');
 
 function Solve({ item, last, again, onNext, onRetry }: { item: TrainItem; last: boolean; again: boolean; onNext: () => void; onRetry: () => void }) {
@@ -86,15 +85,14 @@ function Solve({ item, last, again, onNext, onRetry }: { item: TrainItem; last: 
 
   const followUp = (from: string, moves: TrainMove[]) => play(from, moves, STEP_MS);
 
-  function onMove(orig: Key, dest: Key) {
+  function onMove(orig: Key, dest: Key, promotion?: string) {
     if (finished) {
-      replay.tryMove(orig, dest);
+      replay.tryMove(orig, dest, promotion);
       return;
     }
     if (phase !== 'solve' && phase !== 'wrong') return;
     clear();
-    const promo = item.accept.find((a) => a.length === 5 && a.startsWith(orig + dest))?.[4] ?? 'q';
-    const mv = playFromTo(item.fen, orig, dest, promo);
+    const mv = playFromTo(item.fen, orig, dest, promotion);
     if (!mv) return;
     setFen(mv.after);
     setLastMove([orig, dest]);
@@ -191,7 +189,6 @@ function Solve({ item, last, again, onNext, onRetry }: { item: TrainItem; last: 
     if (badge && (replay.frame ? replay.at === answerAt : fen !== item.fen)) out.push({ orig: badge.sq, customSvg: { html: badge.svg } });
     return out;
   }, [branch, verdict, arrow, badge, fen, item.fen, replay.frame, replay.at, answerAt]);
-  const check = useMemo(() => inCheck(shown), [shown]);
 
   const prompt =
     phase === 'intro'
@@ -204,22 +201,15 @@ function Solve({ item, last, again, onNext, onRetry }: { item: TrainItem; last: 
 
   return (
     <div className={PLAY}>
-      <div className={PLAY_BOARD}>
-        <div className="board-square overflow-hidden rounded-[3px] shadow-[0_6px_30px_rgba(0,0,0,0.45)]">
-          <Chessboard
-            fen={shown}
-            orientation={orient(item)}
-            turnColor={turnColor(shown)}
-            lastMove={replay.frame ? replay.frame.lastMove : lastMove}
-            check={check}
-            dests={dests}
-            movableColor={finished ? 'both' : orient(item)}
-            shapes={shapes}
-            animate
-            onMove={onMove}
-          />
-        </div>
-      </div>
+      <PlayBoard
+        fen={shown}
+        orientation={orient(item)}
+        lastMove={replay.frame ? replay.frame.lastMove : lastMove}
+        dests={dests}
+        movableColor={finished ? 'both' : orient(item)}
+        shapes={shapes}
+        onMove={onMove}
+      />
 
       <div className={PLAY_CARD}>
         <p className="text-xs text-ink-400">

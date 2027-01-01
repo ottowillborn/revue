@@ -142,7 +142,7 @@ export function LadderPage() {
       {status === 'error' ? (
         <div className={`${CARD} mt-5 max-w-xl`} role="alert">
           <h2 className="text-base font-medium">Couldn’t load your ladder</h2>
-          <p className="mt-1 text-sm text-ink-400">{error}</p>
+          <p className="mt-1 text-sm text-ink-400">{/fetch|network|load failed/i.test(error ?? '') ? 'Your account couldn’t be reached. Check your connection.' : error}</p>
           <button type="button" onClick={() => void load()} className={`${SECONDARY} mt-3`}>
             Try again
           </button>
