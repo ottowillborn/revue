@@ -1,7 +1,21 @@
 import { Chess, type PieceSymbol } from 'chess.js';
-import type { Side } from '../types';
+import type { Ply, Side } from '../types';
 import { uciLineToSan } from '../chessutil';
-import { NAME, VALUE, attacksFrom, attackersOf, material, parseBoard, sqIndex, sqName, type Board } from './board';
+import {
+  NAME,
+  VALUE,
+  attacksFrom,
+  attackersOf,
+  inCheck,
+  legalMoves,
+  material,
+  moveGain,
+  parseBoard,
+  sqIndex,
+  sqName,
+  type Board,
+  type BoardMove,
+} from './board';
 import { bestLegalCaptureGain, seeSquare } from './see';
 
 /**
@@ -37,7 +51,8 @@ export function describeGain(startFen: string, endFen: string, side: Side): stri
   };
   const theirs = lost(opp);
   const mine = lost(side);
-  const net = theirs.reduce((x, t) => x + VALUE[t], 0) - mine.reduce((x, t) => x + VALUE[t], 0);
+  const ahead = (b: Board) => material(b, side) - material(b, opp);
+  const net = ahead(e) - ahead(s);
   // Even trades cancel out (a knight for a bishop counts as even).
   const kind = (t: PieceSymbol) => (t === 'b' ? 'n' : t);
   for (let i = theirs.length - 1; i >= 0; i--) {
@@ -49,6 +64,7 @@ export function describeGain(startFen: string, endFen: string, side: Side): stri
   }
   // Promotions change piece counts in ways the simple names below don't describe.
   const promoted = (Object.keys(VALUE) as PieceSymbol[]).some((t) => t !== 'p' && counts(e, side)[t] > counts(s, side)[t]);
+  if (promoted && theirs.length === 0 && mine.length === 1 && mine[0] === 'p' && net === VALUE.q - VALUE.p) return 'a new queen';
   if (!promoted) {
     if (mine.length === 0 && theirs.length === 1) return ARTICLE[theirs[0]!];
     if (mine.length === 0 && theirs.length === 2 && theirs.every((t) => t === 'p')) return 'two pawns';
@@ -70,31 +86,37 @@ export interface Hanging {
 
 /**
  * A piece of `side` that the opponent (to move in `fen`) can win material
- * against with a legal capture. The piece on `prefer` is checked first;
- * `took` is what that piece captured on its way there. Kings and lone pawns
- * (less than 2 points) are not reported.
+ * against with a legal capture: the one the engine's reply takes, else the one
+ * on `prefer` (the piece that just moved), else the one that costs most.
+ * `took` is what the move captured: a piece left hanging in return for as much
+ * is a trade. Kings and lone pawns (less than 2 points) are not reported.
  */
 export function findHanging(fen: string, side: Side, prefer?: string, took = 0, engineReply?: string): Hanging | null {
   const board = parseBoard(fen);
   const opp = other(side);
-  const chess = new Chess(fen);
-  if (chess.turn() !== opp) return null;
-  const legal = chess.moves({ verbose: true });
-  const order: number[] = [];
-  if (prefer) order.push(sqIndex(prefer));
-  for (let i = 0; i < 64; i++) if (!order.includes(i)) order.push(i);
-  for (const sq of order) {
+  if (fen.split(' ')[1] !== opp) return null;
+  const legal = [...legalMoves(fen, true)];
+  const moved = prefer ? sqIndex(prefer) : -1;
+  const wanted = engineReply ? sqIndex(engineReply.slice(2, 4)) : -1;
+  const loose: { sq: number; see: number }[] = [];
+  for (const sq of new Set(legal.map((m) => m.to))) {
     const p = board[sq];
     if (!p || p.color !== side || p.type === 'k') continue;
-    const already = prefer && sq === sqIndex(prefer) ? took : 0;
-    const gain = seeSquare(board, sq, opp) - already;
-    if (gain < 2) continue;
-    const name = sqName(sq);
-    const caps = legal.filter((m) => m.to === name && m.captured);
-    if (caps.length === 0) continue; // only pinned or illegal captures
-    const viaEngine = engineReply ? caps.find((m) => m.from + m.to + (m.promotion ?? '') === engineReply) : undefined;
-    const cheapest = caps.reduce((a, b) => (VALUE[b.piece] < VALUE[a.piece] ? b : a));
-    return { square: name, type: p.type, capture: (viaEngine ?? cheapest).san, gain, free: gain >= VALUE[p.type] && attackersOf(board, sq, side).length === 0 };
+    const gain = seeSquare(board, sq, opp);
+    if (gain - took >= 2) loose.push({ sq, see: gain });
+  }
+  const rank = (sq: number) => (sq === wanted ? 2 : sq === moved ? 1 : 0);
+  loose.sort((a, b) => rank(b.sq) - rank(a.sq) || b.see - a.see || a.sq - b.sq);
+  for (const { sq, see } of loose) {
+    const p = board[sq]!;
+    const gain = sq === moved ? see - took : see;
+    const caps = legal.filter((m) => m.to === sq);
+    const uci = (m: BoardMove) => sqName(m.from) + sqName(m.to) + (m.promotion ?? '');
+    const value = (m: BoardMove) => VALUE[board[m.from]!.type];
+    const viaEngine = engineReply ? caps.find((m) => uci(m) === engineReply) : undefined;
+    const cheapest = caps.reduce((a, b) => (value(b) < value(a) ? b : a));
+    const capture = uciLineToSan(fen, [uci(viaEngine ?? cheapest)])[0]!.san;
+    return { square: sqName(sq), type: p.type, capture, gain, free: gain >= VALUE[p.type] && attackersOf(board, sq, side).length === 0 };
   }
   return null;
 }
@@ -113,7 +135,8 @@ const DIRS: Record<'b' | 'r', readonly (readonly [number, number])[]> = {
 /**
  * Pins against `side`: an enemy bishop, rook or queen, then one of `side`'s
  * pieces, then the king or a piece worth more than both the pinned piece and
- * the pinner, all on one line.
+ * the pinner, all on one line. A piece that can itself take the pinner (a
+ * bishop facing a queen) is not pinned by it.
  */
 export function findPins(board: Board, side: Side): Pin[] {
   const out: Pin[] = [];
@@ -136,7 +159,7 @@ export function findPins(board: Board, side: Side): Pin[] {
       const y = board[b]!;
       if (x.color !== side || y.color !== side || x.type === 'k') continue;
       const worth = y.type === 'k' || (VALUE[y.type] > VALUE[x.type] && VALUE[y.type] > VALUE[p.type]);
-      if (!worth) continue;
+      if (!worth || (VALUE[x.type] <= VALUE[p.type] && attacksFrom(board, a).includes(from))) continue;
       out.push({
         pinner: { square: sqName(from), type: p.type },
         pinned: { square: sqName(a), type: x.type },
@@ -184,14 +207,15 @@ export function findNewPin(before: string, after: string, side: Side, movedTo: s
 }
 
 export function describePin(pin: PinFact): string {
-  const to = pin.behind.type === 'k' ? 'king' : NAME[pin.behind.type];
-  if (pin.by) return `Walks into a pin: ${pin.by} pins the ${NAME[pin.pinned.type]} on ${pin.pinned.square} to the ${to}.`;
+  const to = NAME[pin.behind.type];
+  if (pin.by) return `Allows a pin: ${pin.by} pins the ${NAME[pin.pinned.type]} on ${pin.pinned.square} to the ${to}.`;
   return `Walks into a pin: the ${NAME[pin.pinner.type]} on ${pin.pinner.square} pins the ${NAME[pin.pinned.type]} on ${pin.pinned.square} to the ${to}.`;
 }
 
 /**
  * `pv` (from `fen`) ends in a back-rank mate: the mated king sits on its own
- * back rank and the mating move is a rook or queen landing on that rank.
+ * back rank behind at least two of its own pawns, and the mating move is a
+ * rook or queen landing on that rank.
  */
 export function isBackRankMate(fen: string, pv: string[]): boolean {
   const line = uciLineToSan(fen, pv);
@@ -205,7 +229,15 @@ export function isBackRankMate(fen: string, pv: string[]): boolean {
   if (!piece || (piece.type !== 'r' && piece.type !== 'q')) return false;
   if (last.uci[3] !== back) return false;
   const king = chess.findPiece({ type: 'k', color: mated })[0];
-  return king?.[1] === back;
+  if (king?.[1] !== back) return false;
+  const k = sqIndex(king);
+  const front = mated === 'w' ? 8 : -8;
+  const board = parseBoard(last.after);
+  const boxed = [-1, 0, 1].filter((d) => {
+    const p = (k % 8) + d >= 0 && (k % 8) + d < 8 ? board[k + front + d] : null;
+    return p?.type === 'p' && p.color === mated;
+  });
+  return boxed.length >= 2;
 }
 
 /** No queens, or each side has at most a rook and a minor piece's worth (8) of pieces besides pawns. */
@@ -234,13 +266,15 @@ export function detectFork(board: Board, to: number): ForkFact | null {
   const p = board[to];
   if (!p) return null;
   const enemy = other(p.color);
-  // A forker that can simply be taken for free is not a real fork.
-  if (p.type !== 'k' && seeSquare(board, to, enemy) >= VALUE[p.type]) return null;
+  // A forker that can be taken at a profit is not a real fork.
+  if (p.type !== 'k' && seeSquare(board, to, enemy) > 0) return null;
   const targets = attacksFrom(board, to)
     .filter((sq) => {
       const t = board[sq];
       if (!t || t.color !== enemy) return false;
       if (t.type === 'k') return true;
+      // A piece of the same kind can just trade itself for the forker.
+      if (t.type === p.type) return false;
       if (VALUE[t.type] > VALUE[p.type]) return true;
       return attackersOf(board, sq, enemy).length === 0 && t.type !== 'p';
     })
@@ -255,9 +289,13 @@ export function boardAfter(fen: string, uci: string): { board: Board; to: number
   return { board: parseBoard(mv.after), to: sqIndex(uci.slice(2, 4)), san: mv.san, fen: mv.after };
 }
 
+/** "the king and rook", "both rooks", "both rooks and the king"; the most valuable first. */
 export const listTargets = (ts: ForkFact['targets']) => {
-  const names = ts.map((t) => NAME[t.type]);
-  return names.length === 2 ? `${names[0]} and ${names[1]}` : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+  const names = [...ts].sort((a, b) => VALUE[b.type] - VALUE[a.type]).map((t) => NAME[t.type]);
+  const twice = names.find((n, i) => names.indexOf(n) !== i);
+  const rest = names.filter((n) => n !== twice);
+  const the = rest.length ? `the ${rest.length < 2 ? rest[0] : `${rest.slice(0, -1).join(', ')} and ${rest.at(-1)}`}` : '';
+  return twice ? `both ${twice}s${the && ` and ${the}`}` : the;
 };
 
 /**
@@ -299,18 +337,68 @@ export function settledAlongLine(fen: string, pv: string[], side: Side, maxPlies
   return { ...r, shown: r.delta, delta: r.delta + (r.end.split(' ')[1] === side ? pending : -pending) };
 }
 
+export type Winnings = { what: string; way: 'wins' | 'wins back' | 'recaptures' | 'promotes' };
+
 /**
- * Whether the opponent can really cash in on `capture` (SAN, legal in `fen`):
- * the mover's best answer must not be mate, nor win back so much that less
- * than two points are left. Catches captures that a pin or an open line refutes.
+ * What `side` (to move in `fen`) really wins with the engine line `pv`: shown
+ * on the line itself, and still won once any recapture is counted. `base` is
+ * the position before the captures that led here: taking back what the
+ * opponent just took is not winning it.
  */
-export function captureHolds(fen: string, capture: string): boolean {
+export function winnings(fen: string, pv: string[], side: Side, base = fen): Winnings | null {
+  const first = pv[0];
+  const gain = settledAlongLine(fen, pv, side, 6);
+  const won = Math.min(gain.delta, gain.shown);
+  if (!first || won < 1) return null;
+  if (first[4]) return { what: 'the pawn', way: 'promotes' };
+  const ahead = (f: string) => {
+    const b = parseBoard(f);
+    return material(b, side) - material(b, other(side));
+  };
+  const what = describeGain(fen, gain.end, side);
+  if (base === fen) return { what, way: 'wins' };
+  const net = won + ahead(fen) - ahead(base);
+  const target = parseBoard(fen)[sqIndex(first.slice(2, 4))];
+  const back = changedOn(base, fen, first.slice(2, 4));
+  if (net >= 1) return { what: back ? describeGain(base, gain.end, side) : what, way: 'wins' };
+  if (back && target) return { what: `the ${NAME[target.type]}`, way: 'recaptures' };
+  return { what, way: 'wins back' };
+}
+
+/** The exchange from `base` to `fen` ended on `square`. */
+function changedOn(base: string, fen: string, square: string): boolean {
+  const i = sqIndex(square);
+  const a = parseBoard(base)[i];
+  const b = parseBoard(fen)[i];
+  return !!b && (a?.type !== b.type || a.color !== b.color);
+}
+
+/** The position before the run of captures, all on one square, that leads up to ply `i`; that ply's own position if there is none. */
+export function exchangeStart(plies: readonly Ply[], i: number): string {
+  let j = i;
+  while (j > 0 && plies[j - 1]!.captured && (j === i || plies[j - 1]!.to === plies[j]!.to)) j--;
+  return plies[j]!.before;
+}
+
+/**
+ * What the opponent nets with `capture` (SAN, legal in `fen`) once the mover
+ * has taken back what it can, there or elsewhere. Nothing if the answer is mate.
+ */
+export function captureNet(fen: string, capture: string): number {
   const chess = new Chess(fen);
   const mv = chess.move(capture);
-  const won = (mv.captured ? VALUE[mv.captured] : 0) + (mv.promotion ? VALUE[mv.promotion] - VALUE.p : 0);
-  if (chess.moves().some((m) => m.endsWith('#'))) return false;
-  return won - bestLegalCaptureGain(mv.after) >= 2;
+  for (const m of legalMoves(mv.after)) if (inCheck(m.after, mv.color) && isMate(mv.after, m)) return 0;
+  return moveGain(mv) - bestLegalCaptureGain(mv.after);
 }
+
+/** Whether `move`, which gives check in `fen`, is mate. */
+function isMate(fen: string, move: BoardMove): boolean {
+  const line = uciLineToSan(fen, [sqName(move.from) + sqName(move.to) + (move.promotion ?? '')]);
+  return line[0]!.san.endsWith('#');
+}
+
+/** Whether the opponent can really cash in on `capture`. Catches captures that a pin or an open line refutes. */
+export const captureHolds = (fen: string, capture: string): boolean => captureNet(fen, capture) >= 2;
 
 export interface AttackFact {
   by: { square: string; type: PieceSymbol };
@@ -353,7 +441,7 @@ export function givesUpCastling(before: string, after: string, side: Side, piece
 /** The piece of `side` (to move in `fen`) that is already hanging there, if any. */
 export function alreadyHanging(fen: string, side: Side): Hanging | null {
   const parts = fen.split(' ');
-  if (parts[1] !== side || new Chess(fen).inCheck()) return null;
+  if (parts[1] !== side || inCheck(parseBoard(fen), side)) return null;
   parts[1] = other(side);
   parts[3] = '-';
   const flipped = parts.join(' ');

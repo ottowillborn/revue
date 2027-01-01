@@ -3,8 +3,8 @@ import { LABEL_CONFIG as C, type Label } from './config';
 export interface ClassifyInput {
   /** The position after the move is in the opening book (and every earlier move was book). */
   inBook: boolean;
-  /** Legal moves in the position before the move. */
-  legalMoves: number;
+  /** There was no other legal move. */
+  onlyMove: boolean;
   /** The engine's first choice was played. */
   playedBest: boolean;
   /** Expected points lost, mover POV (0 if playedBest). */
@@ -26,7 +26,7 @@ export interface ClassifyInput {
 /** Labels in priority order: book, forced, brilliant, great, best, miss, then by loss. */
 export function classify(i: ClassifyInput): Label {
   if (i.inBook) return 'book';
-  if (i.legalMoves === 1) return 'forced';
+  if (i.onlyMove) return 'forced';
   const opp = i.opponentLoss ?? 0;
   if (
     i.loss < C.brilliantMaxLoss &&

@@ -64,7 +64,8 @@ the WASM by name). No other Stockfish build is shipped.
 - **Import:** paste, drop a `.pgn`, open a file, or load the sample game
   (Morphy's Opera game). Clock comments (`[%clk]`), variations, NAGs, custom
   start positions (`[FEN]`) and multi-game files (pick one) are supported.
-  Bad input gets an error naming the problem, e.g. the first illegal move.
+  Bad input gets an error naming the problem, e.g. the first illegal move, or
+  that the game is a variant.
 - **Review:** the board is usable immediately; the graph and labels fill in as
   positions finish. The eval bar, badges on the destination square, best-move
   arrow, graph (hover to preview, click to jump), labelled move list, **Debrief**
@@ -274,7 +275,7 @@ src/
   Book → Forced → Brilliant → Great → Best → Excellent (<2) / Good (<6) /
   Miss / Inaccuracy (<7.4) / Mistake (<15) / Blunder. A Brilliant move needs
   loss < 2, a piece sacrifice (SEE says the opponent can win ≥ 1 point by
-  taking a piece, net of what the move captured), win% after ≥ 50, and a
+  taking a piece, net of what the move captured and can capture in return), win% after ≥ 50, and a
   second-best line below 80 points. A Great move is the engine's first choice
   that either punishes an opponent move that lost ≥ 20 points, or has the
   second-best ≥ 13 points worse and is not a simple recapture. A Miss is a
@@ -288,7 +289,8 @@ src/
 - **Explanations** come from templates that state only facts checked in code:
   missed mate, allowed mate, hanging piece (SEE), material lost along the engine
   line (measured at a quiet point, and still lost after any recapture), fork and
-  so on (`src/lib/review/explain.ts`). What the better move does comes from
+  so on (`src/lib/review/explain.ts`). Taking back what was just taken is never
+  called winning it. What the better move does comes from
   `purpose.ts`; takeaways and the kinds counted across games from `causes.ts`.
 - **Board.** chessground is created once and updated with `api.set()`.
   Auto-repeated keys disable piece animation, so holding an arrow key never
