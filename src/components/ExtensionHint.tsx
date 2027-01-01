@@ -49,6 +49,9 @@ export function ExtensionSteps() {
   );
 }
 
+/** Only the icon shows in a narrow window. */
+const LABEL = 'max-[900px]:sr-only';
+
 /** How to install the browser extension, where it can be and isn't yet; or how to update an old one, which doesn't update by itself. A plain label once it is up to date. */
 export function ExtensionHint() {
   const { installed, outdated } = useExtension();
@@ -71,31 +74,33 @@ export function ExtensionHint() {
 
   if (installed && !outdated) {
     return (
-      <span className="flex items-center gap-1 whitespace-nowrap text-xs text-ink-400">
+      <span title="Extension installed" className="relative top-px ml-3 flex items-center gap-1 whitespace-nowrap text-xs text-ink-400">
         <Icon name="puzzle" className="h-3.5 w-3.5 text-emerald-300" />
-        Extension installed
+        <span className={LABEL}>Extension installed</span>
       </span>
     );
   }
   if (!installed && !canUseExtension()) return null;
+  const label = outdated ? 'Extension update available' : 'Get the extension';
   return (
-    <span ref={root} className="relative">
+    <span ref={root} className="relative top-px ml-1.5">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-controls="extension-hint"
+        title={label}
         className={`-my-1 flex items-center gap-1 rounded-md px-1.5 py-1 text-xs hover:bg-ink-800 ${outdated ? 'text-ember' : 'text-ink-400 hover:text-ink-100'}`}
       >
         <Icon name="puzzle" className="h-3.5 w-3.5" />
-        {outdated ? 'Extension update available' : 'Get the extension'}
+        <span className={LABEL}>{label}</span>
       </button>
       {open && (
         <div
           id="extension-hint"
           role="dialog"
           aria-label={outdated ? 'Update the browser extension' : 'Install the browser extension'}
-          className="enter absolute right-0 top-full z-30 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-ink-700 bg-ink-900 p-4 text-sm text-ink-300 shadow-2xl"
+          className="enter absolute left-0 top-full whitespace-normal z-30 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-ink-700 bg-ink-900 p-4 text-sm text-ink-300 shadow-2xl"
         >
           <p className={STRONG}>{outdated ? 'A new version of the extension is out' : 'Review straight from Chess.com'}</p>
           <p className="mt-1 text-xs text-ink-400">

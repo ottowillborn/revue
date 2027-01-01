@@ -137,7 +137,7 @@ function GetExtension() {
       <div className="mt-2">
         <ExtensionSteps />
       </div>
-      {!outdated && <p className="mt-2 text-xs text-ink-400">For later: “Get the extension” above your games has the same steps.</p>}
+      {!outdated && <p className="mt-2 text-xs text-ink-400">For later: “Get the extension” at the top of the page has the same steps.</p>}
     </details>
   );
 }

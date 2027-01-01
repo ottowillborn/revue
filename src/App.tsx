@@ -8,6 +8,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { Settings } from './components/Settings';
 import { OfflineBadge } from './components/OfflineBadge';
 import { Eye, Loading } from './components/Eye';
+import { ExtensionHint } from './components/ExtensionHint';
 import { Icon } from './components/icons';
 import { AccountMenu } from './components/Account';
 import { Dashboard } from './components/Dashboard';
@@ -115,7 +116,8 @@ export default function App() {
               <span className={`hidden font-semibold tracking-tight ${status === 'signedIn' ? 'sm:inline' : 'min-[380px]:inline'}`}>ReVue</span>
             </button>
             {/* In the sticky header, so it's visible without covering content. Phones under 360px have no room for it. */}
-            <span className="ml-1 hidden shrink-0 min-[360px]:inline font-mono text-[11px] text-ink-400 tabular sm:ml-1.5">v{__APP_VERSION__}</span>
+            <span className="relative top-px ml-0.5 hidden shrink-0 text-xs text-ink-400 tabular-nums min-[360px]:inline">v{__APP_VERSION__}</span>
+            <ExtensionHint />
           </div>
           <div className="flex items-center sm:gap-1">
             <OfflineBadge />

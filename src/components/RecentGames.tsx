@@ -14,7 +14,6 @@ import { gameKey } from '../lib/flags';
 import { endingOf } from '../lib/ending';
 import { isNewGame } from '../lib/newGames';
 import { filterGames } from '../lib/gameFilter';
-import { ExtensionHint } from './ExtensionHint';
 import { GameFilters, GameSortMenu } from './GameFilters';
 
 const OUTCOME_STYLE = {
@@ -277,7 +276,6 @@ export function RecentList({ title, own = false, note = true, timeClasses = [] }
               <span className="text-xs text-ink-400 tabular">
                 {analyzed < analyzable ? `analyzed ${analyzed}/${analyzable}` : `accuracy: ${own ? 'you' : listedFor} · opponent`}
               </span>
-              <ExtensionHint />
               {refreshButton}
             </span>
           </div>
