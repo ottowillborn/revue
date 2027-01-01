@@ -1,9 +1,8 @@
+import { useEffect, useRef } from 'react';
 import { MotionConfig } from 'motion/react';
 import { useGame } from './store/game';
 import './store/analysis';
 import './store/review';
-import { ImportView } from './components/ImportView';
-import { ReviewScreen } from './components/ReviewScreen';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Settings } from './components/Settings';
 import { OfflineBadge } from './components/OfflineBadge';
@@ -11,16 +10,57 @@ import { Eye, Loading } from './components/Eye';
 import { ExtensionHint } from './components/ExtensionHint';
 import { Icon } from './components/icons';
 import { AccountMenu } from './components/Account';
-import { Dashboard } from './components/Dashboard';
 import { Landing } from './components/Landing';
+import { lazyPage } from './components/lazyPage';
+import { TutorialDialog } from './components/tutorial/Tutorial';
+import { PRIMARY } from './components/train/shared';
+import { storedUser } from './lib/supabase';
+import { pageTitle } from './lib/pageTitle';
+import type { Route } from './store/nav';
 import { useReviewNow } from './store/reviewNow';
 import { useAccount, type View } from './store/account';
 import { useTrain } from './store/train';
 import { useLadder } from './store/ladder';
 import { useDue } from './hooks/useDue';
 import { useLearn } from './store/learn';
-import { TrainPage } from './components/train/TrainPage';
-import { LadderPage } from './components/ladder/LadderPage';
+
+const ReviewScreen = lazyPage(() => import('./components/ReviewScreen').then((m) => m.ReviewScreen));
+const Dashboard = lazyPage(() => import('./components/Dashboard').then((m) => m.Dashboard));
+const ImportView = lazyPage(() => import('./components/ImportView').then((m) => m.ImportView));
+const TrainPage = lazyPage(() => import('./components/train/TrainPage').then((m) => m.TrainPage));
+const LadderPage = lazyPage(() => import('./components/ladder/LadderPage').then((m) => m.LadderPage));
+
+const ignore = () => {}; // Shown, or tried again, when the page is opened.
+
+/** Starts loading the page a visit will most likely show, before the account is known. */
+export function preloadFirstPage() {
+  const route = (history.state as { route?: Route } | null)?.route;
+  if (route?.game) void ReviewScreen.preload().catch(ignore);
+  else if (route?.view === 'train') void TrainPage.preload().catch(ignore);
+  else if (route?.view === 'ladder') void LadderPage.preload().catch(ignore);
+  else if (route?.view === 'analyze' || !useAccount.getState().enabled) void ImportView.preload().catch(ignore);
+  else if (storedUser()) void Dashboard.preload().catch(ignore);
+}
+
+/** The other pages, once there is nothing better to do: they then open at once, also after a new release has replaced them. */
+export async function preloadPages() {
+  for (const page of [Dashboard, ImportView, ReviewScreen, TrainPage, LadderPage, TutorialDialog]) {
+    await new Promise<void>((r) => ('requestIdleCallback' in window ? requestIdleCallback(() => r(), { timeout: 3000 }) : setTimeout(r, 200)));
+    await page.preload().catch(ignore);
+  }
+}
+
+/** The account's linked player isn't known and couldn't be looked up. */
+function AccountError({ error }: { error: string }) {
+  return (
+    <div role="alert" className="mx-auto max-w-lg px-4 py-16 text-center">
+      <p className="text-sm text-ink-300">{error}</p>
+      <button type="button" onClick={() => void useAccount.getState().loadProfile()} className={`${PRIMARY} mt-4`}>
+        Try again
+      </button>
+    </div>
+  );
+}
 
 /** Header link: icon and label, or just the icon on phones and narrow windows. */
 function NavLink({ to, label, icon, due = 0 }: { to: View; label: string; icon: string; due?: number }) {
@@ -67,7 +107,20 @@ export default function App() {
   const setView = useAccount((s) => s.setView);
   const accounts = useAccount((s) => s.enabled);
   const status = useAccount((s) => s.status);
+  const unread = useAccount((s) => (s.status === 'signedIn' && !s.profileLoaded ? s.error : null));
+  const opening = useLearn((s) => (view === 'train' ? (s.opening?.name ?? null) : null));
   const reviewNow = useReviewNow();
+  const main = useRef<HTMLElement>(null);
+  const rendered = useRef(false);
+  const title = pageTitle({ view, game, opening });
+  const shown = `${view}|${game?.key ?? ''}|${opening ?? ''}`;
+  useEffect(() => void (document.title = title), [title]);
+  useEffect(() => {
+    const first = !rendered.current;
+    rendered.current = true;
+    // What was clicked is gone with its page: the keyboard goes on from the new one.
+    if (!first && document.activeElement === document.body) main.current?.focus({ preventScroll: true });
+  }, [shown]);
   const goHome = () => setView('home');
   // Back leaves the open game, or the opening being learned, for the page it was opened from.
   const back = () => {
@@ -91,6 +144,8 @@ export default function App() {
     <Loading className="mt-16" />
   ) : status === 'signedOut' ? (
     <Landing />
+  ) : unread ? (
+    <AccountError error={unread} />
   ) : (
     <Dashboard />
   );
@@ -128,8 +183,8 @@ export default function App() {
             <Settings />
           </div>
         </header>
-        <main className="flex-1">
-          <ErrorBoundary onReset={goHome}>
+        <main ref={main} tabIndex={-1} className="flex-1 outline-none">
+          <ErrorBoundary onReset={goHome} page={shown}>
             {game ? (
               <ReviewScreen key={game.key} />
             ) : reviewNow.status === 'opening' ? (

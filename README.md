@@ -294,10 +294,18 @@ src/
   Auto-repeated keys disable piece animation, so holding an arrow key never
   queues animations.
 - **Offline.** At build time a small Vite plugin writes `dist/sw.js`, which
-  precaches every emitted file, including the engine and the opening book.
+  precaches every emitted file, including the engine and the opening book; the
+  **Extra sounds** are kept once they have been fetched. An update only downloads
+  the files that changed, and the version before is kept for tabs still on it.
   `public/manifest.webmanifest` (id, scope, 192/512 icons plus maskable
   variants) makes it installable; `public/icon-maskable.svg` is the source of
   the maskable PNGs (the eye inside the 80% safe zone).
+- **Loading.** Each page's code is its own chunk (`src/components/lazyPage.tsx`), loaded
+  when first shown or once the first page is idle. If a chunk is gone after a release,
+  the tab reloads once, on the same page. `vite.config.ts` leaves out the parts of
+  supabase-js the app doesn't use (`src/lib/supabaseUnused.ts`).
+- **Headers.** `vercel.json` sets a Content-Security-Policy that allows only this site,
+  api.chess.com and `*.supabase.co`. A new host, or a Supabase custom domain, has to be added there.
 - **Board themes** are two CSS custom properties per theme on
   `[data-board-theme]` (`src/index.css`, mirrored in `src/lib/boardTheme.ts`)
   painted as a conic-gradient checker, so no images are loaded.

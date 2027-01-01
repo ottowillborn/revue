@@ -14,6 +14,8 @@
 }
 /* Short screens (phone landscape): tighter chrome around the board. */
 @custom-variant short (@media (max-height: 500px));
+/* Room for a dialog that keeps its height from step to step. */
+@custom-variant tall (@media (min-width: 640px) and (min-height: 501px));
 
 @theme {
   --color-ink-950: #0b0d10;
@@ -163,6 +165,10 @@ button.w-full:active:enabled {
 /* For pages with a board: chessground measures itself on mount, so it must not move. */
 .enter-fade {
   animation: fade-in 160ms ease-out backwards;
+}
+/* Only when the wait is long enough to notice. */
+.late {
+  animation-delay: 250ms;
 }
 @keyframes rise-in {
   from {
