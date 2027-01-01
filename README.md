@@ -184,7 +184,8 @@ older than the `version` in `extension/manifest.json`, so raise that with every 
 When a game on chess.com ends, a prompt with the blinking eye offers **Flag for
 ReVue**, with Undo. The flag waits in the extension's storage until ReVue is open in
 the same browser (production, or `http://localhost`), which then saves it and lists
-the game as flagged. Nothing is sent anywhere else.
+the game as flagged. Nothing is sent anywhere else. If you reload the game's page before
+answering, the prompt comes back for up to 10 minutes after the game ended.
 
 **Review now** opens the game in a new ReVue tab straight away. The extension reads it
 from the address Chess.com's own game page uses (`/callback/live/game/<id>`), which is

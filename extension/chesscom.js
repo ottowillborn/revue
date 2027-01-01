@@ -6,7 +6,7 @@
  * is open in this browser; see revue.js.
  */
 (() => {
-  const { gameKey, createWatcher } = globalThis.ReVueFlag;
+  const { gameKey, createWatcher, askAgain } = globalThis.ReVueFlag;
   // Chess.com has renamed the parts of this dialog before, but kept this prefix.
   const GAME_OVER = '[class*="game-over-modal"], [data-cy*="game-over-modal"]';
   const REVUE = 'https://revue-kappa.vercel.app/';
@@ -79,7 +79,8 @@
 
   /** Games already flagged or dismissed aren't asked about again after a reload. */
   async function answered(key) {
-    const { answered: list = [] } = await chrome.storage.local.get('answered');
+    const { answered: list = [], pending } = await chrome.storage.local.get(['answered', 'pending']);
+    if (pending?.key === key) await chrome.storage.local.remove('pending');
     if (!list.includes(key)) await chrome.storage.local.set({ answered: [key, ...list].slice(0, ANSWERED_KEPT) });
   }
 
@@ -199,8 +200,19 @@
     chrome.storage.local
       .get('answered')
       .then(({ answered: list = [] }) => {
-        if (!list.includes(key)) ask(key);
+        if (list.includes(key) || shown?.key === key) return;
+        ask(key);
+        return chrome.storage.local.set({ pending: { key, at: Date.now() } });
       })
       .catch(() => {});
   }, LOOK_EVERY_MS);
+
+  // Reloaded before answering. Chess.com may not show its dialog again, so this doesn't wait for it.
+  chrome.storage.local
+    .get('pending')
+    .then(({ pending }) => {
+      const key = askAgain(pending, { path: location.pathname, now: Date.now() });
+      if (key && !shown) ask(key);
+    })
+    .catch(() => {});
 })();

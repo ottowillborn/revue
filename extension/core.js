@@ -7,6 +7,9 @@ globalThis.ReVueFlag = (() => {
   /** A game opened when it was already over shows its result within this long; a live one takes longer. */
   const ALREADY_OVER_MS = 3000;
 
+  /** A prompt left unanswered comes back when the game's page is loaded again within this long. */
+  const ASK_AGAIN_MS = 10 * 60_000;
+
   /** "live/123" or "daily/123" from a Chess.com game (or its analysis) link. The same as gameKey in src/lib/flags.ts. */
   function gameKey(url) {
     const m = /\/game\/(?:(live|daily)\/)?(\d+)/.exec(url ?? '');
@@ -37,5 +40,10 @@ globalThis.ReVueFlag = (() => {
     };
   }
 
-  return { ALREADY_OVER_MS, gameKey, createWatcher };
+  /** On page load: the game to ask about again. `pending`: the last one asked about and not answered, { key, at }. */
+  function askAgain(pending, { path, now }) {
+    return pending && pending.key === gameKey(path) && now - pending.at < ASK_AGAIN_MS ? pending.key : null;
+  }
+
+  return { ALREADY_OVER_MS, ASK_AGAIN_MS, gameKey, createWatcher, askAgain };
 })();

@@ -9,7 +9,7 @@ interface Look {
   links: string[];
   now: number;
 }
-const core = (globalThis as unknown as { ReVueFlag: { gameKey: typeof gameKey; createWatcher: () => (l: Look) => string | null } }).ReVueFlag;
+const core = (globalThis as unknown as { ReVueFlag: { gameKey: typeof gameKey; createWatcher: () => (l: Look) => string | null; askAgain: (pending: { key: string; at: number } | undefined, l: { path: string; now: number }) => string | null } }).ReVueFlag;
 
 /** Runs through [path, over, seconds, links?] looks and lists what was asked. */
 const run = (...looks: [path: string, over: boolean, at: number, links?: string[]][]) => {
@@ -44,6 +44,16 @@ describe('extension: when to ask', () => {
   it('asks when the address names the game only once it is over, or never does', () => {
     expect(run(['/play/online', false, 0], ['/game/1', true, 60])).toEqual(['live/1']);
     expect(run(['/play/online', false, 0], ['/play/online', true, 60, ['https://www.chess.com/analysis/game/live/7']])).toEqual(['live/7']);
+  });
+
+  it('asks again when the page is reloaded soon after, before an answer', () => {
+    const pending = { key: 'live/1', at: 0 };
+    const again = (path: string, minutes: number, p: typeof pending | undefined = pending) => core.askAgain(p, { path, now: minutes * 60_000 });
+    expect(again('/game/1', 2)).toBe('live/1');
+    expect(again('/game/1', 11)).toBeNull();
+    expect(again('/game/2', 2)).toBeNull();
+    expect(again('/play/online', 2)).toBeNull();
+    expect(core.askAgain(undefined, { path: '/play/online', now: 0 })).toBeNull();
   });
 
   it('stays quiet for games without an address, such as bots', () => {
