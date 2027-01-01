@@ -1,6 +1,10 @@
+import { create } from 'zustand';
 import { isFlagChange } from '../lib/flags';
 import { receiveFlags, useFlags } from './flags';
 import { useRecent } from './recent';
+
+/** Whether the extension is in this browser: it says so on every page load. */
+export const useExtension = create<{ installed: boolean }>(() => ({ installed: false }));
 
 /**
  * Takes in the games flagged on Chess.com with the browser extension, whose
@@ -10,7 +14,9 @@ import { useRecent } from './recent';
 export function startFlagBridge() {
   const post = (data: unknown) => window.postMessage(data, location.origin);
   window.addEventListener('message', (e: MessageEvent<{ type?: unknown; flags?: unknown } | null>) => {
-    if (e.source !== window || e.origin !== location.origin || e.data?.type !== 'revue:flags' || !Array.isArray(e.data.flags)) return;
+    if (e.source !== window || e.origin !== location.origin) return;
+    if (e.data?.type === 'revue:extension') useExtension.setState({ installed: true });
+    if (e.data?.type !== 'revue:flags' || !Array.isArray(e.data.flags)) return;
     const changes = e.data.flags.filter(isFlagChange);
     if (!changes.length) return;
     const { entries, refresh } = useRecent.getState();

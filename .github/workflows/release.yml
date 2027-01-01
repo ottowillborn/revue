@@ -46,10 +46,13 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - name: Push commit and tag
         run: git push --atomic origin HEAD:main "${{ steps.bump.outputs.tag }}"
+      - name: Pack the browser extension
+        # The app links to this name (src/components/ExtensionHint.tsx).
+        run: git archive --format=zip --prefix=revue-extension/ -o revue-extension.zip HEAD:extension
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${{ steps.bump.outputs.tag }}" --title "ReVue ${{ steps.bump.outputs.tag }}" --generate-notes --verify-tag
+        run: gh release create "${{ steps.bump.outputs.tag }}" revue-extension.zip --title "ReVue ${{ steps.bump.outputs.tag }}" --generate-notes --verify-tag
 
   deploy:
     name: Deploy to Vercel (production)

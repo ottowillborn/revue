@@ -15,6 +15,7 @@ const PATHS: Record<string, string> = {
   refresh: 'M20 11a8 8 0 00-14.6-4.5M4 4v3h3M4 13a8 8 0 0014.6 4.5M20 20v-3h-3',
   user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 20c1.5-3.5 4.4-5 8-5s6.5 1.5 8 5',
   search: 'M11 18a7 7 0 100-14 7 7 0 000 14zM20 20l-4-4',
+  puzzle: 'M9 6V5a2 2 0 014 0v1h4v4h1a2 2 0 010 4h-1v5h-5v-1a2 2 0 00-4 0v1H5v-5h1a2 2 0 000-4H5V6z',
   flag: 'M6 21V4M6 4h12l-3 4.5 3 4.5H6',
   filter: 'M4 6h16M7 12h10M10 18h4',
   ladder: 'M8 3v18M16 3v18M8 7h8M8 12h8M8 17h8',

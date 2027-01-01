@@ -169,9 +169,16 @@ the WASM by name). No other Stockfish build is shipped.
 `extension/` is a Manifest V3 extension for Chrome, Edge, Brave and other Chromium
 browsers on a computer. It has no build step:
 
-1. Open `chrome://extensions` and turn on **Developer mode**.
-2. **Load unpacked** → choose the `extension` folder.
-3. Reload any open Chess.com and ReVue tabs.
+1. Get the folder: this repo's `extension`, or unzip
+   [revue-extension.zip](https://github.com/ottowillborn/revue/releases/latest/download/revue-extension.zip),
+   which the Release workflow attaches to every release.
+2. Open `chrome://extensions` and turn on **Developer mode**.
+3. **Load unpacked** → choose the folder.
+4. Reload any open Chess.com and ReVue tabs.
+
+Above the games list, **Get the extension** gives the same steps until it is installed.
+Loaded this way it doesn't update by itself: replace the folder and reload it in
+`chrome://extensions`. Raise `version` in `extension/manifest.json` with every change to it.
 
 When a game on chess.com ends, a prompt with the blinking eye offers **Flag for
 ReVue**, with Undo. The flag waits in the extension's storage until ReVue is open in
