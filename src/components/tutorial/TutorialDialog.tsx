@@ -232,7 +232,7 @@ export function TutorialDialog({ user }: { user: string }) {
       ref={dialog}
       aria-labelledby="tutorial-title"
       onClose={() => close(user)}
-      className="m-auto w-[min(44rem,calc(100vw-1.5rem))] max-w-none rounded-xl border border-ink-700 bg-ink-900 p-0 text-ink-100 shadow-2xl backdrop:bg-ink-950/70"
+      className="m-auto max-h-none w-[min(44rem,calc(100vw-1.5rem))] max-w-none rounded-xl border border-ink-700 bg-ink-900 p-0 text-ink-100 shadow-2xl backdrop:bg-ink-950/70"
     >
       <div className="flex max-h-[calc(100dvh-1.5rem)] flex-col">
         <div className="flex items-center justify-between gap-2 px-4 pt-3">
