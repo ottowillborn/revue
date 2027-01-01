@@ -80,6 +80,8 @@ export default defineConfig({
   // its public URL, so Vite never processes it.
   resolve: { alias: UNUSED_SUPABASE },
   build: {
+    // Short clips would become data: URLs, which the Content-Security-Policy doesn't let the app fetch.
+    assetsInlineLimit: (file) => (ON_DEMAND.test(file) ? false : undefined),
     rolldownOptions: {
       output: {
         // Apart from the app's code, so a release doesn't make everyone fetch them again.
