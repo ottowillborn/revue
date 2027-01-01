@@ -26,6 +26,8 @@ export interface ChessboardProps {
   highlights?: Map<Key, string>;
   /** No move sounds, e.g. while previewing positions. */
   silent?: boolean;
+  /** Changing this puts the pieces back to `fen`, e.g. after a move that was taken back. */
+  sync?: number;
 }
 
 const ANIM_MS = 180;
@@ -78,6 +80,7 @@ export function Chessboard(props: ChessboardProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const applied = useRef(props.fen);
   const shown = useRef({ fen: props.fen, silent: props.silent });
   useEffect(() => {
     const before = shown.current;
@@ -103,6 +106,14 @@ export function Chessboard(props: ChessboardProps) {
         : { color: undefined, dests: new Map() },
       highlight: { custom: props.highlights ?? new Map() },
     };
+    if (applied.current !== props.fen) {
+      // A square picked in another position means nothing here.
+      cg.state.selected = undefined;
+      applied.current = props.fen;
+    } else {
+      // Same position: keep the arrows the user drew.
+      config.drawable = { shapes: cg.state.drawable.shapes };
+    }
     // Interrupt any running animation so a burst of updates never queues.
     if (!props.animate) cg.state.animation.current = undefined;
     cg.set(config);
@@ -118,6 +129,7 @@ export function Chessboard(props: ChessboardProps) {
     props.shapes,
     props.animate,
     props.highlights,
+    props.sync,
   ]);
 
   return <div ref={el} className="cg-wrap" />;

@@ -7,8 +7,9 @@ import { useReview } from '../store/review';
 import { useAnalysis } from '../store/analysis';
 import { currentPly, useRetry } from '../store/retry';
 import { legalDests } from '../lib/chessutil';
+import { fenAt } from '../lib/types';
 import { formatScore } from '../engine/score';
-import { explainAt } from '../lib/review/explain';
+import { explained } from '../store/explained';
 import { BoardArea } from './BoardArea';
 import { HardTag, LABEL_META, LabelIcon, badgeSvg } from './labels';
 import { Loading } from './Eye';
@@ -20,6 +21,7 @@ const sq = (u: string) => [u.slice(0, 2) as Key, u.slice(2, 4) as Key] as const;
 /** The board in retry mode: the position before the mistake, playable by the reviewed side. */
 export function RetryBoard() {
   const game = useGame((s) => s.game)!;
+  const index = useGame((s) => s.index);
   const evals = useAnalysis((s) => s.evals);
   const review = useReview((s) => s.review);
   const r = useRetry();
@@ -29,7 +31,8 @@ export function RetryBoard() {
 
   const canMove = r.status === 'thinking' || r.status === 'wrong';
   const showAttempt = r.attempt && (r.status === 'checking' || r.status === 'correct' || r.status === 'revealed');
-  const fen = ply ? (showAttempt ? r.attempt!.after : ply.before) : game.startFen;
+  // Nothing (left) to retry: the board stays where it was.
+  const fen = ply ? (showAttempt ? r.attempt!.after : ply.before) : fenAt(game, index);
   const dests = useMemo(() => (ply && canMove ? legalDests(ply.before) : undefined), [ply, canMove]);
 
   const shapes = useMemo<DrawShape[]>(() => {
@@ -38,9 +41,9 @@ export function RetryBoard() {
     const [o, d] = sq(r.attempt.uci);
     if (r.status === 'wrong') out.push({ orig: o, dest: d, brush: 'red' });
     if (r.status === 'revealed') out.push({ orig: o, dest: d, brush: 'pmBest' });
-    if (r.status === 'correct') out.push({ orig: d, customSvg: { html: badgeSvg(r.attempt.loss === 0 ? 'best' : 'excellent') } });
+    if (r.status === 'correct') out.push({ orig: d, customSvg: { html: badgeSvg(r.attempt.uci === move?.best?.uci ? 'best' : 'excellent') } });
     return out;
-  }, [r.attempt, r.status]);
+  }, [r.attempt, r.status, move?.best?.uci]);
 
   const highlights = useMemo(() => {
     const m = new Map<Key, string>();
@@ -48,7 +51,8 @@ export function RetryBoard() {
     return m;
   }, [r.hint, move?.best, canMove]);
 
-  const prev = plyNo && plyNo > 1 ? game.plies[plyNo - 2] : undefined;
+  const at = plyNo ? plyNo - 1 : index;
+  const prev = at > 0 ? game.plies[at - 1] : undefined;
   const lastMove: [string, string] | undefined = showAttempt
     ? [r.attempt!.from, r.attempt!.to]
     : prev
@@ -63,9 +67,10 @@ export function RetryBoard() {
         shapes,
         dests,
         movableColor: r.side === 'w' ? 'white' : 'black',
-        onMove: (o, d) => useRetry.getState().play(o, d),
+        onMove: (o, d, promotion) => useRetry.getState().play(o, d, promotion),
         highlights,
-        ev: showAttempt ? (r.attempt!.ev ?? (r.status !== 'checking' ? evals[plyNo!] : null)) : plyNo ? evals[plyNo - 1] : null,
+        // The engine's own choice keeps the value the position had.
+        ev: (showAttempt && r.attempt!.ev) || (r.status === 'checking' ? null : evals[at]),
         evPending: r.status === 'checking',
       }}
     />
@@ -93,7 +98,7 @@ export function RetryPanel() {
               type="button"
               role="radio"
               aria-checked={r.side === s}
-              onClick={() => r.setSide(s)}
+              onClick={() => r.side !== s && r.setSide(s)}
               className={`max-w-[9rem] truncate rounded-md px-2 py-1 pointer-coarse:py-2.5 ${r.side === s ? 'bg-ink-700 text-ink-100' : 'text-ink-400 hover:text-ink-100'}`}
             >
               {s === 'w' ? 'White' : 'Black'}: {sideName(s)}
@@ -192,7 +197,7 @@ export function RetryPanel() {
 function Lesson({ index }: { index: number }) {
   const game = useGame((s) => s.game)!;
   const review = useReview((s) => s.review);
-  const e = useMemo(() => (review ? explainAt(game, review, index) : null), [game, review, index]);
+  const e = useMemo(() => (review ? explained(game, review, index) : null), [game, review, index]);
   const played = game.plies[index]?.san;
   if (!e) return null;
   return (
@@ -235,7 +240,7 @@ function StatusLine() {
       return (
         <p className="mt-2 text-sm text-emerald-300">
           <span className="font-mono">{a?.san}</span> works.{' '}
-          {a?.loss === 0 ? 'That’s the engine’s first choice.' : 'It’s about as good as the best move.'}
+          {a && a.uci === move?.best?.uci ? 'That’s the engine’s first choice.' : 'It’s about as good as the best move.'}
         </p>
       );
     case 'wrong':

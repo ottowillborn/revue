@@ -8,15 +8,17 @@ export interface LiveEval {
   fen: string | null;
   ev: PositionEval | null;
   final: boolean;
+  /** The engine gave no result at all. */
+  failed?: boolean;
 }
 
 /** The one live evaluation (explore positions). Read it anywhere with useLiveResult. */
 const useLiveStore = create<LiveEval>(() => ({ fen: null, ev: null, final: false }));
 
 /** Latest live result for `fen`, or nothing if it belongs to another position. */
-export function useLiveResult(fen: string | null): { ev: PositionEval | null; final: boolean } {
+export function useLiveResult(fen: string | null): { ev: PositionEval | null; final: boolean; failed?: boolean } {
   const s = useLiveStore();
-  return fen && s.fen === fen ? { ev: s.ev, final: s.final } : { ev: null, final: false };
+  return fen && s.fen === fen ? { ev: s.ev, final: s.final, failed: s.failed } : { ev: null, final: false };
 }
 
 /**
@@ -29,14 +31,17 @@ export function useLiveEval(fen: string | null): { ev: PositionEval | null; fina
   useEffect(() => {
     if (!fen) return;
     let alive = true;
-    useLiveStore.setState({ fen, ev: null, final: false });
+    useLiveStore.setState({ fen, ev: null, final: false, failed: false });
     void getLiveEngine().analyze(
       fen,
       { depth: Math.max(settings.depth, 18), movetimeMs: Math.max(settings.movetimeMs, 2500), multiPv: 2 },
       (ev, final) => {
         if (alive) useLiveStore.setState({ fen, ev, final });
       },
-    );
+    ).then((ev) => {
+      // `alive`: not superseded, so the engine itself failed.
+      if (alive && !ev) useLiveStore.setState({ final: true, failed: !useLiveStore.getState().ev });
+    });
     return () => {
       alive = false;
     };
@@ -45,7 +50,7 @@ export function useLiveEval(fen: string | null): { ev: PositionEval | null; fina
   useEffect(() => {
     if (!fen) {
       getLiveEngine().cancel();
-      useLiveStore.setState({ fen: null, ev: null, final: false });
+      useLiveStore.setState({ fen: null, ev: null, final: false, failed: false });
     }
   }, [fen]);
 

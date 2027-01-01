@@ -3,10 +3,10 @@ import { motion } from 'motion/react';
 import { useGame } from '../store/game';
 import { useReview } from '../store/review';
 import { useAnalysis } from '../store/analysis';
-import { useUi } from '../store/ui';
+import { showMove } from '../store/shortcuts';
 import { useMomentScope, useMoments } from '../store/keyMoments';
 import { usePlayerSide } from '../store/player';
-import { explainAt } from '../lib/review/explain';
+import { explained } from '../store/explained';
 import { MOMENT_TITLE } from '../lib/review/moments';
 import { HardTag, LabelIcon } from './labels';
 import { SPRING } from './motion';
@@ -15,7 +15,6 @@ import { SPRING } from './motion';
 export function KeyMoments() {
   const game = useGame((s) => s.game)!;
   const index = useGame((s) => s.index);
-  const goto = useGame((s) => s.goto);
   const review = useReview((s) => s.review);
   const { status, done, total } = useAnalysis();
   const side = usePlayerSide();
@@ -25,7 +24,7 @@ export function KeyMoments() {
   const items = useMemo(
     () =>
       review
-        ? moments.map((km) => ({ km, ply: game.plies[km.ply - 1]!, text: explainAt(game, review, km.ply - 1)?.text ?? '' }))
+        ? moments.map((km) => ({ km, ply: game.plies[km.ply - 1]!, text: explained(game, review, km.ply - 1)?.text ?? '' }))
         : [],
     [moments, review, game],
   );
@@ -67,10 +66,7 @@ export function KeyMoments() {
             <li key={km.ply}>
               <button
                 type="button"
-                onClick={() => {
-                  useUi.getState().exitLine();
-                  goto(km.ply);
-                }}
+                onClick={() => showMove(km.ply)}
                 aria-current={active ? 'step' : undefined}
                 className={`grid min-h-11 w-full grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2.5 rounded-lg px-1.5 py-1.5 text-left ${
                   active ? 'bg-ink-800' : 'hover:bg-ink-850'

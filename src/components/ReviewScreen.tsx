@@ -22,16 +22,18 @@ import { ModeSwitch } from './ModeSwitch';
  * Explore: any legal move dragged on the board. Replaying the game's own next
  * move just steps forward; anything else starts (or extends) a side line.
  */
-function exploreMove(orig: Key, dest: Key) {
+function exploreMove(orig: Key, dest: Key, promotion?: string) {
   const ui = useUi.getState();
   const { game, index, goto } = useGame.getState();
   if (!game) return;
   const line = ui.sideline;
   const fen = line ? (line.cursor === 0 ? line.startFen : line.moves[line.cursor - 1]!.after) : fenAt(game, index);
-  const mv = playFromTo(fen, orig, dest);
+  const mv = playFromTo(fen, orig, dest, promotion);
   if (!mv) return;
   if (line) {
-    ui.pushLineMove({ san: mv.san, uci: mv.uci, after: mv.after });
+    // Along the line: keep the moves after it.
+    if (line.moves[line.cursor]?.uci === mv.uci) ui.stepLine(1);
+    else ui.pushLineMove({ san: mv.san, uci: mv.uci, after: mv.after });
     return;
   }
   const next = game.plies[index];
@@ -55,13 +57,18 @@ function exploreMove(orig: Key, dest: Key) {
 const BOARD_CAP =
   'max-w-[min(100%,calc(100dvh-9.5rem))] short:max-w-[min(100%,calc(100dvh-8.5rem))] md:portrait:max-w-[min(100%,calc(100dvh-22rem))]';
 
+/** Its own component, so that a step or a graph hover doesn't re-render the whole screen. */
+function ExploreBoard() {
+  const d = useDisplayed();
+  const dests = useMemo(() => (d.previewing ? undefined : legalDests(d.fen)), [d.previewing, d.fen]);
+  return <BoardArea dests={dests} onMove={exploreMove} />;
+}
+
 export function ReviewScreen() {
   const game = useGame((s) => s.game)!;
   const retry = useRetry((s) => s.active);
   const { step, goto, flip } = useGame.getState();
   const ui = useUi.getState;
-  const d = useDisplayed();
-  const dests = useMemo(() => (retry || d.previewing ? undefined : legalDests(d.fen)), [retry, d.previewing, d.fen]);
 
   useKeyboard({
     left: (r) => {
@@ -112,7 +119,7 @@ export function ReviewScreen() {
       <section aria-label="Board" className="w-full wide:sticky wide:top-14 wide:self-start">
         {/* Capped by the viewport height so the whole board and its controls always fit on screen. */}
         <div className={`mx-auto w-full ${BOARD_CAP}`}>
-          {retry ? <RetryBoard /> : <BoardArea dests={dests} onMove={exploreMove} />}
+          {retry ? <RetryBoard /> : <ExploreBoard />}
         </div>
         {/* On short screens the nav uses the column's full width, so its buttons stay big enough to tap. */}
         {!retry && (

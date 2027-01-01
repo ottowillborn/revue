@@ -87,6 +87,14 @@ useRetry.subscribe((s) => {
   if (s.active) useShortcuts.getState().stopAutoplay();
 });
 
+/** Shows a move picked in the list, the graph or the key moments, leaving whatever else was on the board. */
+export function showMove(ply: number) {
+  useShortcuts.getState().stopAutoplay();
+  if (useRetry.getState().active) useRetry.getState().exit();
+  useUi.getState().exitLine();
+  useGame.getState().goto(ply);
+}
+
 /** ↑/↓: jump to the previous/next mistake by the side at the bottom of the board (either side if it made none). */
 export function jumpToMistake(dir: 1 | -1) {
   if (useRetry.getState().active) return;
