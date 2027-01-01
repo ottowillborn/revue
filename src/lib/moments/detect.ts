@@ -1,7 +1,7 @@
 import type { RecentGame } from '../chesscom';
 import { parsePgn } from '../pgn';
 import type { Review } from '../review/review';
-import { NAME, attacksFrom, material, parseBoard, sqIndex, sqName, type Board } from '../review/board';
+import { NAME, attackersOf, attacksFrom, material, parseBoard, sqIndex, sqName, type Board } from '../review/board';
 import { detectFork } from '../review/motifs';
 import type { Game, Ply, Side } from '../types';
 import type { IndexedGame, Moment, Who } from './types';
@@ -101,6 +101,70 @@ function queenGiven(plies: readonly Ply[], boards: readonly Board[], side: Side,
   return out;
 }
 
+/** A piece put where it is taken, by the side that went on to win. */
+function sacrifices(plies: readonly Ply[], boards: readonly Board[], winner: Side): Found[] {
+  const balance = (i: number) => material(boards[i]!, winner) - material(boards[i]!, other(winner));
+  const out: Found[] = [];
+  for (let i = 2; i < plies.length; i++) {
+    const taken = plies[i]!;
+    const offer = plies[i - 1]!;
+    const piece = taken.captured;
+    if (taken.color === winner || !piece || !'rbn'.includes(piece) || offer.to !== taken.to) continue;
+    const atOnce = balance(i - 2) - balance(i);
+    const lost = balance(i - 2) - balance(Math.min(i + SETTLE, plies.length - 1));
+    // Two pawns for a piece still make a sacrifice; a piece won back doesn't.
+    if (atOnce < 2 || lost < 1) continue;
+    const exchange = piece === 'r' && lost <= 2;
+    const name = exchange ? 'exchange' : NAME[piece];
+    out.push({ tag: 'sacrifice', side: winner, ...at(offer), strength: 20 + lost * 5, text: `${name} sacrifice on ${taken.to}, move ${offer.moveNumber}`, kinds: [name] });
+  }
+  return out;
+}
+
+/** Checks given by a piece that didn't move, and by two at once: each side's last of either. */
+function revealedChecks(plies: readonly Ply[], boards: readonly Board[]): Found[] {
+  const last = new Map<string, Found>();
+  plies.forEach((p, i) => {
+    if (!/[+#]/.test(p.san) || castles(p)) return;
+    const checkers = attackersOf(boards[i]!, squareOf(boards[i]!, 'k', other(p.color)), p.color);
+    if (checkers.every((sq) => sq === sqIndex(p.to))) return;
+    const found = { side: p.color, ...at(p), strength: p.san.endsWith('#') ? 80 : 30 };
+    const where = `with ${p.san}, move ${p.moveNumber}`;
+    last.set(`discovered ${p.color}`, { ...found, tag: 'discovered-check', text: `discovered check ${where}` });
+    if (checkers.length > 1) last.set(`double ${p.color}`, { ...found, tag: 'double-check', text: `double check ${where}` });
+  });
+  return [...last.values()];
+}
+
+const ENDGAME_PLIES = 10;
+/** Endgames with pawns and one kind of piece, or none, that lasted a while. */
+function endgames(plies: readonly Ply[], boards: readonly Board[]): Found[] {
+  const kindAt = (b: Board) => {
+    const pieces = b.filter((p) => p && p.type !== 'k');
+    const types = new Set(pieces.map((p) => p!.type));
+    if (!types.delete('p') || types.size > 1) return null;
+    const [type] = types;
+    if (!type) return 'pawn';
+    // Both sides have one, or it is a won position rather than that endgame.
+    return (['w', 'b'] as const).every((s) => pieces.some((p) => p!.type === type && p!.color === s)) ? NAME[type] : null;
+  };
+  const out = new Map<string, Found>();
+  let kind: string | null = null;
+  let since = 0;
+  boards.forEach((b, i) => {
+    const now = kindAt(b);
+    if (now !== kind) [kind, since] = [now, i];
+    if (!kind || i - since + 1 < ENDGAME_PLIES) return;
+    const p = plies[since]!;
+    const moves = Math.ceil((i - since + 1) / 2);
+    out.set(kind, { tag: 'endgame', side: p.color, ...at(p), strength: Math.min(moves, 40), text: `${kind} endgame from move ${p.moveNumber}, ${moves} moves long`, kinds: [kind] });
+  });
+  return [...out.values()];
+}
+
+/** The pawn took on a square that was empty. */
+const isEnPassant = (p: Ply) => p.piece === 'p' && !!p.captured && !parseBoard(p.before)[sqIndex(p.to)];
+
 function underpromotions(plies: readonly Ply[]): Found[] {
   return plies.flatMap((p): Found[] =>
     p.promotion && p.promotion !== 'q'
@@ -117,8 +181,7 @@ function mateKinds(p: Ply, board: Board): string[] {
   const own = (sq: number) => board[sq]?.color === foe;
   const kinds: string[] = [];
   if (castles(p)) kinds.push('castling');
-  // The pawn took on a square that was empty.
-  if (p.piece === 'p' && p.captured && !parseBoard(p.before)[sqIndex(p.to)]) kinds.push('en passant');
+  if (isEnPassant(p)) kinds.push('en passant');
   if (p.piece === 'n' && around.every(own)) kinds.push('smothered');
   const kingAt = sqName(king);
   if ((p.piece === 'r' || p.piece === 'q' || p.promotion) && rankFor(foe, kingAt) === 1 && p.to[1] === kingAt[1] && distance(p.to, kingAt) > 1) {
@@ -185,13 +248,14 @@ function findAll(game: Game, winner: Side | null, timeClass: string, stalemate: 
   if (!plies.length) return [];
   const boards = plies.map((p) => parseBoard(p.after));
   const last = plies.at(-1)!;
-  const out: (Found | null)[] = [mate(plies, boards), ...underpromotions(plies)];
+  const out: (Found | null)[] = [mate(plies, boards), ...underpromotions(plies), ...revealedChecks(plies, boards), ...endgames(plies, boards)];
   for (const side of ['w', 'b'] as const) {
     out.push(kingMarch(plies, boards, side), kingHunt(plies, boards, side), scramble(plies, side, timeClass), ...queenGiven(plies, boards, side, winner === side));
     const queens = plies.findIndex((p, i) => p.promotion === 'q' && p.color === side && boards[i]!.filter((b) => b?.type === 'q' && b.color === side).length > 1);
     if (queens >= 0) out.push({ tag: 'many-queens', side, ...at(plies[queens]!), strength: 30, text: `second queen on ${plies[queens]!.to}, move ${plies[queens]!.moveNumber}` });
   }
   plies.forEach((p, i) => {
+    if (isEnPassant(p)) out.push({ tag: 'en-passant', side: p.color, ...at(p), strength: 20, text: `en passant on ${p.to}, move ${p.moveNumber}` });
     if (p.piece === 'n') {
       const targets = detectFork(boards[i]!, sqIndex(p.to))?.targets.map((t) => t.type);
       if (targets?.includes('k') && targets.includes('q'))
@@ -208,7 +272,7 @@ function findAll(game: Game, winner: Side | null, timeClass: string, stalemate: 
     out.push({ tag: 'opposite-castling', side: later.color, ...at(later), strength: 20, text: `castling to the opposite side on move ${later.moveNumber}` });
   }
   if (winner) {
-    out.push(...comeback(plies, boards, winner));
+    out.push(...comeback(plies, boards, winner), ...sacrifices(plies, boards, winner));
     const moves = Math.ceil(plies.length / 2);
     if (moves <= MINIATURE && moves > 2) out.push({ tag: 'miniature', side: winner, ...at(last), strength: 60 - moves * 2, text: `win in ${moves} moves` });
   }

@@ -11,9 +11,12 @@ Decided, following the recommendations below:
 - The feed is what the header's Puzzles link opens; Train and Ladder are linked from it. It works signed out. No timer.
 
 Differs from the plan:
+- A solved puzzle stays until you swipe: moving on by itself was tried and taken out.
+- Words a search can't use are named, and never quietly dropped.
 - Comebacks and lost leads are also judged by material, so they work without the engine.
 - A swipe also works from empty squares of the board; only touching a piece doesn't scroll.
-- Extra moments: queen lost, king and queen fork, bishop sacrifice on h7, two queens, quick win, very long game, stalemate.
+- Extra moments: queen lost, king and queen fork, bishop sacrifice on h7, two queens, quick win, very long game, stalemate,
+  piece and exchange sacrifices, endgames by kind, discovered and double checks, en passant.
 
 Not built:
 - The language model fallback, and recording phrases that match nothing. Nobody would see a record kept in the browser.

@@ -18,6 +18,8 @@ const EXAMPLES = [
   'chased his king',
   'came back from losing',
   'promoted to a knight',
+  'exchange sacrifice',
+  'won a rook endgame',
   'castled opposite sides',
   'threw a won game',
   'quick win as black',
@@ -149,7 +151,7 @@ function Progress() {
     );
   return (
     <p className="mt-4 text-xs text-ink-400">
-      {games.length ? `${count} games, kept in this browser.` : 'No games saved.'}{' '}
+      {games.length ? `All ${count} games are searched. They’re kept in this browser.` : 'No games saved.'}{' '}
       <button type="button" onClick={() => void (games.length ? clear() : load(player!))} className="text-ink-300 hover:text-ink-100 hover:underline pointer-coarse:min-h-11">
         {games.length ? 'Remove them' : 'Read them'}
       </button>
@@ -188,7 +190,10 @@ export function SearchPage() {
   const ask = useSearch((s) => s.ask);
   const load = useSearch((s) => s.load);
   const asked = useSearch((s) => s.asked);
+  const edited = useSearch((s) => s.edited);
   const [text, setText] = useState(useSearch.getState().text);
+  /** Show what the understood part of a search alone finds. */
+  const [anyway, setAnyway] = useState<Query | null>(null);
   const linked = useTrainPlayer();
   const [limit, setLimit] = useState(STEP);
   const account = useAccount((s) => (s.status === 'signedIn' ? s.chesscom : null));
@@ -205,6 +210,11 @@ export function SearchPage() {
   const analyzed = useMemo(() => games.filter((g) => engine.has(g.id)).length, [games, engine]);
   const needsEngine = query?.moments.some((m) => m.tag === 'brilliant');
   const engineHelps = query?.moments.some((m) => m.tag === 'comeback' || m.tag === 'throw');
+
+  // Typed since: what is on the page answers the search before.
+  const stale = text.trim() !== asked;
+  // "Won with a windmill" isn't answered by every game won.
+  const partial = !!query?.unknown && !query.moments.length && anyway !== query;
 
   function search(t: string) {
     setText(t);
@@ -248,7 +258,9 @@ export function SearchPage() {
             </p>
           )}
 
-          {query && isEmpty(query) && <p className="mt-5 text-sm text-ink-300">{asked ? 'That isn’t something ReVue can look for yet. Try one of these:' : 'Nothing to look for. Try one of these:'}</p>}
+          {query && isEmpty(query) && (
+            <p className="mt-5 text-sm text-ink-300">{query.unknown ? `ReVue can’t look for “${query.unknown}” yet. Try one of these:` : 'Say what happened in it. Try one of these:'}</p>
+          )}
           {(!query || isEmpty(query)) && (
             <ul className="mt-4 flex flex-wrap gap-2" aria-label="Examples">
               {EXAMPLES.map((e) => (
@@ -261,11 +273,23 @@ export function SearchPage() {
             </ul>
           )}
 
-          {query && !isEmpty(query) && (
-            <section className="mt-5" aria-label="Results">
+          {query && !isEmpty(query) && partial && (
+            <div className="enter mt-5 text-sm text-ink-300" role="status">
+              <p>
+                ReVue can’t look for “{query.unknown}” yet, only for the rest of your search.
+              </p>
+              <button type="button" onClick={() => setAnyway(query)} className={`${SECONDARY} mt-3`}>
+                Show the {hits.length.toLocaleString()} {hits.length === 1 ? 'game' : 'games'} that fit the rest
+              </button>
+            </div>
+          )}
+          {query && !isEmpty(query) && !partial && (
+            // Keyed, so that a new search visibly brings a new list.
+            <section key={asked} className={`enter mt-5 transition-opacity ${stale ? 'opacity-40' : ''}`} aria-label="Results">
               <h2 className="text-sm font-medium text-ink-300" aria-live="polite">
-                {hits.length ? `${hits.length.toLocaleString()} ${hits.length === 1 ? 'game' : 'games'}` : status === 'reading' ? 'Nothing yet, still reading…' : 'No game like that.'}
+                {hits.length ? `${hits.length.toLocaleString()} ${hits.length === 1 ? 'game' : 'games'}${edited ? '' : ` for “${asked}”`}` : status === 'reading' ? 'Nothing yet, still reading…' : 'No game like that.'}
               </h2>
+              {query.unknown && <p className="mt-1 text-xs text-ember">Left out, ReVue can’t look for it yet: “{query.unknown}”</p>}
               {(needsEngine || engineHelps) && (
                 <p className="mt-1 text-xs text-ink-400">
                   {needsEngine

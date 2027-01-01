@@ -17,9 +17,6 @@ import { PRIMARY, SECONDARY } from '../train/shared';
 type Phase = 'wait' | 'solve' | 'reply' | 'checking' | 'solved' | 'missed';
 
 const STEP_MS = 450;
-/** A solved card moves on by itself after this, unless the screen is touched; a milestone stays a little longer. */
-const NEXT_MS = 1100;
-const MILESTONE_MS = 2000;
 /** A move still unchecked after this counts as wrong. */
 const CHECK_MS = 8000;
 
@@ -60,8 +57,6 @@ export function FeedCard({ card, active, onNext }: { card: Card; active: boolean
   const [lastMove, setLastMove] = useState<Key[] | undefined>(earlier === undefined ? puzzle.before : squares(steps.at(-1)!.uci));
   const [badge, setBadge] = useState<{ sq: Key; svg: string } | null>(null);
   const [tried, setTried] = useState<{ san: string; uci: string; after: string } | null>(null);
-  /** Moving on by itself, after this long. */
-  const [leaving, setLeaving] = useState<number | null>(null);
 
   const timers = useRef<number[]>([]);
   const later = (fn: () => void, ms: number) => timers.current.push(window.setTimeout(fn, ms));
@@ -94,7 +89,6 @@ export function FeedCard({ card, active, onNext }: { card: Card; active: boolean
     setBadge({ sq, svg: badgeSvg('best') });
     setPhase('solved');
     answer(card.key, true);
-    setLeaving(MILESTONES.has(useFeed.getState().progress.combo) ? MILESTONE_MS : NEXT_MS);
   }
 
   /** One try each: the answer then plays out. */
@@ -173,25 +167,6 @@ export function FeedCard({ card, active, onNext }: { card: Card; active: boolean
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, tried, verdict]);
 
-  // Touching anything means the player wants to look.
-  const go = useRef(onNext);
-  go.current = onNext;
-  useEffect(() => {
-    if (leaving === null) return;
-    if (!active) return setLeaving(null);
-    const stay = () => setLeaving(null);
-    const t = window.setTimeout(() => {
-      setLeaving(null);
-      go.current();
-    }, leaving);
-    const events = ['pointerdown', 'keydown'] as const;
-    for (const e of events) window.addEventListener(e, stay);
-    return () => {
-      clearTimeout(t);
-      for (const e of events) window.removeEventListener(e, stay);
-    };
-  }, [leaving, active]);
-
   const shown = replay.frame?.fen ?? fen;
   const dests = useMemo(() => (active && (finished || phase === 'solve') ? legalDests(shown) : undefined), [active, finished, phase, shown]);
   const shapes = useMemo<DrawShape[]>(() => {
@@ -259,9 +234,8 @@ export function FeedCard({ card, active, onNext }: { card: Card; active: boolean
           )}
         </div>
         <div className="flex items-center gap-2 pt-2">
-          <button type="button" onClick={onNext} className={`relative overflow-hidden ${finished ? PRIMARY : SECONDARY}`}>
-            {leaving !== null && <span aria-hidden className="feed-wait absolute inset-0 bg-white/25" style={{ animationDuration: `${leaving}ms` }} />}
-            <span className="relative">{finished ? 'Next' : 'Skip'}</span>
+          <button type="button" onClick={onNext} className={finished ? PRIMARY : SECONDARY}>
+            {finished ? 'Next' : 'Skip'}
           </button>
           {finished ? (
             <StepButtons replay={replay} />

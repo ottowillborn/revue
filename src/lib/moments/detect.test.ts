@@ -57,6 +57,24 @@ describe('moments', () => {
     expect(find(trade, 'queen-sac')).toEqual([]);
   });
 
+  it('finds sacrifices of less than the queen, not trades', () => {
+    expect(find(SAMPLE_PGN, 'sacrifice').map((m) => m.text)).toEqual(['knight sacrifice on b5, move 10']);
+    expect(find('1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Bxc6 dxc6 5. d3 Bg4 6. h3 Bxf3 7. Qxf3 1-0', 'sacrifice')).toEqual([]);
+  });
+
+  it('calls a rook for a minor piece the exchange', () => {
+    const exchange = '[FEN "6k1/1p3ppp/2n5/8/8/2R5/1B3PPP/6K1 w - - 0 1"]\n\n1. h3 h6 2. Rxc6 bxc6 3. Kh2 Kh7 4. g3 g6 1-0';
+    expect(find(exchange, 'sacrifice').map((m) => m.text)).toEqual(['exchange sacrifice on c6, move 2']);
+  });
+
+  it('finds revealed checks, en passant and the kind of endgame', () => {
+    const double = '[FEN "4k3/8/8/8/4N3/8/8/4R1K1 w - - 0 1"]\n\n1. Nf6+ Kd8 *';
+    expect(detectMoments(parsePgn(double), info()).map((m) => m.tag)).toEqual(expect.arrayContaining(['discovered-check', 'double-check']));
+    expect(find('1. e4 a6 2. e5 d5 3. exd6 *', 'en-passant')).toHaveLength(1);
+    const rooks = '[FEN "r5k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1"]\n\n1. Rb1 Rc8 2. Rb2 Rc7 3. Rb3 Rc6 4. Rb4 Rc5 5. Rb2 Rc7 *';
+    expect(find(rooks, 'endgame')).toEqual([expect.objectContaining({ kinds: ['rook'], text: 'rook endgame from move 1, 5 moves long' })]);
+  });
+
   it('calls a queen given away in a lost game lost', () => {
     const pgn = '1. e4 e5 2. Qh5 Nf6 3. Qxh7 Rxh7 4. Nf3 Nc6 5. Nc3 d6 0-1';
     expect(find(pgn, 'queen-loss', { outcome: 'loss' })[0]).toMatchObject({ who: 'me', text: 'queen lost on h7, move 3' });

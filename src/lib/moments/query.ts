@@ -14,6 +14,8 @@ export interface Query {
   opening?: string;
   /** Played from, up to but not including, `to` (ms). */
   played?: { from: number; to: number; text: string };
+  /** Words nothing was made of. Shown, so that results which ignore them don't look like an answer. */
+  unknown?: string;
 }
 
 export interface MomentQuery {
@@ -26,7 +28,7 @@ export interface MomentQuery {
 }
 
 /** Things both players do, or the game itself. */
-const SHARED: ReadonlySet<MomentTag> = new Set<MomentTag>(['opposite-castling', 'marathon', 'stalemate']);
+const SHARED: ReadonlySet<MomentTag> = new Set<MomentTag>(['opposite-castling', 'marathon', 'stalemate', 'endgame']);
 
 export const TAG_TEXT: Record<MomentTag, string> = {
   'king-march': 'King walk',
@@ -45,6 +47,11 @@ export const TAG_TEXT: Record<MomentTag, string> = {
   miniature: 'Quick win',
   marathon: 'Very long game',
   stalemate: 'Stalemate',
+  sacrifice: 'Sacrifice',
+  endgame: 'Endgame',
+  'discovered-check': 'Discovered check',
+  'double-check': 'Double check',
+  'en-passant': 'En passant',
   brilliant: 'Brilliant move',
 };
 export const hasSides = (tag: MomentTag) => !SHARED.has(tag);
@@ -52,6 +59,7 @@ export const hasSides = (tag: MomentTag) => !SHARED.has(tag);
 export function momentText({ tag, kind, ms }: MomentQuery): string {
   if (tag === 'mate' && kind) return /^(pawn|knight|bishop|rook|queen|king)$/.test(kind) ? `Mate with a ${kind}` : `${kind[0]!.toUpperCase()}${kind.slice(1)} mate`;
   if (tag === 'underpromotion' && kind) return `Promotion to a ${kind}`;
+  if ((tag === 'sacrifice' || tag === 'endgame') && kind) return `${kind[0]!.toUpperCase()}${kind.slice(1)} ${tag}`;
   if (tag === 'time-scramble' && ms) return `Under ${Math.round(ms / 1000)} seconds`;
   return TAG_TEXT[tag];
 }
@@ -86,6 +94,11 @@ const RULES: Rule[] = [
   { tag: 'queen-loss', test: new RegExp(`\\b(?:${LOSE}|won|trapped)\\b.{0,12}\\bqueen\\b`), who: (t) => (new RegExp(`\\b${THEIRS} queen`).test(t) ? 'them' : subject(t)) },
   { tag: 'underpromotion', test: new RegExp(`under ?promot\\w*|\\bpromot\\w*\\b.{0,15}\\b(?:knight|rook|bishop)\\b`) },
   { tag: 'greek-gift', test: /greek gift|bishop.{0,15}\bon h[27]\b|bxh[27]/ },
+  { tag: 'sacrifice', test: new RegExp(`${near(SAC, 'rook|bishop|knight|exchange|piece|minor').source}|\\b(?:sac|sacs|sack\\w*|sacc?ed|sacrific\\w*)\\b`) },
+  { tag: 'endgame', test: /\b(?:(?:king and )?(?:pawn|rook|queen|bishop|knight)s? )?(?:end ?games?|endings?)\b/ },
+  { tag: 'discovered-check', test: /discover\w*(?: (?:check|attack)\w*)?/ },
+  { tag: 'double-check', test: /double check\w*/ },
+  { tag: 'en-passant', test: /en ?passant/ },
   { tag: 'royal-fork', test: /royal fork|fork\w*\b.{0,25}\bqueen|family fork/ },
   { tag: 'many-queens', test: /\b(?:two|2|three|3|second|extra|multiple) queens?\b/ },
   { tag: 'opposite-castling', test: /opposite.{0,12}(?:castl|side)|castl\w*.{0,15}opposite/ },
@@ -134,6 +147,17 @@ const PLAIN = new Set(
   'the and with from game games opening defense defence attack variation line system king kings queen queens knight knights bishop bishops rook pawn pawns white black open closed main exchange center side counterattack accepted declined mate trap double three four two time against find where when that won lost win loss play played move moves'.split(' '),
 );
 
+/** Words that add nothing to look for, or that the filters read. */
+const FILLER = new Set(
+  (
+    'the and with from for a an of in on to by at as it its his her him hers their them they she he i me my mine we us our you your was were is are be been being got get getting had has have having did does do done ' +
+    'find show give want see look search game games match matches where when which that this those these there then than one ones some any all every time times ever once after before while during into onto over out off down up ' +
+    'won win wins winning winner victory victories beat lost lose losing loss losses draw drew drawn draws against versus playing played play plays player opponent opponents enemy ' +
+    'bullet blitz rapid daily white black board across whole just really very super actually almost only still even also but not anyway somehow nearly ' +
+    'took take taken side sides left clock seconds second move moves piece check checkmate mate mated mating opening defense defence please can could would should like kind sort'
+  ).split(' '),
+);
+
 /** The longest run of words that is part of some opening's name. */
 function openingIn(words: readonly string[], openings: Iterable<string>): string | undefined {
   const names = [...new Set(openings)].map((n) => ` ${n} `);
@@ -179,15 +203,27 @@ export function parseQuery(input: string, games: readonly IndexedGame[], now: nu
     text = ` ${words.join(' ')} `.replace(` ${opening} `, ' ').trim();
   }
 
+  const tokens = [...text.matchAll(/\S+/g)].map((t) => ({ word: t[0], from: t.index, to: t.index + t[0].length }));
+  const used = new Set<string>();
   for (const rule of RULES) {
-    if (!rule.test.test(text)) continue;
+    const match = rule.test.exec(text);
+    if (!match) continue;
+    // The words it was recognised by are at its ends; what stands between them may mean something else.
+    const ends = [match.index, match.index + match[0].trimEnd().length - 1];
+    for (const t of tokens) if (ends.some((e) => e >= t.from && e < t.to)) used.add(t.word);
     const has = (tag: MomentTag) => query.moments.some((m) => m.tag === tag);
     // "lost a winning game" is not also a win, nor "sacked and lost my queen" two things.
     if (rule.tag === 'queen-loss' && has('queen-sac')) continue;
     if (rule.tag === 'throw' && has('comeback')) continue;
+    // Said more exactly already.
+    if (rule.tag === 'sacrifice' && (has('queen-sac') || has('greek-gift'))) continue;
+    if (rule.tag === 'en-passant' && /mate/.test(text)) continue;
     if (rule.tag === 'miniature' && has('mate') && !/miniature/.test(text)) query.moments = query.moments.filter((m) => m.tag !== 'mate');
     const m: MomentQuery = { tag: rule.tag, who: SHARED.has(rule.tag) ? null : (rule.who ?? subject)(text) };
+    if (rule.tag === 'royal-fork') used.add('king');
     if (rule.tag === 'mate') m.kind = mateKind(text);
+    if (rule.tag === 'sacrifice') m.kind = /\b(rook|bishop|knight|exchange)\b/.exec(text)?.[1];
+    if (rule.tag === 'endgame') m.kind = /\b(pawn|rook|queen|bishop|knight)s? (?:end)/.exec(text)?.[1];
     if (rule.tag === 'underpromotion') m.kind = /\b(knight|rook|bishop)\b/.exec(text)?.[1];
     if (rule.tag === 'time-scramble') {
       const n = /\b(\d+(?:\.\d+)?|one|two|three|four|five|six|seven|eight|nine|ten) seconds?\b/.exec(text)?.[1];
@@ -195,6 +231,7 @@ export function parseQuery(input: string, games: readonly IndexedGame[], now: nu
       if (n) m.ms = (Number.isNaN(Number(n)) ? NUMBERS.indexOf(n) : Number(n)) * 1000 + 999;
     }
     if (m.kind === undefined) delete m.kind;
+    else for (const w of m.kind.split(/[ -]/)) used.add(w).add(`${w}s`);
     query.moments.push(m);
   }
 
@@ -208,6 +245,8 @@ export function parseQuery(input: string, games: readonly IndexedGame[], now: nu
   if (timeClass) query.timeClass = timeClass;
   const color = /\b(?:as|with|playing|had) (?:the )?(white|black)\b/.exec(text)?.[1];
   if (color) query.color = color === 'white' ? 'w' : 'b';
+  const unknown = tokens.map((t) => t.word).filter((w) => w.length > 2 && !/^[\d.]+$/.test(w) && !used.has(w) && !FILLER.has(w));
+  if (unknown.length) query.unknown = unknown.join(' ');
   return query;
 }
 

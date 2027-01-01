@@ -39,9 +39,23 @@ describe('understanding a search', () => {
     ['I lost a winning game', [{ tag: 'throw', who: 'me' }]],
     ['castled opposite sides', [{ tag: 'opposite-castling', who: null }]],
     ['forked king and queen', [{ tag: 'royal-fork', who: 'me' }]],
+    ['won with a rook sacrifice', [{ tag: 'sacrifice', who: 'me', kind: 'rook' }]],
+    ['I sacked the exchange', [{ tag: 'sacrifice', who: 'me', kind: 'exchange' }]],
+    ['won a rook endgame', [{ tag: 'endgame', who: null, kind: 'rook' }]],
+    ['king and pawn ending', [{ tag: 'endgame', who: null, kind: 'pawn' }]],
+    ['discovered check', [{ tag: 'discovered-check', who: 'me' }]],
+    ['won with a double check', [{ tag: 'double-check', who: 'me' }]],
+    ['took en passant', [{ tag: 'en-passant', who: 'me' }]],
     ['my best move', [{ tag: 'brilliant', who: 'me' }]],
   ];
   it.each(cases)('%s', (text, moments) => expect(parse(text).moments).toEqual(moments));
+
+  it('names the words it can do nothing with, and only those', () => {
+    expect(parse('games where I trapped his rook and won')).toEqual({ moments: [], outcome: 'win', unknown: 'trapped rook' });
+    expect(parse('I ran the king through a windmill')).toMatchObject({ moments: [{ tag: 'king-march' }], unknown: 'through windmill' });
+    expect(parse('beat somebody in blitz')).toMatchObject({ outcome: 'win', timeClass: 'blitz', unknown: 'somebody' });
+    for (const [text] of cases) expect([text, parse(text).unknown]).toEqual([text, undefined]);
+  });
 
   it('reads the filters around a moment', () => {
     expect(parse('blitz games I won as black last month')).toMatchObject({ moments: [], outcome: 'win', color: 'b', timeClass: 'blitz', played: { text: 'Last month' } });
@@ -57,6 +71,7 @@ describe('understanding a search', () => {
 
   it('says when it understood nothing', () => {
     expect(isEmpty(parse('the one with the weather'))).toBe(true);
+    expect(parse('the one with the weather').unknown).toBe('weather');
     expect(isEmpty(parse('   '))).toBe(true);
   });
 

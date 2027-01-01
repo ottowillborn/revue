@@ -414,16 +414,6 @@ summary,
 .feed-missed {
   box-shadow: 0 0 0 3px #e0565b;
 }
-/* Fills while a solved card waits to move on. */
-.feed-wait {
-  transform-origin: left;
-  animation: feed-wait linear both;
-}
-@keyframes feed-wait {
-  from {
-    transform: scaleX(0);
-  }
-}
 @media (prefers-reduced-motion: no-preference) {
   .feed-solved {
     animation: feed-flash 450ms var(--ease-out-soft);

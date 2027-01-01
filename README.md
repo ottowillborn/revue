@@ -114,8 +114,7 @@ the WASM by name). No other Stockfish build is shipped.
   browser. The lines (`src/data/lines.json`) come from lichess-org/chess-openings
   and play counts from the Lichess database, built by `scripts/build-lines.mjs`.
 - **Puzzles:** an endless feed, one puzzle per screen. Swipe up, scroll, or press ↓
-  or Space for the next; a solved one moves on by itself after a second unless you
-  touch the screen. 10,000 puzzles from the Lichess database in files of 100 rating
+  or Space for the next. 10,000 puzzles from the Lichess database in files of 100 rating
   points (`src/data/feed`, built by `scripts/build-feed.mjs`), picked so you solve
   roughly three in four: a hidden rating follows your answers, two misses in a row bring an
   easier one, and every twelfth is a tough one. Every third puzzle is one of your
@@ -128,7 +127,7 @@ the WASM by name). No other Stockfish build is shipped.
   Chess.com history, newest month first, and keeps it in this browser's IndexedDB
   (`revue-history`); later ones only read what is new. The text is matched to
   known moments in the browser (`src/lib/moments/query.ts`) and shown as
-  chips to remove or switch sides. Moments are found from the moves and clocks
+  chips to remove or switch sides; words it can't look for are named. Moments are found from the moves and clocks
   (`src/lib/moments/detect.ts`); brilliant moves, and comebacks that don't show in
   material, only in games the engine has analyzed.
 - **Ladder (signed in only):** 250 puzzles from the Lichess database, not from

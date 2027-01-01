@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import 'fake-indexeddb/auto';
 import type { RecentGame } from '../lib/chesscom';
-import { loadIndex } from '../lib/history/db';
+import { loadIndex, saveMonth } from '../lib/history/db';
 import { indexGame } from '../lib/moments/detect';
 import { searchGames } from '../lib/moments/query';
 import { SAMPLE_PGN } from '../lib/sample';
@@ -69,6 +69,16 @@ describe('searching a history', () => {
     await load('me');
     expect(asked).toEqual(['2027/01', '2026/12', '2026/11']);
     expect(useSearch.getState().status).toBe('ready');
+  });
+
+  it('reads saved months again when there are new moments to find, without asking for them', async () => {
+    await load('me');
+    for (const m of await loadIndex('me')) await saveMonth({ ...m, version: 0, games: [] }, null);
+    useSearch.setState({ player: null });
+    asked = [];
+    await load('me');
+    expect(asked).toEqual(['2027/01']);
+    expect(useSearch.getState().games).toHaveLength(3);
   });
 
   it('finds a game and opens it at the moment', async () => {

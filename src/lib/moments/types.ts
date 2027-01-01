@@ -19,6 +19,11 @@ export type MomentTag =
   | 'miniature'
   | 'marathon'
   | 'stalemate'
+  | 'sacrifice'
+  | 'endgame'
+  | 'discovered-check'
+  | 'double-check'
+  | 'en-passant'
   | 'brilliant';
 
 /** From the searched player's point of view. */
@@ -58,4 +63,4 @@ export interface IndexedGame {
 }
 
 /** Raise when the detectors change: months already saved are then read again. */
-export const MOMENTS_VERSION = 1;
+export const MOMENTS_VERSION = 2;
