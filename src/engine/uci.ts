@@ -110,6 +110,7 @@ class Deferred<T> {
  * engine has answered with `bestmove`, so the engine is safe to reuse.
  */
 export class UciEngine {
+  private isReady = false;
   private waiting: { token: string; d: Deferred<void> } | null = null;
   private search: {
     d: Deferred<SearchOutput>;
@@ -125,6 +126,8 @@ export class UciEngine {
     private readonly transport: EngineTransport,
     /** How long to wait for `uciok`/`readyok` before giving up. */
     private readonly handshakeTimeoutMs = 20_000,
+    /** How long a search may run past its move time, and how long `stop` may take, before the engine counts as hung. */
+    private readonly graceMs = 8_000,
   ) {
     transport.onLine((line) => this.handle(line));
     transport.onError?.((err) => this.fail(err));
@@ -133,6 +136,8 @@ export class UciEngine {
   /** Rejects everything pending; the engine is unusable afterwards. */
   private fail(err: Error) {
     this.dead = true;
+    // A hung worker would keep its core and memory.
+    this.transport.terminate();
     this.waiting?.d.reject(err);
     this.waiting = null;
     this.search?.d.reject(err);
@@ -156,6 +161,7 @@ export class UciEngine {
         for (const [k, v] of Object.entries(options)) this.transport.send(`setoption name ${k} value ${v}`);
         if (options.MultiPV !== undefined) this.multiPv = Number(options.MultiPV);
         await this.command('isready', 'readyok');
+        this.isReady = true;
       })();
     }
     return this.ready;
@@ -172,12 +178,14 @@ export class UciEngine {
   /** Starts a search. Rejects if one is already running. */
   async go(fen: string, params: SearchParams, onInfo?: (lines: InfoLine[]) => void): Promise<SearchOutput> {
     if (this.dead) throw new Error('engine terminated');
-    await this.init();
+    // No await once ready: a stop() right after go() must find the search.
+    if (!this.isReady) await this.init();
     if (this.search) throw new Error('UciEngine: a search is already running');
     const d = new Deferred<SearchOutput>();
     this.search = { d, lines: [], onInfo, stopped: false };
     this.transport.send(`position fen ${fen}`);
     this.transport.send(`go depth ${params.depth} movetime ${params.movetimeMs}`);
+    this.watch(d, params.movetimeMs + this.graceMs);
     return d.promise;
   }
 
@@ -187,7 +195,23 @@ export class UciEngine {
     if (!s) return;
     s.stopped = true;
     this.transport.send('stop');
+    this.watch(s.d, this.graceMs);
     await s.d.promise.catch(() => undefined);
+  }
+
+  /** Gives up on the engine if the search isn't over in `ms`. */
+  private watch(d: Deferred<SearchOutput>, ms: number) {
+    const late = () => this.search?.d === d;
+    let timer = setTimeout(() => {
+      if (!late()) return;
+      // After a sleep this can fire before the answers that were held up arrive: ask once more.
+      this.transport.send('stop');
+      timer = setTimeout(() => {
+        if (late()) this.fail(new Error('The engine stopped answering.'));
+      }, this.graceMs / 4);
+    }, ms);
+    const clear = () => clearTimeout(timer);
+    d.promise.then(clear, clear);
   }
 
   terminate() {
@@ -199,8 +223,10 @@ export class UciEngine {
     this.waiting = null;
   }
 
-  private command(cmd: string, token: string): Promise<void> {
-    if (this.dead) return Promise.reject(new Error('engine terminated'));
+  private async command(cmd: string, token: string): Promise<void> {
+    // One at a time: a cancelled run may still be waiting for its answer.
+    while (this.waiting) await this.waiting.d.promise;
+    if (this.dead) throw new Error('engine terminated');
     const d = new Deferred<void>();
     this.waiting = { token, d };
     const timer = setTimeout(() => {

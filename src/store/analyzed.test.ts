@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import 'fake-indexeddb/auto';
 import { EnginePool } from '../engine/pool';
-import { SAVE_EVERY, analyzeGame, clearPartials } from '../engine/analyze';
+import { analyzeGame, clearPartials } from '../engine/analyze';
 import { loadReview, reviewCacheKey, saveReview } from '../engine/cache';
 import type { PositionEval } from '../engine/types';
 import { forgetAnalyzed } from '../lib/analyzed';
@@ -66,11 +66,11 @@ describe('after a reload', () => {
     const pool = new EnginePool(() => new FakeTransport(), 2);
     const full = await new Promise<PositionEval[]>((resolve, reject) => analyzeGame(pool, game, settings, { onEval() {}, onDone: resolve, onError: reject }));
     // As saved part-way: the rest are gaps.
-    await saveReview(key, full.map((e, i) => (i < SAVE_EVERY ? e : undefined)));
+    await saveReview(key, full.map((e, i) => (i < 10 ? e : undefined)));
     clearPartials();
     const run = vi.spyOn(pool, 'run');
     const again = await new Promise<PositionEval[]>((resolve, reject) => analyzeGame(pool, game, settings, { onEval() {}, onDone: resolve, onError: reject }));
-    expect(run.mock.calls[0]![0].every((j) => j.id >= SAVE_EVERY)).toBe(true);
+    expect(run.mock.calls[0]![0].every((j) => j.id >= 10)).toBe(true);
     expect(again).toHaveLength(full.length);
     expect((await loadReview(key))!.includes(undefined)).toBe(false);
   });

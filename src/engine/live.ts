@@ -36,7 +36,7 @@ export class LiveEngine {
       onUpdate(t, true);
       return Promise.resolve(t);
     }
-    const job = this.chain.then(async () => {
+    const search = async () => {
       if (id !== this.reqId) return null;
       const engine = this.e;
       await engine.init({ MultiPV: params.multiPv, Hash: 16 });
@@ -55,7 +55,9 @@ export class LiveEngine {
       const ev = toPositionEval(fen, out.lines);
       onUpdate(ev, true);
       return ev;
-    });
+    };
+    // An engine that crashed is replaced and asked once more.
+    const job = this.chain.then(search).catch(() => search());
     // Supersede: stop the running search so the queued one starts promptly.
     void this.engine?.stop();
     this.chain = job.catch(() => null);
