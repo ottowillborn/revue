@@ -32,7 +32,24 @@ export const supabase: SupabaseClient | null =
   url && key
     ? createClient(url, key, {
         auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' },
+        // Without a limit, a stalled connection leaves the page waiting for good.
+        global: { fetch: (input, init) => fetch(input, { ...init, signal: init?.signal ?? AbortSignal.timeout(20_000) }) },
       })
     : null;
 
 export const accountsEnabled = supabase !== null;
+
+/** Whose session is stored in this browser, also when it has expired. */
+export function storedUser(): { id: string; email: string | null } | null {
+  if (!url) return null;
+  try {
+    // supabase-js's default key.
+    const session = JSON.parse(localStorage.getItem(`sb-${new URL(url).hostname.split('.')[0]}-auth-token`) ?? 'null') as {
+      user?: { id?: unknown; email?: unknown };
+    } | null;
+    const user = session?.user;
+    return typeof user?.id === 'string' ? { id: user.id, email: typeof user.email === 'string' ? user.email : null } : null;
+  } catch {
+    return null;
+  }
+}

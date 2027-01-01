@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { accountDeps, initAccount, saveFinished, useAccount } from './account';
 import { useRecent } from './recent';
@@ -8,8 +8,9 @@ import { STATS_VERSION, type GameStat } from '../lib/stats';
 /** Just enough of the Supabase client for the account store. */
 function fakeClient() {
   const tables: Record<string, Record<string, unknown>[]> = { profiles: [], game_stats: [] };
+  const net = { down: false, session: true, upserts: 0 };
   let listener: ((event: string, session: unknown) => void) | null = null;
-  const ok = <T>(data: T) => Promise.resolve({ data, error: null });
+  const ok = <T>(data: T) => Promise.resolve(net.down ? { data: null, error: { message: 'TypeError: Failed to fetch' } } : { data, error: null });
   const query = (table: string) => {
     const filters: [string, unknown][] = [];
     const rows = () => tables[table]!.filter((r) => filters.every(([k, v]) => r[k] === v));
@@ -20,6 +21,8 @@ function fakeClient() {
       limit: () => ok(rows()),
       maybeSingle: () => ok(rows()[0] ?? null),
       upsert: (input: Record<string, unknown> | Record<string, unknown>[]) => {
+        net.upserts++;
+        if (net.down) return ok(null);
         for (const row of Array.isArray(input) ? input : [input]) {
           const key = table === 'profiles' ? ['id'] : ['user_id', 'game_id'];
           const i = tables[table]!.findIndex((r) => key.every((k) => r[k] === row[k]));
@@ -34,6 +37,7 @@ function fakeClient() {
   const client = {
     from: query,
     auth: {
+      getSession: async () => ({ data: { session: net.session ? {} : null }, error: null }),
       onAuthStateChange: (cb: typeof listener) => {
         listener = cb;
         return { data: { subscription: { unsubscribe() {} } } };
@@ -50,7 +54,7 @@ function fakeClient() {
       },
     },
   };
-  return { client: client as unknown as SupabaseClient, tables, emit: (session: unknown) => listener?.('SIGNED_IN', session) };
+  return { client: client as unknown as SupabaseClient, tables, net, started: (session: unknown) => listener?.('INITIAL_SESSION', session), emit: (session: unknown) => listener?.('SIGNED_IN', session) };
 }
 
 const until = (pred: () => boolean, ms = 2000) =>
@@ -148,6 +152,64 @@ describe('account store', () => {
     await useAccount.getState().signIn('a@b.c', 'secret123');
     await until(() => useAccount.getState().status === 'signedIn');
     expect(useAccount.getState().user?.email).toBe('a@b.c');
+  });
+
+  it('keeps a linked player through a visit without a connection, and loads the rest once it is back', async () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) });
+    const search = useRecent.getState().search;
+    useRecent.setState({ search: async () => {} });
+    const user = { id: 'u2', email: 'a@b.c' };
+    const fake = fakeClient();
+    accountDeps.client = () => fake.client;
+    fake.tables.profiles!.push({ id: 'u2', chesscom_username: 'mrfish' });
+    initAccount();
+    fake.emit({ user });
+    await until(() => useAccount.getState().statsStatus === 'ready');
+    fake.emit(null);
+    await until(() => useAccount.getState().status === 'signedOut');
+
+    // The next visit: an expired session that can't be renewed.
+    fake.net.session = false;
+    accountDeps.storedUser = () => user;
+    initAccount();
+    expect(useAccount.getState()).toMatchObject({ status: 'signedIn', chesscom: 'mrfish', profileLoaded: true });
+    fake.started(null);
+    await until(() => useAccount.getState().statsStatus === 'error');
+    expect(useAccount.getState()).toMatchObject({ status: 'signedIn', chesscom: 'mrfish' });
+    expect(useAccount.getState().error).toMatch(/can’t be reached/);
+
+    fake.net.session = true;
+    fake.emit({ user });
+    await until(() => useAccount.getState().statsStatus === 'ready');
+    expect(useAccount.getState().error).toBeNull();
+
+    // A failed save isn't repeated on every step of the analysis.
+    fake.net.down = true;
+    const entry = { info: {} as never, game: null, status: 'done' as const, done: 1, total: 1, accuracy: null, stat: stat('g9') };
+    const before = fake.net.upserts;
+    for (let i = 0; i < 5; i++) {
+      useRecent.setState({ listedFor: 'mrfish', status: 'ready', entries: [{ ...entry }] });
+      await saveFinished();
+    }
+    expect(fake.net.upserts).toBe(before + 1);
+    expect(useAccount.getState().error).toMatch(/^Couldn’t save your stats/);
+
+    useRecent.setState({ search, listedFor: null, entries: [] });
+    accountDeps.storedUser = () => null;
+    vi.unstubAllGlobals();
+  });
+
+  it('never takes an unreadable account for an unlinked one', async () => {
+    const fake = fakeClient();
+    accountDeps.client = () => fake.client;
+    fake.tables.profiles!.push({ id: 'u3', chesscom_username: 'mrfish' });
+    fake.net.down = true;
+    useAccount.setState({ error: null, profileLoaded: false });
+    initAccount();
+    fake.emit({ user: { id: 'u3', email: 'a@b.c' } });
+    await until(() => useAccount.getState().error !== null);
+    expect(useAccount.getState()).toMatchObject({ status: 'signedIn', profileLoaded: false });
   });
 
   it('stays disabled without a Supabase project', () => {
