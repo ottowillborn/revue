@@ -4,7 +4,7 @@ import type { RecentGame } from '../lib/chesscom';
 import type { Review } from '../lib/review/review';
 import { EMPTY_BOOK, loadOpeningBook, type OpeningBook } from '../lib/review/book';
 import { extractOpeningDrill, extractPuzzles, isTrainable, mergeItem } from '../lib/train/extract';
-import { pickSession, practise as reschedule } from '../lib/train/schedule';
+import { pickSession, practise as reschedule, withLatestSchedule } from '../lib/train/schedule';
 import { loadItems, saveItems } from '../lib/train/db';
 import { onGameReviewed } from '../lib/train/feed';
 import { ofTheme, type Theme } from '../lib/train/themes';
@@ -167,4 +167,20 @@ useReview.subscribe((s) => {
   void useTrain.getState().ingest(entry.info, listedFor, game, review, s.book);
 });
 
-if (typeof indexedDB !== 'undefined') void useTrain.getState().load();
+/** Takes over schedules answered in another tab. */
+export async function refreshSchedules() {
+  const stored = new Map((await trainDeps.load()).map((i) => [i.id, i]));
+  const latest = (i: TrainItem) => withLatestSchedule(i, stored.get(i.id));
+  hidden = hidden.map(latest);
+  const { items } = useTrain.getState();
+  const next = items.map(latest);
+  if (next.some((i, k) => i !== items[k])) useTrain.setState({ items: next });
+}
+
+if (typeof indexedDB !== 'undefined') {
+  void useTrain.getState().load();
+  if (typeof document !== 'undefined')
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && useTrain.getState().loaded) void refreshSchedules();
+    });
+}

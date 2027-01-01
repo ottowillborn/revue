@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { Side } from '../lib/types';
 import { findOpening, lineId, linesFor, loadLines, type BookLine, type BookOpening } from '../lib/learn/lines';
-import { loadProgress, pickLines, saveProgress, type Progress } from '../lib/learn/progress';
+import { loadProgress, pickLines, progressKey, saveProgress, type Progress } from '../lib/learn/progress';
 import { newSchedule, practise } from '../lib/train/schedule';
 import { useAccount, type View } from './account';
 import { useRecent } from './recent';
@@ -104,6 +104,12 @@ function followPlayer() {
 followPlayer();
 useAccount.subscribe(followPlayer);
 useRecent.subscribe(followPlayer);
+
+// Lines played in another tab.
+if (typeof window !== 'undefined')
+  window.addEventListener('storage', (e) => {
+    if (e.key === progressKey(player())) useLearn.setState({ progress: loadProgress(player()) });
+  });
 
 // Leaving Train closes the opening, so coming back starts at the overview.
 useAccount.subscribe((s, p) => {

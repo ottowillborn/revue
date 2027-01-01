@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { accountDeps, useAccount } from './account';
-import { ladderDeps, useLadder } from './ladder';
-import { loadClock, loadPending, saveClock } from '../lib/ladder/local';
+import { ladderDeps, syncPending, useLadder } from './ladder';
+import { loadClock, loadPending, saveClock, savePending } from '../lib/ladder/local';
 import type { LadderPuzzle } from '../lib/ladder/types';
 
 type Row = Record<string, unknown>;
@@ -140,6 +140,18 @@ describe('ladder store', () => {
     await ladder().load();
     expect(ladder().results.get('a')?.points).toBe(0);
     expect(ladder().pending).toEqual([]);
+  });
+
+  it("keeps another tab's unsent results", async () => {
+    await ladder().load();
+    failInsert = 'offline';
+    savePending('u1', [{ puzzleId: 'a', solved: true, timeMs: 1, mistakes: 0, points: 200, finishedAt: '' }]);
+    syncPending();
+    ladder().play();
+    expect(ladder().playing?.id).toBe('b');
+    ladder().finish({ solved: true, timeMs: 1000, mistakes: 0 });
+    await ladder().flush();
+    expect(loadPending('u1').map((r) => r.puzzleId)).toEqual(['a', 'b']);
   });
 
   it('reports a failed load and can try again', async () => {

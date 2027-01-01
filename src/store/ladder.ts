@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { LadderPuzzle, LadderResult, LadderRow } from '../lib/ladder/types';
 import { fromLadderRow, toLadderRow } from '../lib/ladder/types';
 import { nextPuzzle, points } from '../lib/ladder/score';
-import { loadPending, saveClock, savePending } from '../lib/ladder/local';
+import { loadPending, pendingKey, saveClock, savePending } from '../lib/ladder/local';
 import { accountDeps, useAccount } from './account';
 
 /**
@@ -166,4 +166,23 @@ useAccount.subscribe((s, p) => {
   if (s.user?.id !== p.user?.id) useLadder.setState({ ...EMPTY });
 });
 
-if (typeof window !== 'undefined') window.addEventListener('online', () => void useLadder.getState().flush());
+/** Takes over what another tab finished, so neither tab drops the other's unsent results. */
+export function syncPending() {
+  const user = userId();
+  const { status, results } = useLadder.getState();
+  if (!user || status !== 'ready') return;
+  const pending = loadPending(user);
+  const added = pending.filter((r) => !results.has(r.puzzleId));
+  useLadder.setState({ pending, ...(added.length ? { results: new Map([...results, ...added.map((r) => [r.puzzleId, r] as const)]) } : {}) });
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', () => {
+    const { status, load, flush } = useLadder.getState();
+    void (status === 'error' ? load() : flush());
+  });
+  window.addEventListener('storage', (e) => {
+    const user = userId();
+    if (user && e.key === pendingKey(user)) syncPending();
+  });
+}

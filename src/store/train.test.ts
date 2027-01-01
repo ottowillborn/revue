@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import 'fake-indexeddb/auto';
 import { parsePgn } from '../lib/pgn';
 import { SAMPLE_PGN } from '../lib/sample';
-import { loadItems } from '../lib/train/db';
+import { loadItems, saveItems } from '../lib/train/db';
 import { gameReviewed } from '../lib/train/feed';
 import { bookOf, fakeReview, sampleInfo } from '../test/trainFixtures';
 import { themeOf } from '../lib/train/themes';
-import { trainDeps, trainPlayer, useTrain } from './train';
+import { refreshSchedules, trainDeps, trainPlayer, useTrain } from './train';
 import { useRecent } from './recent';
 
 const game = parsePgn(SAMPLE_PGN);
@@ -97,6 +97,17 @@ describe('train store', () => {
     expect([...useTrain.getState().session!.ids].sort()).toEqual(own.sort());
     end();
     expect(start('puzzle', { theme: 'mate' })).toBe(false);
+  });
+
+  it('keeps what another tab answered since', async () => {
+    const old = useTrain.getState().items.find((i) => i.kind === 'puzzle')!;
+    const there = { ...old, srs: { box: 3, due: NOW + 1, seen: 9, correct: 8, lastAt: NOW + 1000, lastRight: true } };
+    await saveItems([there]);
+    // This tab's older copy, saved again after a re-analysis.
+    await saveItems([old]);
+    expect((await loadItems()).find((i) => i.id === old.id)!.srs).toEqual(there.srs);
+    await refreshSchedules();
+    expect(useTrain.getState().items.find((i) => i.id === old.id)!.srs).toEqual(there.srs);
   });
 
   it("ignores other players' items", () => {

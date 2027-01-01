@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { NO_STREAK, loadStreak, saveStreak, trained, type Streak } from '../lib/streak';
+import { NO_STREAK, loadStreak, saveStreak, streakKey, trained, type Streak } from '../lib/streak';
 import { useAccount } from './account';
 import { useLadder } from './ladder';
 import { useLearn } from './learn';
@@ -17,6 +17,13 @@ function follow() {
 useStreak.setState({ player: player(), streak: loadStreak(player()) });
 useAccount.subscribe(follow);
 useRecent.subscribe(follow);
+
+// Trained in another tab.
+if (typeof window !== 'undefined')
+  window.addEventListener('storage', (e) => {
+    const { player: p } = useStreak.getState();
+    if (e.key === streakKey(p)) useStreak.setState({ streak: loadStreak(p) });
+  });
 
 function count() {
   const { streak, player: p } = useStreak.getState();

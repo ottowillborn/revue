@@ -9,11 +9,11 @@ export type Progress = Record<string, Schedule>;
 /** Lines per session. */
 export const LINES_PER_SESSION = 3;
 
-const storageKey = (player: string | null) => `revue:lines:${player ?? 'guest'}`;
+export const progressKey = (player: string | null) => `revue:lines:${player ?? 'guest'}`;
 
 export function loadProgress(player: string | null): Progress {
   try {
-    const v: unknown = JSON.parse(localStorage.getItem(storageKey(player)) ?? 'null');
+    const v: unknown = JSON.parse(localStorage.getItem(progressKey(player)) ?? 'null');
     return v && typeof v === 'object' && !Array.isArray(v) ? (v as Progress) : {};
   } catch {
     return {};
@@ -22,7 +22,7 @@ export function loadProgress(player: string | null): Progress {
 
 export function saveProgress(player: string | null, progress: Progress) {
   try {
-    localStorage.setItem(storageKey(player), JSON.stringify(progress));
+    localStorage.setItem(progressKey(player), JSON.stringify(progress));
   } catch {
     // Storage full or blocked: this visit still works from memory.
   }

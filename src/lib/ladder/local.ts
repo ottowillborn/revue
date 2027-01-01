@@ -12,7 +12,7 @@ export interface LadderClock {
   mistakes: number;
 }
 
-const pendingKey = (user: string) => `revue:ladder:pending:${user}`;
+export const pendingKey = (user: string) => `revue:ladder:pending:${user}`;
 const clockKey = (user: string) => `revue:ladder:clock:${user}`;
 
 function read<T>(key: string): T | null {
