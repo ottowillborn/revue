@@ -97,8 +97,14 @@ export function linesFor(opening: BookOpening, side: Side): BookLine[] {
 // Chess.com and the book spell openings differently.
 
 const FILLER = new Set(['opening', 'game', 'defense', 'defence', 'the']);
+const keys = new Map<string, string>();
 /** "Petrov's Defense", "Petrovs Defense" and "Petrov Defense" all become "petrov". */
 function key(name: string): string {
+  let k = keys.get(name);
+  if (k === undefined) keys.set(name, (k = makeKey(name)));
+  return k;
+}
+function makeKey(name: string): string {
   return name
     .normalize('NFD')
     .replace(/[\u0300-\u036f'’.]/g, '')
@@ -141,10 +147,32 @@ const POPULAR = [
 export const popularOpenings = (openings: readonly BookOpening[]) =>
   POPULAR.map((n) => openings.find((o) => o.name === n)).filter((o): o is BookOpening => !!o);
 
-export function searchOpenings(openings: readonly BookOpening[], query: string): BookOpening[] {
-  const q = key(query) || query.trim().toLowerCase();
+/** An opening found by name, or by one of its variations ("Najdorf"), with the side that variation is for. */
+export interface Found {
+  opening: BookOpening;
+  side?: Side;
+  variation?: string;
+}
+
+export function searchOpenings(openings: readonly BookOpening[], query: string): Found[] {
+  const q = makeKey(query) || query.trim().toLowerCase();
   if (!q) return [];
-  return openings.filter((o) => key(o.name).includes(q) || o.name.toLowerCase().includes(q));
+  const hit = (name: string) => key(name).includes(q) || name.toLowerCase().includes(q);
+  const out: Found[] = openings.filter((o) => hit(o.name) || ALIASES[q] === o.name).map((opening) => ({ opening }));
+  const seen = new Set(out.map((f) => f.opening));
+  // The same line is filed under several openings: the most specific one has it.
+  const lines = new Set<string>();
+  for (const opening of [...openings].sort((a, b) => b.root.length - a.root.length)) {
+    if (seen.has(opening)) continue;
+    for (const side of opening.side === 'w' ? (['w', 'b'] as const) : (['b', 'w'] as const)) {
+      const line = linesFor(opening, side).find((l) => hit(l.name) && !lines.has(l.moves.join(' ')));
+      if (!line) continue;
+      out.push({ opening, side, variation: line.name });
+      for (const l of opening.lines) lines.add(l.moves.join(' '));
+      break;
+    }
+  }
+  return out;
 }
 
 /** The player's opening drills (positions they got wrong) that belong to `opening`. */

@@ -53,9 +53,13 @@ describe('the opening lines', () => {
   });
 
   it('can be searched', () => {
-    expect(searchOpenings(book, 'sicil').map((o) => o.name)).toContain('Sicilian Defense');
-    expect(searchOpenings(book, 'queens g').map((o) => o.name)).toContain("Queen's Gambit");
+    expect(searchOpenings(book, 'sicil').map((f) => f.opening.name)).toContain('Sicilian Defense');
+    expect(searchOpenings(book, 'queens g').map((f) => f.opening.name)).toContain("Queen's Gambit");
     expect(searchOpenings(book, 'zzz')).toEqual([]);
+    const [najdorf] = searchOpenings(book, 'najdorf');
+    expect(najdorf).toMatchObject({ opening: { name: 'Sicilian Defense' }, side: 'b', variation: expect.stringContaining('Najdorf') });
+    // Filed under King's Knight Opening too, which is less specific.
+    expect(searchOpenings(book, 'evans').map((f) => f.opening.name)).toEqual(['Italian Game']);
   });
 
   it('tell a move from another line from a mistake', () => {
