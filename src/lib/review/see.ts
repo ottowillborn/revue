@@ -1,6 +1,6 @@
-import { Chess, type Square } from 'chess.js';
+import { Chess } from 'chess.js';
 import type { Side } from '../types';
-import { VALUE, attackersOf, attacksFrom, parseBoard, sqIndex, sqName, type Board } from './board';
+import { VALUE, attackersOf, parseBoard, sqIndex, type Board } from './board';
 
 const other = (s: Side): Side => (s === 'w' ? 'b' : 'w');
 
@@ -64,21 +64,10 @@ export function bestCaptureGain(board: Board, side: Side): Exposure | null {
  * `minTargetValue` are ignored.
  */
 export function bestLegalCaptureGain(fen: string, minTargetValue = 0): number {
-  const [, turn, , enPassant] = fen.split(' ');
-  const side = turn as Side;
-  // Listing legal moves is slow, so only for the pieces that attack something worth taking.
-  const board = parseBoard(fen);
-  const worth = (i: number) => {
-    const p = board[i];
-    return !!p && p.color !== side && p.type !== 'k' && VALUE[p.type] >= minTargetValue;
-  };
-  const from = board.flatMap((p, i) => (p?.color === side && attacksFrom(board, i).some(worth) ? [i] : []));
-  const passing = VALUE.p >= minTargetValue && enPassant !== '-';
-  if (!from.length && !passing) return 0;
   const chess = new Chess(fen);
-  const moves = passing ? chess.moves({ verbose: true }) : from.flatMap((i) => chess.moves({ square: sqName(i) as Square, verbose: true }));
+  const side = chess.turn();
   let best = 0;
-  for (const m of moves) {
+  for (const m of chess.moves({ verbose: true })) {
     if (!m.captured || VALUE[m.captured] < minTargetValue) continue;
     const after = parseBoard(m.after);
     // What the capture took (plus any promotion gain), minus the best recapture sequence.

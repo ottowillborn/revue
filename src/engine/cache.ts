@@ -96,7 +96,8 @@ async function tx<T>(mode: IDBTransactionMode, fn: (store: IDBObjectStore) => ID
  * there is when the browser won't store anything.
  */
 const inMemory = new Map<string, PositionEval[]>();
-const MAX_IN_MEMORY = 24;
+/** A full list: a quick pass and a full review each, and a few more. */
+const MAX_IN_MEMORY = 48;
 
 function keepInMemory(key: string, evals: (PositionEval | undefined)[]) {
   inMemory.delete(key);

@@ -158,7 +158,7 @@ the WASM by name). No other Stockfish build is shipped.
 - **Recent games:** each game says how it ended (checkmate, resignation,
   timeout…). The last fetched list shows at once and new games are added
   on top when Chess.com answers. An open list checks again every 5 minutes, and
-  when you come back to the tab.
+  when you come back to the tab; sooner after a check that failed.
 - **Offline:** the last fetched list and every game you open or paste are kept
   in `localStorage`. Without a connection (or when Chess.com doesn't answer)
   the list shows those saved games, marked *Offline — showing saved games*;
@@ -252,12 +252,14 @@ src/
 ```
 
 - **What is cached.** Evaluations go to IndexedDB per game and engine settings, also
-  part-way through, so a reload carries on where it stopped. What the list shows of
+  part-way through, so a reload carries on where it stopped. The newest 1,000 or so are kept. What the list shows of
   each analyzed game (accuracy, stats, *reviewed*) is in `localStorage`
   (`src/lib/analyzed.ts`), so a reload doesn't rebuild the reviews. A release that
   changes the review code rebuilds them once, from the cached evaluations.
 - **Engine.** Workers load `/engine/stockfish-19-lite-single.js` directly
   (`new Worker`, not bundled). The single-threaded build needs no COOP/COEP.
+  The `.wasm` is downloaded once and handed to every worker. One that crashes or stops
+  answering is replaced and its position searched again.
   Each run has an ID; cancelling sends `stop`, waits for `bestmove`, and drops
   stale results. Loading a new game mid-analysis cancels the old run.
   `lowerbound`/`upperbound` info lines are ignored. Checkmate, stalemate and
