@@ -42,8 +42,8 @@ the WASM by name). No other Stockfish build is shipped.
 - **Flags:** the flag on a game's row marks it to look at later; the flag button
   above the list shows only those. Flagged games stay listed after newer ones
   push them out of the latest 20. Kept in this browser (`localStorage`).
-- **Flag from Chess.com:** a browser extension asks "Flag for ReVue" when a game
-  ends. See [Browser extension](#browser-extension).
+- **Flag from Chess.com:** a browser extension offers **Flag for ReVue** and **Review
+  now** when a game ends. See [Browser extension](#browser-extension).
 - **Account (optional):** with a Supabase project configured, ReVue centres
   on your account. Signed out, home explains it and offers sign-up (email and
   password). Signed in, it asks once for your Chess.com username, then home is
@@ -176,9 +176,16 @@ browsers on a computer. It has no build step:
 When a game on chess.com ends, a prompt with the blinking eye offers **Flag for
 ReVue**, with Undo. The flag waits in the extension's storage until ReVue is open in
 the same browser (production, or `http://localhost`), which then saves it and lists
-the game as flagged. Nothing is sent anywhere else. Games against bots have no
-public record, so there is no prompt; variants aren't listed by ReVue, so a flag on
-one doesn't show.
+the game as flagged. Nothing is sent anywhere else.
+
+**Review now** opens the game in a new ReVue tab straight away. The extension reads it
+from the address Chess.com's own game page uses (`/callback/live/game/<id>`), which is
+undocumented but has the game as soon as it is over. If that stops working, ReVue
+looks the game up in the public API under your username, which can take a few minutes
+to list it. Only finished games are ever read.
+
+Games against bots have no public record, so there is no prompt. ReVue can't review
+variants, so neither button does anything useful after one.
 
 The end of a game is recognized by Chess.com's dialog, any class starting
 `game-over-modal` (`GAME_OVER` in `extension/chesscom.js`). If the prompt stops

@@ -68,16 +68,18 @@ export function parseOpened(text: string | null | undefined): RecentGame[] {
   }
 }
 
+/** A game reviewed straight from Chess.com has its address but maybe not the id it is later listed under. */
+const sameGame = (a: RecentGame, b: RecentGame) => a.id === b.id || (!!a.url && a.url === b.url);
+
 /** Adds `game` to the front of the opened list (once), keeping at most OPENED_LIMIT. */
 export function addOpened(list: RecentGame[], game: RecentGame, limit = OPENED_LIMIT): RecentGame[] {
-  return [game, ...list.filter((g) => g.id !== game.id)].slice(0, limit);
+  return [game, ...list.filter((g) => !sameGame(g, game))].slice(0, limit);
 }
 
 /** The saved list followed by opened games not already in it. */
 export function savedEntries(list: SavedList | null, opened: RecentGame[]): RecentGame[] {
   const games = list?.games ?? [];
-  const ids = new Set(games.map((g) => g.id));
-  return [...games, ...opened.filter((g) => !ids.has(g.id))];
+  return [...games, ...opened.filter((o) => !games.some((g) => sameGame(g, o)))];
 }
 
 function clock(ms: number): string {

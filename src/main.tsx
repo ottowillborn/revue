@@ -12,6 +12,7 @@ import './store/newGames';
 import './store/streak';
 import { followFlags } from './store/flags';
 import { startFlagBridge } from './store/flagBridge';
+import { startReviewNow } from './store/reviewNow';
 import { initNav } from './store/nav';
 import { liftSplash } from './splash';
 import { Tutorial } from './components/tutorial/Tutorial';
@@ -24,6 +25,7 @@ startAutoRefresh();
 followFlags();
 startFlagBridge();
 restoreSavedGamesIfOffline();
+startReviewNow();
 // Back online while the saved list is shown: fetch the live one.
 window.addEventListener('online', () => {
   if (useSaved.getState().showingSaved) void useRecent.getState().refresh();

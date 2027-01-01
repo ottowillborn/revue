@@ -1,5 +1,7 @@
 /**
- * On chess.com: when a game ends, offers to flag it for ReVue. The choice
+ * On chess.com: when a game ends, offers to review it in ReVue now, or to flag
+ * it for later. "Review now" opens a ReVue tab, which asks revue.js for the game
+ * left in the extension's storage under "review". A flag
  * waits in the extension's storage (one "flag:<game>" entry each) until ReVue
  * is open in this browser; see revue.js.
  */
@@ -7,6 +9,9 @@
   const { gameKey, createWatcher } = globalThis.ReVueFlag;
   // Chess.com has renamed the parts of this dialog before, but kept this prefix.
   const GAME_OVER = '[class*="game-over-modal"], [data-cy*="game-over-modal"]';
+  const REVUE = 'https://revue-kappa.vercel.app/';
+  /** Opening a tab is only allowed for about 5 seconds after the click. */
+  const FETCH_MS = 3500;
   const LOOK_EVERY_MS = 500;
   const FLAGGED_SHOWN_MS = 6000;
   const ANSWERED_KEPT = 50;
@@ -34,7 +39,8 @@
     button { all: unset; box-sizing: border-box; cursor: pointer; border-radius: 10px; }
     button:hover { background: #1c2127; }
     button:focus-visible { outline: 2px solid #f2a65a; }
-    .undo { padding: 12px; color: #f2a65a; }
+    .action { padding: 12px; color: #f2a65a; white-space: nowrap; }
+    .action:disabled { cursor: default; background: none; color: #a5aeb9; }
     .close { display: grid; place-items: center; width: 36px; height: 44px; color: #a5aeb9; }
     .close svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
     .eye { flex: none; fill: none; stroke: #e6e9ed; stroke-width: 2.25; stroke-linecap: round; }
@@ -76,6 +82,24 @@
     const { answered: list = [] } = await chrome.storage.local.get('answered');
     if (!list.includes(key)) await chrome.storage.local.set({ answered: [key, ...list].slice(0, ANSWERED_KEPT) });
   }
+
+  /**
+   * The finished game as Chess.com's own game page loads it: moves, headers and
+   * clocks, before the public API has it. Undocumented, so it is passed on as it
+   * is and read by ReVue (src/lib/pageGame.ts), which finds the game itself when
+   * this is null.
+   */
+  async function fetchGame(key) {
+    try {
+      const res = await fetch(`/callback/${key.replace('/', '/game/')}`, { signal: AbortSignal.timeout(FETCH_MS) });
+      return res.ok ? await res.json() : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** The side at the bottom of the board: the player's, unless they turned it. */
+  const bottomSide = () => (document.querySelector('wc-chess-board, chess-board, .board')?.classList.contains('flipped') ? 'b' : 'w');
 
   function button(className, content, onClick, label) {
     const b = document.createElement('button');
@@ -127,12 +151,35 @@
       }
       if (shown === mine) next();
     };
+    const reviewNow = async (e) => {
+      const b = e.currentTarget;
+      b.disabled = true;
+      b.textContent = 'Opening…';
+      const bottom = bottomSide();
+      const data = await fetchGame(key);
+      try {
+        await chrome.storage.local.set({ review: { key, data, bottom, at: Date.now() } });
+      } catch {
+        // ReVue looks the game up itself.
+      }
+      if (!window.open(`${REVUE}#review=${key}`, '_blank')) {
+        b.disabled = false;
+        b.textContent = 'Blocked. Try again';
+        return;
+      }
+      if (shown === mine) hide();
+      void answered(key).catch(() => {});
+    };
     const offer = () => {
       clearTimeout(mine.timer);
-      card.replaceChildren(button('main', `${EYE}Flag for ReVue`, () => void choose(true, done)), close);
+      card.replaceChildren(
+        button('main', `${EYE}Flag for ReVue`, () => void choose(true, done)),
+        button('action', 'Review now', (e) => void reviewNow(e)),
+        close,
+      );
     };
     const done = () => {
-      card.replaceChildren(note('Flagged for ReVue'), button('undo', 'Undo', () => void choose(false, offer)), close);
+      card.replaceChildren(note('Flagged for ReVue'), button('action', 'Undo', () => void choose(false, offer)), close);
       mine.timer = setTimeout(hide, FLAGGED_SHOWN_MS);
     };
     offer();

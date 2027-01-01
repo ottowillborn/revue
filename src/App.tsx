@@ -12,6 +12,7 @@ import { Icon } from './components/icons';
 import { AccountMenu } from './components/Account';
 import { Dashboard } from './components/Dashboard';
 import { Landing } from './components/Landing';
+import { useReviewNow } from './store/reviewNow';
 import { useAccount, type View } from './store/account';
 import { useTrain } from './store/train';
 import { useLadder } from './store/ladder';
@@ -65,6 +66,7 @@ export default function App() {
   const setView = useAccount((s) => s.setView);
   const accounts = useAccount((s) => s.enabled);
   const status = useAccount((s) => s.status);
+  const reviewNow = useReviewNow();
   const goHome = () => setView('home');
   // Back leaves the open game, or the opening being learned, for the page it was opened from.
   const back = () => {
@@ -126,7 +128,20 @@ export default function App() {
         </header>
         <main className="flex-1">
           <ErrorBoundary onReset={goHome}>
-            {game ? <ReviewScreen key={game.key} /> : page}
+            {game ? (
+              <ReviewScreen key={game.key} />
+            ) : reviewNow.status === 'opening' ? (
+              <Loading label="Opening your game…" className="mt-16" />
+            ) : (
+              <>
+                {reviewNow.status === 'error' && (
+                  <p role="alert" className="mx-auto mt-4 w-full max-w-4xl px-4 text-sm text-rose-300">
+                    {reviewNow.error}
+                  </p>
+                )}
+                {page}
+              </>
+            )}
           </ErrorBoundary>
         </main>
         <footer className="px-4 py-3 text-xs text-ink-400">

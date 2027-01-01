@@ -297,12 +297,18 @@ export function reopen(id: string) {
   const { entries, open } = useRecent.getState();
   if (entries.some((e) => e.info.id === id)) return open(id);
   const info = loadOpened().find((g) => g.id === id);
-  const game = info && toEntry(info).game;
-  if (!game) return;
+  if (info) openInfo(info);
+}
+
+/** Opens a game that may not be listed. False when its PGN can't be read. */
+export function openInfo(info: RecentGame): boolean {
+  const { game } = toEntry(info);
+  if (!game) return false;
   reopening = info;
-  openedFrom = { key: game.key, id };
+  openedFrom = { key: game.key, id: info.id };
   useGame.getState().openGame(game, info.userColor === 'b' ? 'black' : 'white', playerOf(info));
   reopening = null;
+  return true;
 }
 
 // Every opened game is remembered: list games by their Chess.com info, others (pasted, files) as local entries.

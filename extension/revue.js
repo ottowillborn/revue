@@ -1,6 +1,7 @@
 /**
  * On ReVue: hands the page the games flagged on Chess.com, and forgets each
- * once the page says it is saved. The page's side is src/store/flagBridge.ts.
+ * once the page says it is saved (src/store/flagBridge.ts). Also the game of a
+ * "Review now", when the page asks for it (src/store/reviewNow.ts).
  */
 (() => {
   const PREFIX = 'flag:';
@@ -20,15 +21,23 @@
     if (done.length) await chrome.storage.local.remove(done);
   }
 
+  async function sendReview(key) {
+    const { review } = await chrome.storage.local.get('review');
+    if (review?.key === key) window.postMessage({ type: 'revue:review', ...review }, location.origin);
+  }
+
   const quietly = (p) => void p.catch(() => {}); // The extension was updated or removed under this page.
 
   window.addEventListener('message', (e) => {
     if (e.source !== window || e.origin !== location.origin) return;
     if (e.data?.type === 'revue:ready') quietly(send());
+    if (e.data?.type === 'revue:get-review') quietly(sendReview(e.data.key));
     if (e.data?.type === 'revue:flags-saved' && Array.isArray(e.data.flags)) quietly(saved(e.data.flags));
   });
   chrome.storage.onChanged.addListener((changes) => {
     if (Object.entries(changes).some(([k, c]) => k.startsWith(PREFIX) && c.newValue)) quietly(send());
   });
   quietly(send());
+  // The page may have asked before this script was there.
+  window.postMessage({ type: 'revue:extension' }, location.origin);
 })();
