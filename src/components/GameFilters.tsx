@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import { useGameFilter } from '../store/gameFilter';
 import { activeFilters, type GameFilter, type GameSort } from '../lib/gameFilter';
 import { Icon } from './icons';
@@ -45,14 +45,24 @@ function Select({ label, value, options, onChange, active, className = '' }: {
 }
 
 function Chips({ label, value, options, onChange }: { label: string; value: string; options: Options; onChange: (v: string) => void }) {
+  // One Tab stop; the arrow keys choose, as in any radio group.
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const by = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+    if (!by) return;
+    e.preventDefault();
+    const next = (options.findIndex(([v]) => v === value) + by + options.length) % options.length;
+    onChange(options[next]![0]);
+    (e.currentTarget.children[next] as HTMLElement).focus();
+  };
   return (
-    <div role="radiogroup" aria-label={label} className="flex rounded-lg border border-ink-700 bg-ink-900 p-0.5">
+    <div role="radiogroup" aria-label={label} onKeyDown={onKeyDown} className="flex max-w-full flex-wrap rounded-lg border border-ink-700 bg-ink-900 p-0.5">
       {options.map(([v, text]) => (
         <button
           key={v}
           type="button"
           role="radio"
           aria-checked={value === v}
+          tabIndex={value === v ? 0 : -1}
           onClick={() => onChange(v)}
           className={`rounded-md px-2.5 py-1 text-sm capitalize pointer-coarse:py-2 ${
             value === v ? 'bg-ink-700 text-ink-100' : 'text-ink-400 hover:text-ink-100'
@@ -138,12 +148,22 @@ export function GameFilters({ timeClasses, children }: { timeClasses: Iterable<s
   );
 }
 
+/** Resets the filters, next to a message that they leave nothing. */
+export function ClearFilters() {
+  const clear = useGameFilter((s) => s.clear);
+  return (
+    <button type="button" onClick={clear} className="rounded px-1 py-0.5 text-ember underline-offset-2 hover:underline pointer-coarse:min-h-11">
+      Clear filters
+    </button>
+  );
+}
+
 /** Sort menu for the list, with how many games the filters leave. */
 export function GameSortMenu({ shown, total }: { shown: number; total: number }) {
   const { filter, sort, setSort } = useGameFilter();
   return (
-    <div className="ml-auto flex items-center justify-end gap-2">
-      <span className="whitespace-nowrap text-xs text-ink-400 tabular" aria-live="polite">
+    <div className="ml-auto flex min-w-0 items-center justify-end">
+      <span className="whitespace-nowrap text-xs text-ink-400 tabular not-empty:mr-2" aria-live="polite">
         {activeFilters(filter) > 0 && `${shown} of ${total}`}
       </span>
       <Select label="Sort games" value={sort} options={SORTS} active={sort !== 'newest'} onChange={(v) => setSort(v as GameSort)} />

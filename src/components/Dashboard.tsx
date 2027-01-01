@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { startSync, useAccount } from '../store/account';
 import { QUICK_SETTINGS, useRecent } from '../store/recent';
 import { isValidUsername } from '../lib/chesscom';
@@ -17,11 +18,11 @@ import {
   ratingSeries,
   timeManagement,
   type Phase,
-  type TrendPoint,
 } from '../lib/stats';
 import { LABEL_META, LabelIcon } from './labels';
 import { RecentList } from './RecentGames';
-import { CARD, SERIES, date, fmt, useWidth } from './stats/shared';
+import { CARD, date, fmt } from './stats/shared';
+import { AccuracyChart } from './stats/AccuracyChart';
 import { RatingChart } from './stats/RatingChart';
 import { TimeManagement } from './stats/TimeManagement';
 import { Splits } from './stats/Splits';
@@ -30,7 +31,7 @@ import { Patterns } from './stats/Patterns';
 import { useGameFilter } from '../store/gameFilter';
 import { useFlags } from '../store/flags';
 import { filterStats } from '../lib/gameFilter';
-import { GameFilters } from './GameFilters';
+import { ClearFilters, GameFilters } from './GameFilters';
 import { useTrain, useTrainPlayer } from '../store/train';
 import { drillsByOpening, openingKey } from '../lib/train/openings';
 import { findOpening } from '../lib/learn/lines';
@@ -112,147 +113,6 @@ function Tile({ label, value, sub }: { label: string; value: string; sub?: strin
 }
 
 // ---------------------------------------------------------------------------
-
-const H = 220;
-const PAD = { l: 32, r: 12, t: 12, b: 24 };
-
-function AccuracyChart({ points }: { points: TrendPoint[] }) {
-  const [ref, width] = useWidth<HTMLDivElement>();
-  const [hover, setHover] = useState<number | null>(null);
-  const [table, setTable] = useState(false);
-
-  const min = Math.max(0, Math.floor((Math.min(...points.map((p) => p.accuracy)) - 5) / 10) * 10);
-  const iw = Math.max(0, width - PAD.l - PAD.r);
-  const ih = H - PAD.t - PAD.b;
-  const x = (i: number) => PAD.l + (points.length === 1 ? iw / 2 : (i / (points.length - 1)) * iw);
-  const y = (v: number) => PAD.t + ih - ((v - min) / (100 - min)) * ih;
-  const ticks = Array.from({ length: Math.floor((100 - min) / 10) + 1 }, (_, i) => min + i * 10);
-  const line = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.rolling).toFixed(1)}`).join('');
-  const h = hover != null ? points[hover] : null;
-
-  function onMove(e: React.PointerEvent<SVGSVGElement>) {
-    const r = e.currentTarget.getBoundingClientRect();
-    const px = e.clientX - r.left;
-    const i = points.length === 1 ? 0 : Math.round(((px - PAD.l) / iw) * (points.length - 1));
-    setHover(Math.max(0, Math.min(points.length - 1, i)));
-  }
-
-  return (
-    <section className={CARD} aria-labelledby="acc-title">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="acc-title" className="font-medium">
-          Accuracy
-        </h2>
-        <div className="flex items-center gap-3 whitespace-nowrap text-xs text-ink-400">
-          <span className="flex items-center gap-1.5">
-            <svg width="10" height="10" aria-hidden="true">
-              <circle cx="5" cy="5" r="4" fill="var(--color-ink-400)" />
-            </svg>
-            each game
-          </span>
-          <span className="flex items-center gap-1.5">
-            <svg width="16" height="10" aria-hidden="true">
-              <path d="M1 5h14" stroke={SERIES} strokeWidth="2" strokeLinecap="round" />
-            </svg>
-            10-game average
-          </span>
-          <button type="button" onClick={() => setTable((t) => !t)} className="underline-offset-2 hover:text-ink-100 hover:underline">
-            {table ? 'Chart' : 'Table'}
-          </button>
-        </div>
-      </div>
-      {table ? (
-        <div className="scrollbar-thin mt-3 max-h-64 overflow-y-auto">
-          <table className="w-full text-sm">
-            <thead className="text-left text-xs text-ink-400">
-              <tr>
-                <th className="py-1 font-normal">Date</th>
-                <th className="py-1 font-normal">Opponent</th>
-                <th className="py-1 text-right font-normal">Accuracy</th>
-                <th className="py-1 text-right font-normal">10-game avg</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[...points].reverse().map((p) => (
-                <tr key={p.stat.gameId} className="border-t border-ink-800">
-                  <td className="py-1 text-ink-300">{date(p.stat.playedAt)}</td>
-                  <td className="truncate py-1">{p.stat.opponent}</td>
-                  <td className="py-1 text-right font-mono tabular">{fmt(p.accuracy)}</td>
-                  <td className="py-1 text-right font-mono text-ink-300 tabular">{fmt(p.rolling)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <div ref={ref} className="relative mt-3">
-          {width > 0 && (
-            <svg
-              width={width}
-              height={H}
-              role="img"
-              aria-label={`Accuracy over ${points.length} games; latest 10-game average ${fmt(points.at(-1)?.rolling)}`}
-              onPointerMove={onMove}
-              onPointerLeave={() => setHover(null)}
-              className="touch-pan-y"
-            >
-              {ticks.map((t) => (
-                <g key={t}>
-                  <line x1={PAD.l} x2={width - PAD.r} y1={y(t)} y2={y(t)} stroke="var(--color-ink-800)" strokeWidth="1" />
-                  <text x={PAD.l - 6} y={y(t) + 3.5} textAnchor="end" className="fill-ink-400 font-mono text-[10px]">
-                    {t}
-                  </text>
-                </g>
-              ))}
-              <text x={PAD.l} y={H - 6} className="fill-ink-400 text-[10px]">
-                {date(points[0]!.stat.playedAt)}
-              </text>
-              <text x={width - PAD.r} y={H - 6} textAnchor="end" className="fill-ink-400 text-[10px]">
-                {date(points.at(-1)!.stat.playedAt)}
-              </text>
-              {h && <line x1={x(hover!)} x2={x(hover!)} y1={PAD.t} y2={PAD.t + ih} stroke="var(--color-ink-600)" strokeWidth="1" />}
-              {points.map((p, i) => (
-                <circle
-                  key={p.stat.gameId}
-                  cx={x(i)}
-                  cy={y(p.accuracy)}
-                  r={hover === i ? 5 : 4}
-                  fill="var(--color-ink-400)"
-                  stroke="var(--color-ink-900)"
-                  strokeWidth="2"
-                  opacity={hover === null || hover === i ? 1 : 0.6}
-                />
-              ))}
-              <path d={line} fill="none" stroke={SERIES} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
-              {h && <circle cx={x(hover!)} cy={y(h.rolling)} r="4" fill={SERIES} stroke="var(--color-ink-900)" strokeWidth="2" />}
-            </svg>
-          )}
-          {h && (
-            <div
-              className="pointer-events-none absolute top-0 z-10 w-44 rounded-lg border border-ink-700 bg-ink-950/95 px-3 py-2 text-xs shadow-xl"
-              style={{ left: Math.min(Math.max(0, x(hover!) - 88), Math.max(0, width - 176)) }}
-            >
-              <p className="text-ink-400">
-                {date(h.stat.playedAt)} · <span className="capitalize">{h.stat.timeClass}</span>
-              </p>
-              <p className="truncate text-ink-100">
-                vs {h.stat.opponent} · {h.stat.outcome === 'win' ? 'won' : h.stat.outcome === 'loss' ? 'lost' : 'draw'}
-              </p>
-              <p className="mt-1 flex justify-between">
-                <span className="text-ink-400">Accuracy</span>
-                <span className="font-mono tabular">{fmt(h.accuracy)}</span>
-              </p>
-              <p className="flex justify-between">
-                <span className="text-ink-400">10-game avg</span>
-                <span className="font-mono tabular">{fmt(h.rolling)}</span>
-              </p>
-            </div>
-          )}
-        </div>
-      )}
-    </section>
-  );
-}
 
 function ErrorProfile({
   profile,
@@ -408,15 +268,78 @@ function Openings({ rows }: { rows: ReturnType<typeof openingTable> }) {
   );
 }
 
+function Problem({ children, retry }: { children: ReactNode; retry?: () => void }) {
+  return (
+    <div role="alert" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+      <p className="min-w-0">{children}</p>
+      {retry && (
+        <button type="button" onClick={retry} className="rounded-md border border-rose-500/40 px-3 py-1 hover:bg-rose-500/10 pointer-coarse:min-h-11">
+          Try again
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** Sync problems only; progress shows on the games list below. */
 function SyncStatus({ chesscom }: { chesscom: string }) {
-  const listedFor = useRecent((s) => s.listedFor);
-  const status = useRecent((s) => s.status);
-  const recentError = useRecent((s) => s.error);
+  const listError = useRecent((s) => (s.listedFor === chesscom && s.status === 'error' ? s.error : null));
   const error = useAccount((s) => s.error);
-  if (error) return <p className="text-xs text-rose-300">{error}</p>;
-  if (listedFor === chesscom && status === 'error') return <p className="text-xs text-rose-300">{recentError}</p>;
-  return null;
+  const statsFailed = useAccount((s) => s.statsStatus === 'error');
+  const loadStats = useAccount((s) => s.loadStats);
+  return (
+    <>
+      {error && <Problem retry={statsFailed ? () => void loadStats() : undefined}>{error}</Problem>}
+      {listError && <Problem retry={startSync}>{listError}</Problem>}
+    </>
+  );
+}
+
+/** Latest rating per time control, and its change over 30 days. */
+function Ratings({ chesscom }: { chesscom: string }) {
+  const stats = useAccount((s) => s.stats);
+  // The games themselves don't change as the queue works through them.
+  const listed = useRecent(useShallow((s) => (s.listedFor === chesscom ? s.entries.map((e) => e.info) : [])));
+  // Ratings from the listed games too, so they show before any stats are saved.
+  const rated = useMemo(
+    () =>
+      ratingChanges(
+        [
+          ...stats,
+          ...listed.map((g) => ({
+            timeClass: g.timeClass,
+            rating: (g.userColor === 'w' ? g.white : g.black).rating || null,
+            playedAt: new Date(g.endTime * 1000).toISOString(),
+          })),
+        ],
+        Date.now(),
+      ),
+    [stats, listed],
+  );
+  return (
+    <p className="mt-0.5 min-h-10 text-sm text-ink-400 sm:min-h-5">
+      Chess.com
+      {rated.map((r) => (
+        // The separator stays outside, so the line can break after it.
+        <Fragment key={r.timeClass}>
+          {' · '}
+          <span className="whitespace-nowrap">
+            <span className="inline-block capitalize">{r.timeClass}</span> <span className="font-mono text-ink-200 tabular">{r.rating}</span>
+            {r.change !== 0 && (
+              <span
+                className={`ml-1 font-mono text-xs tabular ${r.change > 0 ? 'text-emerald-300' : 'text-rose-300'}`}
+                title={`${r.change > 0 ? 'Up' : 'Down'} ${Math.abs(r.change)} since ${date(r.since)}`}
+              >
+                <span aria-hidden>{r.change > 0 ? '↑' : '↓'}</span>
+                <span className="sr-only">{r.change > 0 ? 'up ' : 'down '}</span>
+                {Math.abs(r.change)}
+              </span>
+            )}
+          </span>
+        </Fragment>
+      ))}
+    </p>
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -429,7 +352,8 @@ export function Dashboard() {
   const stats = useAccount((s) => s.stats);
   const statsStatus = useAccount((s) => s.statsStatus);
   const listedFor = useRecent((s) => s.listedFor);
-  const entries = useRecent((s) => s.entries);
+  // Not the entries themselves: they change with every position the queue analyzes.
+  const empty = useRecent((s) => s.entries.length === 0);
   const filter = useGameFilter((s) => s.filter);
 
   // The dashboard always lists the player's own games (Analyze may have listed someone else's).
@@ -437,7 +361,7 @@ export function Dashboard() {
     if (chesscom) startSync();
   }, [chesscom]);
 
-  const timeClasses = [...new Set(stats.map((s) => s.timeClass))];
+  const timeClasses = useMemo(() => [...new Set(stats.map((s) => s.timeClass))], [stats]);
   const listStatus = useRecent((s) => s.status);
   const flagged = useFlags((s) => s.ids);
   const shown = useMemo(() => filterStats(stats, filter, Date.now(), flagged), [stats, filter, flagged]);
@@ -458,22 +382,10 @@ export function Dashboard() {
     const repeated = repeatedMistakes(own).slice(0, 1).map((h) => ({ id: `mistake-${h.cause}`, text: habitSentence(h) }));
     return [...repeated, ...patterns(shown)];
   }, [shown, trainItems, chesscom]);
-  // Ratings from the listed games too, so they show before any stats are saved.
-  const rated = useMemo(() => {
-    const listed =
-      listedFor === chesscom
-        ? entries.map((e) => ({
-            timeClass: e.info.timeClass,
-            rating: (e.info.userColor === 'w' ? e.info.white : e.info.black).rating || null,
-            playedAt: new Date(e.info.endTime * 1000).toISOString(),
-          }))
-        : [];
-    return ratingChanges([...stats, ...listed], Date.now());
-  }, [stats, entries, listedFor, chesscom]);
   const games = listedFor === chesscom ? <RecentList title="Your recent games" own note={false} timeClasses={timeClasses} /> : null;
 
   // Without a list to carry the filters, the stats still get them.
-  const noList = listStatus === 'error' || (listStatus === 'ready' && entries.length === 0);
+  const noList = listStatus === 'error' || (listStatus === 'ready' && empty);
 
   if (!profileLoaded) return <Loading label="Loading your account…" className="mt-16" />;
   if (!chesscom) {
@@ -495,25 +407,7 @@ export function Dashboard() {
     <div className="enter mx-auto w-full max-w-4xl px-4 py-6 sm:py-8">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">{chesscom}</h1>
-        <p className="mt-0.5 min-h-10 text-sm text-ink-400 sm:min-h-5">
-          Chess.com
-          {rated.map((r) => (
-            <span key={r.timeClass} className="whitespace-nowrap">
-              {' · '}
-              <span className="capitalize">{r.timeClass}</span> <span className="font-mono text-ink-200 tabular">{r.rating}</span>
-              {r.change !== 0 && (
-                <span
-                  className={`ml-1 font-mono text-xs tabular ${r.change > 0 ? 'text-emerald-300' : 'text-rose-300'}`}
-                  title={`${r.change > 0 ? 'Up' : 'Down'} ${Math.abs(r.change)} since ${new Date(r.since).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`}
-                >
-                  <span aria-hidden>{r.change > 0 ? '↑' : '↓'}</span>
-                  <span className="sr-only">{r.change > 0 ? 'up ' : 'down '}</span>
-                  {Math.abs(r.change)}
-                </span>
-              )}
-            </span>
-          ))}
-        </p>
+        <Ratings chesscom={chesscom} />
       </div>
 
       <div className="mt-5 space-y-4">
@@ -530,8 +424,10 @@ export function Dashboard() {
         ) : shown.length === 0 ? (
           <>
             {stats.length ? (
-              <p className="text-sm text-ink-400">No stats match these filters.</p>
-            ) : (
+              <p className="text-sm text-ink-400">
+                No stats match these filters. <ClearFilters />
+              </p>
+            ) : noList || statsStatus === 'error' ? null : (
               <div className={CARD}>
                 <p className="font-medium">Your stats are on their way</p>
                 <p className="mt-1 text-sm text-ink-400">
