@@ -49,7 +49,7 @@ export function ExtensionSteps() {
   );
 }
 
-/** How to install the browser extension, where it can be and isn't yet; or how to update an old one, which doesn't update by itself. */
+/** How to install the browser extension, where it can be and isn't yet; or how to update an old one, which doesn't update by itself. A plain label once it is up to date. */
 export function ExtensionHint() {
   const { installed, outdated } = useExtension();
   const [open, setOpen] = useState(false);
@@ -69,7 +69,15 @@ export function ExtensionHint() {
     };
   }, [open]);
 
-  if (installed ? !outdated : !canUseExtension()) return null;
+  if (installed && !outdated) {
+    return (
+      <span className="flex items-center gap-1 whitespace-nowrap text-xs text-ink-400">
+        <Icon name="puzzle" className="h-3.5 w-3.5 text-emerald-300" />
+        Extension installed
+      </span>
+    );
+  }
+  if (!installed && !canUseExtension()) return null;
   return (
     <span ref={root} className="relative">
       <button

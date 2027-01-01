@@ -176,7 +176,8 @@ browsers on a computer. It has no build step:
 3. **Load unpacked** → choose the folder.
 4. Reload any open Chess.com and ReVue tabs.
 
-Above the games list, **Get the extension** gives the same steps until it is installed.
+Above the games list, **Get the extension** gives the same steps until it is installed,
+and then says **Extension installed**.
 Loaded this way it doesn't update by itself: replace the folder's files and reload it in
 `chrome://extensions`. ReVue says **Extension update available** when the installed one is
 older than the `version` in `extension/manifest.json`, so raise that with every change to it.
