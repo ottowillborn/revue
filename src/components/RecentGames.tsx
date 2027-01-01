@@ -1,10 +1,9 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { QUICK_SETTINGS, setListView, useRecent, type RecentEntry } from '../store/recent';
 import { isValidUsername } from '../lib/chesscom';
 import { Loading } from './Eye';
 import { Icon } from './icons';
-import { SPRING } from './motion';
+import { date } from './stats/shared';
 import { useAccount } from '../store/account';
 import { useSaved } from '../store/saved';
 import { useGameFilter } from '../store/gameFilter';
@@ -14,7 +13,7 @@ import { gameKey } from '../lib/flags';
 import { endingOf } from '../lib/ending';
 import { isNewGame } from '../lib/newGames';
 import { filterGames } from '../lib/gameFilter';
-import { GameFilters, GameSortMenu } from './GameFilters';
+import { ClearFilters, GameFilters, GameSortMenu } from './GameFilters';
 
 const OUTCOME_STYLE = {
   win: 'bg-emerald-500/15 text-emerald-300',
@@ -25,10 +24,7 @@ const OUTCOME_STYLE = {
 const OUTCOME_TEXT = { win: 'Won', loss: 'Lost', draw: 'Draw' } as const;
 
 function formatDate(endTime: number): string {
-  if (!endTime) return '';
-  const d = new Date(endTime * 1000);
-  const sameYear = d.getFullYear() === new Date().getFullYear();
-  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) });
+  return endTime ? date(endTime * 1000) : '';
 }
 
 /** Within this many points of the average counts as about average. */
@@ -98,7 +94,7 @@ function FullReviewMark({ entry }: { entry: RecentEntry }) {
 
 interface RowProps {
   entry: RecentEntry;
-  onOpen: () => void;
+  onOpen: (id: string) => void;
   who: string;
   /** The listed player's average accuracy, once there are enough games. */
   average: number | null;
@@ -108,7 +104,8 @@ interface RowProps {
   returned: boolean;
 }
 
-function Row({ entry, onOpen, who, average, isNew, flagged, returned }: RowProps) {
+/** Memoized: the queue updates one entry at a time, many times a second. */
+const Row = memo(function Row({ entry, onOpen, who, average, isNew, flagged, returned }: RowProps) {
   const { info } = entry;
   const opp = info.userColor === 'w' ? info.black : info.white;
   const mine = info.userColor === 'w' ? info.white : info.black;
@@ -119,7 +116,7 @@ function Row({ entry, onOpen, who, average, isNew, flagged, returned }: RowProps
       <button
         type="button"
         disabled={!entry.game}
-        onClick={onOpen}
+        onClick={() => onOpen(info.id)}
         className="grid min-w-0 flex-1 grid-cols-[auto_1fr_auto] items-center gap-2 py-2.5 pl-3 pr-1 sm:gap-3 sm:pl-4 text-left hover:bg-ink-800 disabled:cursor-not-allowed disabled:opacity-60"
       >
         <span
@@ -139,11 +136,11 @@ function Row({ entry, onOpen, who, average, isNew, flagged, returned }: RowProps
             />
             <span className="truncate">{opp.username}</span>
             {isNew && <span className="sr-only">, new game</span>}
-            {opp.rating > 0 && <span className="shrink-0 font-mono text-xs text-ink-400 tabular">({opp.rating})</span>}
+            {opp.rating > 0 && <span className="shrink-0 max-[359px]:hidden font-mono text-xs text-ink-400 tabular">({opp.rating})</span>}
           </span>
           <span className="mt-0.5 block truncate text-xs text-ink-400">
             {ending && (
-              <span className="mr-0.5 rounded bg-ink-800 px-1.5 py-px text-[11px] text-ink-300" title={`How it ended: ${ending}`}>
+              <span className="mr-0.5 rounded bg-ink-800 max-[359px]:hidden px-1.5 py-px text-[11px] text-ink-300" title={`How it ended: ${ending}`}>
                 {ending}
               </span>
             )}{' '}
@@ -173,7 +170,7 @@ function Row({ entry, onOpen, who, average, isNew, flagged, returned }: RowProps
       )}
     </li>
   );
-}
+});
 
 /** Where the list was scrolled, kept while a game is open. */
 let listScroll: { of: string | null; top: number } = { of: null, top: 0 };
@@ -262,7 +259,7 @@ export function RecentList({ title, own = false, note = true, timeClasses = [] }
     </button>
   );
   return (
-    <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={SPRING} className="mt-4">
+    <div className="enter mt-4">
       {entries.length === 0 ? (
         <div className="flex items-center gap-2">
           <p className="text-sm text-ink-400">No recent standard games for {listedFor}.</p>
@@ -300,12 +297,17 @@ export function RecentList({ title, own = false, note = true, timeClasses = [] }
             onScroll={(e) => (listScroll = { of: listedFor, top: e.currentTarget.scrollTop })}
             className="scrollbar-thin relative mt-2 max-h-[28rem] overflow-y-auto rounded-xl border border-ink-700 bg-ink-900"
           >
-            {shown.length === 0 && <li className="px-4 py-6 text-center text-sm text-ink-400">{filter.flagged === 'yes' && flagged.size === 0 ? 'No flagged games yet. Flag one with the flag on its row.' : 'No games match these filters.'}</li>}
+            {shown.length === 0 && (
+              <li className="px-4 py-6 text-center text-sm text-ink-400">
+                {filter.flagged === 'yes' && flagged.size === 0 ? 'No flagged games yet. Flag one with the flag on its row.' : 'None of these games match the filters.'}{' '}
+                <ClearFilters />
+              </li>
+            )}
             {shown.map((e) => (
               <Row
                 key={e.info.id}
                 entry={e}
-                onOpen={() => open(e.info.id)}
+                onOpen={open}
                 who={own ? 'you' : (listedFor ?? '')}
                 average={average}
                 isNew={isNewGame(seen, e.info)}
@@ -321,7 +323,7 @@ export function RecentList({ title, own = false, note = true, timeClasses = [] }
           )}
         </>
       )}
-    </motion.div>
+    </div>
   );
 }
 
@@ -373,20 +375,11 @@ export function RecentGames() {
         </button>
       </form>
 
-      <AnimatePresence>
-        {status === 'error' && error && !own && (
-          <motion.div
-            role="alert"
-            initial={{ opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={SPRING}
-            className="mt-3 rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200"
-          >
-            {error}
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {status === 'error' && error && !own && (
+        <p role="alert" className="enter mt-3 rounded-lg border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">
+          {error}
+        </p>
+      )}
 
       {!own && <RecentList />}
     </section>
