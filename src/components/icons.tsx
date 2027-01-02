@@ -18,6 +18,7 @@ const PATHS: Record<string, string> = {
   puzzle: 'M9 6V5a2 2 0 014 0v1h4v4h1a2 2 0 010 4h-1v5h-5v-1a2 2 0 00-4 0v1H5v-5h1a2 2 0 000-4H5V6z',
   flag: 'M6 21V4M6 4h12l-3 4.5 3 4.5H6',
   filter: 'M4 6h16M7 12h10M10 18h4',
+  train: 'M4 9v6M7 6v12M17 6v12M20 9v6M7 12h10',
   ladder: 'M8 3v18M16 3v18M8 7h8M8 12h8M8 17h8',
   sliders: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
 };

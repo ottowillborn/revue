@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { useAdvanceKey } from '../../hooks/useAdvanceKey';
-import { useDue } from '../../hooks/useDue';
 import { useAccount } from '../../store/account';
 import { useFeed } from '../../store/feed';
 import { useTrainPlayer } from '../../store/train';
@@ -16,12 +15,11 @@ const NEAR = 1;
 
 const LINK = 'rounded-md px-2 py-1 text-ink-300 hover:bg-ink-800 hover:text-ink-100 pointer-coarse:min-h-11';
 
-/** Combo, what is shown, and the ways out to the other puzzle pages. */
+/** Combo, what is shown, and the way to the ladder. */
 function Bar() {
   const { combo, best } = useFeed((s) => s.progress);
   const setView = useAccount((s) => s.setView);
   const signedIn = useAccount((s) => s.status === 'signedIn');
-  const due = useDue().today;
   return (
     <div className="relative mx-auto flex w-full max-w-5xl items-center justify-between gap-2 px-4 py-1 text-xs text-ink-400">
       <h1 className="sr-only">Puzzles</h1>
@@ -34,11 +32,8 @@ function Bar() {
       </p>
       <div className="flex min-w-0 items-center">
         <FilterMenu />
-        <button type="button" onClick={() => setView('train')} className={LINK}>
-          Train{due > 0 && <span className="ml-1 font-mono text-ember tabular">{due}</span>}
-        </button>
         {signedIn && (
-          <button type="button" onClick={() => setView('ladder')} className={`${LINK} max-[389px]:hidden`}>
+          <button type="button" onClick={() => setView('ladder')} className={LINK}>
             Ladder
           </button>
         )}

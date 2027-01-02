@@ -145,7 +145,7 @@ export function AccountMenu() {
   if (!enabled || status === 'loading') return null;
   const signedIn = status === 'signedIn';
   const goesHome = signedIn && (!atHome || inGame);
-  const btn = 'whitespace-nowrap rounded-md px-2 py-1.5 md:px-3 text-sm text-ink-300 hover:bg-ink-800 hover:text-ink-100 pointer-coarse:min-h-11 pointer-coarse:min-w-11';
+  const btn = 'whitespace-nowrap rounded-md px-2 py-1.5 md:px-3 text-sm text-ink-300 hover:bg-ink-800 hover:text-ink-100 pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:max-[429px]:min-w-9 pointer-coarse:max-[429px]:px-1';
 
   return (
     <div className="relative" ref={panel}>
@@ -158,7 +158,7 @@ export function AccountMenu() {
         className={`${btn} flex items-center justify-center gap-1.5`}
       >
         <Icon name="user" className="h-5 w-5 md:h-4 md:w-4" />
-        <span className="hidden max-w-[9rem] truncate md:inline">{signedIn ? (chesscom ?? 'Account') : 'Sign in'}</span>
+        <span className="hidden max-w-[9rem] truncate lg:inline">{signedIn ? (chesscom ?? 'Account') : 'Sign in'}</span>
       </button>
       {open && (
         <div

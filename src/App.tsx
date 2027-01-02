@@ -70,8 +70,7 @@ function AccountError({ error }: { error: string }) {
 
 /** Header link: icon and label, or just the icon on phones and narrow windows. */
 function NavLink({ to, label, icon, due = 0 }: { to: View; label: string; icon: string; due?: number }) {
-  // Train is part of Puzzles.
-  const current = useAccount((s) => s.view === to || (to === 'feed' && s.view === 'train'));
+  const current = useAccount((s) => s.view === to);
   const inGame = useGame((s) => s.game !== null);
   const setView = useAccount((s) => s.setView);
   return (
@@ -79,12 +78,14 @@ function NavLink({ to, label, icon, due = 0 }: { to: View; label: string; icon: 
       type="button"
       onClick={() => {
         useLearn.getState().close();
+        // Tapped again while practising a checkmate: back to the list.
+        useMates.getState().stop();
         setView(to);
       }}
       aria-label={due ? `${label}, ${due} due` : label}
       title={due ? `${label}: ${due} due` : label}
       aria-current={current && !inGame ? 'page' : undefined}
-      className="nav-link flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5 text-sm text-ink-300 hover:bg-ink-800 hover:text-ink-100 aria-[current=page]:text-ink-100 pointer-coarse:min-h-11 pointer-coarse:min-w-11 md:px-3"
+      className="nav-link flex items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1.5 text-sm text-ink-300 hover:bg-ink-800 hover:text-ink-100 aria-[current=page]:text-ink-100 pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:max-[429px]:min-w-9 pointer-coarse:max-[429px]:px-1 md:px-3"
     >
       <span className="relative">
         <Icon name={icon} className="h-5 w-5 md:h-4 md:w-4" />
@@ -103,9 +104,9 @@ function NavLink({ to, label, icon, due = 0 }: { to: View; label: string; icon: 
   );
 }
 
-/** Opens straight on a puzzle; Train and its schedule are one tap further. */
-function PuzzlesLink() {
-  return <NavLink to="feed" label="Puzzles" icon="target" due={useDue().today} />;
+/** With how much is due there today. */
+function TrainLink() {
+  return <NavLink to="train" label="Train" icon="train" due={useDue().today} />;
 }
 
 export default function App() {
@@ -195,14 +196,17 @@ export default function App() {
               <Eye size={24} />
               <span className={`hidden font-semibold tracking-tight ${status === 'signedIn' ? 'sm:inline' : 'min-[380px]:inline'}`}>ReVue</span>
             </button>
-            {/* In the sticky header, so it's visible without covering content. Phones under 360px have no room for it. */}
-            <span className="relative top-px ml-0.5 hidden shrink-0 text-xs text-ink-400 tabular-nums min-[360px]:inline">v{__APP_VERSION__}</span>
-            <ExtensionHint />
+            {/* In the sticky header, so it's visible without covering content. Phones under 360px have no room for it, nor have tablets beside the links' labels. */}
+            <span className="relative top-px ml-0.5 hidden shrink-0 text-xs text-ink-400 tabular-nums min-[360px]:inline md:max-lg:hidden">v{__APP_VERSION__}</span>
+            <span className="contents max-[479px]:hidden">
+              <ExtensionHint />
+            </span>
           </div>
           <div className="flex items-center sm:gap-1">
             <OfflineBadge />
             {accounts && <NavLink to="analyze" label="Analyze" icon="search" />}
-            <PuzzlesLink />
+            <NavLink to="feed" label="Puzzles" icon="target" />
+            <TrainLink />
             {status === 'signedIn' && <NavLink to="ladder" label="Ladder" icon="ladder" />}
             <AccountMenu />
             <Settings />

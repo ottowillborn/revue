@@ -93,7 +93,7 @@ the WASM by name). No other Stockfish build is shipped.
   blunders you get the position before the move. Your move is checked live and
   accepted if it loses less than 5 win-percentage points; a wrong try says why. Hint (highlights the
   piece), Show answer, Next mistake.
-- **Train** (linked on the Puzzles page)**:** each listed game's quick pass (and a finished full review) turns
+- **Train:** each listed game's quick pass (and a finished full review) turns
   the listed player's mistakes, misses and blunders into puzzles, and their
   first slip in the opening (leaving the book, or losing a mistake's worth in
   the first 12 moves) into a drill. Find the best (or book) move, or show the
