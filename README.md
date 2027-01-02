@@ -170,7 +170,9 @@ the WASM by name). No other Stockfish build is shipped.
 - **Small things on your page:** each rating's change over the last 30 days, a dot
   on games played since your last visits that you haven't opened, accuracy
   tinted when it is 3+ points above or below your average, the number due on
-  the Train icon, and a day streak for training (kept in this browser).
+  the Train icon, a day streak for training (kept in this browser), and your win
+  or loss streak by your name in the header (`W3`, `L2`; from two games in a row,
+  any time control, ended by a draw, counted over your 20 latest games).
 - **Replay:** a finished puzzle can be retried at once, and played again any time
   from Train's list or a ladder rung. The first ladder score stays, and practising
   before an item is due only changes its schedule if you miss it.

@@ -1,6 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useAccount } from '../store/account';
 import { useGame } from '../store/game';
+import { useGameStreak } from '../store/gameStreak';
+import { streakLong, streakShort } from '../lib/gameStreak';
 import { usePopover } from '../hooks/usePopover';
 import { Icon } from './icons';
 
@@ -118,6 +120,7 @@ export function AccountMenu() {
   const setView = useAccount((s) => s.setView);
   const atHome = useAccount((s) => s.view === 'home');
   const inGame = useGame((s) => s.game !== null);
+  const streak = useGameStreak((s) => s.streak);
   const signOut = useAccount((s) => s.signOut);
   const unlink = useAccount((s) => s.unlink);
   const [open, setOpen] = useState(false);
@@ -145,6 +148,8 @@ export function AccountMenu() {
   if (!enabled || status === 'loading') return null;
   const signedIn = status === 'signedIn';
   const goesHome = signedIn && (!atHome || inGame);
+  const action = goesHome ? 'Your games' : signedIn ? 'Account' : 'Sign in';
+  const tint = streak?.outcome === 'win' ? 'text-emerald-300' : 'text-rose-300';
   const btn = 'whitespace-nowrap rounded-md px-2 py-1.5 md:px-3 text-sm text-ink-300 hover:bg-ink-800 hover:text-ink-100 pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:max-[429px]:min-w-9 pointer-coarse:max-[429px]:px-1';
 
   return (
@@ -153,12 +158,25 @@ export function AccountMenu() {
         type="button"
         onClick={() => (goesHome ? setView('home') : setOpen((o) => !o))}
         aria-expanded={goesHome ? undefined : open}
-        aria-label={goesHome ? 'Your games' : signedIn ? 'Account' : 'Sign in'}
-        title={goesHome ? 'Your games' : signedIn ? 'Account' : 'Sign in'}
+        aria-label={streak ? `${action}, ${streakLong(streak)}` : action}
+        title={streak ? `${action}: ${streakLong(streak)}` : action}
         className={`${btn} flex items-center justify-center gap-1.5`}
       >
-        <Icon name="user" className="h-5 w-5 md:h-4 md:w-4" />
+        <span className="relative">
+          <Icon name="user" className="h-5 w-5 md:h-4 md:w-4" />
+          {/* Without room for the name, over the icon's corner, so the header doesn't move when it appears. */}
+          {streak && (
+            <span aria-hidden className={`absolute -top-1.5 ${streak.more ? 'left-1.5' : 'left-3'} rounded-full bg-ink-800 px-1 text-[9px] font-semibold leading-3.5 tabular lg:hidden ${tint}`}>
+              {streakShort(streak)}
+            </span>
+          )}
+        </span>
         <span className="hidden max-w-[9rem] truncate lg:inline">{signedIn ? (chesscom ?? 'Account') : 'Sign in'}</span>
+        {streak && (
+          <span aria-hidden className={`hidden rounded bg-ink-800 px-1.5 py-0.5 text-xs font-medium leading-none tabular lg:inline ${tint}`}>
+            {streakShort(streak)}
+          </span>
+        )}
       </button>
       {open && (
         <div
