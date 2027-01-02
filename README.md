@@ -55,7 +55,7 @@ the WASM by name). No other Stockfish build is shipped.
 - **Tutorial:** a new account gets a six-step tutorial on its first visit home,
   with a board to step through and a mate to find. It is shown once per
   browser; Settings → **How ReVue works** replays it.
-- **Dashboard analytics:** rating per time control over time, accuracy by
+- **Dashboard analytics:** rating over time (all, or a tab per time control), accuracy by
   result and by opponent strength (±50), accuracy per phase beside the mistake
   profile, time management from the PGN clocks (how often you reach time
   trouble, errors and accuracy under pressure, seconds per move by phase;

@@ -500,6 +500,13 @@ export function ratingSeries(stats: readonly GameStat[]): { timeClass: string; p
     .sort((a, b) => b.points.length - a.points.length || a.timeClass.localeCompare(b.timeClass));
 }
 
+const TIME_CLASSES = ['rapid', 'blitz', 'bullet', 'daily'];
+/** Sorts time classes: rapid, blitz, bullet, daily, then any others by name. */
+export function byTimeClass(a: string, b: string): number {
+  const at = (t: string) => (TIME_CLASSES.includes(t) ? TIME_CLASSES.indexOf(t) : TIME_CLASSES.length);
+  return at(a) - at(b) || a.localeCompare(b);
+}
+
 /** Rating changes look back this far. */
 export const RATING_CHANGE_DAYS = 30;
 

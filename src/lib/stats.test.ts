@@ -23,6 +23,7 @@ import {
   phaseAccuracyPattern,
   phaseBlunderPattern,
   ratingBand,
+  byTimeClass,
   ratingSeries,
   subsetAccuracy,
   timeManagement,
@@ -263,6 +264,9 @@ describe('aggregates', () => {
     ]);
     expect(r.map((x) => x.timeClass)).toEqual(['blitz', 'rapid']);
     expect(r[0]!.points.map((p) => p.rating)).toEqual([800, 810]);
+  });
+  it('time classes go from rapid to daily, others last', () => {
+    expect(['zen', 'daily', 'bullet', 'imported', 'rapid', 'blitz'].sort(byTimeClass)).toEqual(['rapid', 'blitz', 'bullet', 'daily', 'imported', 'zen']);
   });
   it('phase accuracy averages games that have it', () => {
     const pa = phaseAccuracy([stat({ phaseAccuracy: { opening: 90, endgame: 60 } }), stat({ phaseAccuracy: { opening: 80 } }), stat({})]);

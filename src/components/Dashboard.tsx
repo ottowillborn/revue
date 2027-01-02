@@ -455,7 +455,7 @@ export function Dashboard() {
             </div>
             <Patterns items={habits} />
             {trend.length > 0 && <AccuracyChart points={trend} />}
-            {ratingLines.length > 0 && <RatingChart series={ratingLines} single={filter.timeClass !== 'all'} />}
+            {ratingLines.length > 0 && <RatingChart series={ratingLines} />}
             <div className="grid gap-4 md:grid-cols-2">
               <Splits byResult={byResult} byOpponent={byOpponent} />
               <TimeManagement tm={time} />

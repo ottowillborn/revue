@@ -1,11 +1,12 @@
 import { memo, useMemo, useState } from 'react';
-import type { ratingSeries } from '../../lib/stats';
+import { byTimeClass, type ratingSeries } from '../../lib/stats';
+import { Chips } from '../GameFilters';
 import { CARD, SERIES, SERIES_COLORS, TABLE_TOGGLE, date, useChartPoint, useWidth, wonLostDrew } from './shared';
 
 const H = 200;
 const PAD = { l: 40, r: 12, t: 12, b: 24 };
 const ih = H - PAD.t - PAD.b;
-/** One colour per series; past this many the rest are left out (pick one with the time-control filter). */
+/** One colour per series; past this many the rest are left out of the chart of all (each has its tab). */
 const MAX_SERIES = SERIES_COLORS.length;
 
 /** A round tick step giving at most 5 gridlines over `span`. */
@@ -71,16 +72,47 @@ const Plot = memo(function Plot({ plot: { y, ticks, from, to, lines }, series, w
   );
 });
 
-/** Rating after each game, one line per time control. `single` when one time control is filtered. */
-export function RatingChart({ series: all, single }: { series: ReturnType<typeof ratingSeries>; single: boolean }) {
+/** A time control's line in the chart, beside its name. */
+function Swatch({ color }: { color: string }) {
+  return (
+    <svg width="12" height="10" aria-hidden="true" className="shrink-0">
+      <path d="M1 5h10" stroke={color} strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Rating after each game, one line per time control, with a tab for each. */
+export function RatingChart({ series: given }: { series: ReturnType<typeof ratingSeries> }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [table, setTable] = useState(false);
 
-  const series: Series[] = useMemo(
-    () => all.slice(0, single ? 1 : MAX_SERIES).map((s, i) => ({ ...s, color: single ? SERIES : SERIES_COLORS[i]! })),
-    [all, single],
+  const [picked, setPicked] = useState('all');
+
+  // A time control keeps its colour on its own tab.
+  const all: Series[] = useMemo(() => given.map((s, i) => ({ ...s, color: SERIES_COLORS[i] ?? SERIES })), [given]);
+  // The filters may have left no games of the one picked.
+  const tab = all.some((s) => s.timeClass === picked) ? picked : 'all';
+  const chosen = useMemo(() => (tab === 'all' ? all : all.filter((s) => s.timeClass === tab)), [all, tab]);
+  const series = useMemo(() => chosen.slice(0, MAX_SERIES), [chosen]);
+  const hidden = chosen.length - series.length;
+  const tabs = useMemo(
+    () => [
+      ['all', 'All'] as const,
+      ...[...all]
+        .sort((a, b) => byTimeClass(a.timeClass, b.timeClass))
+        .map(
+          (s) =>
+            [
+              s.timeClass,
+              <span className="flex items-center gap-1.5">
+                {all.indexOf(s) < MAX_SERIES && <Swatch color={s.color} />}
+                {s.timeClass}
+              </span>,
+            ] as const,
+        ),
+    ],
+    [all],
   );
-  const hidden = all.length - series.length;
   /** Scales, and each point's place on the chart. */
   const plot = useMemo(() => {
     const pts = series.flatMap((s) => s.points);
@@ -134,10 +166,10 @@ export function RatingChart({ series: all, single }: { series: ReturnType<typeof
   const latest = series.map((s) => `${s.timeClass} ${s.points.at(-1)!.rating}`).join(', ');
   const rows = useMemo(
     () =>
-      series
+      chosen
         .flatMap((s) => s.points.map((p) => ({ ...p, timeClass: s.timeClass })))
         .sort((a, b) => b.stat.playedAt.localeCompare(a.stat.playedAt)),
-    [series],
+    [chosen],
   );
 
   return (
@@ -146,15 +178,19 @@ export function RatingChart({ series: all, single }: { series: ReturnType<typeof
         <h2 id="rating-title" className="font-medium">
           Rating
         </h2>
-        <div className="flex flex-wrap items-center gap-3 text-xs text-ink-400">
-          {series.map((s) => (
-            <span key={s.timeClass} className="flex items-center gap-1.5 whitespace-nowrap capitalize">
-              <svg width="16" height="10" aria-hidden="true">
-                <path d="M1 5h14" stroke={s.color} strokeWidth="2" strokeLinecap="round" />
-              </svg>
-              {s.timeClass}
+        {all.length > 1 && (
+          // Phones: on a row of their own.
+          <div className="max-sm:order-last max-sm:basis-full sm:ml-auto">
+            <Chips label="Rating time control" value={tab} options={tabs} onChange={setPicked} />
+          </div>
+        )}
+        <div className="flex items-center gap-3 text-xs text-ink-400">
+          {all.length === 1 && (
+            <span className="flex items-center gap-1.5 whitespace-nowrap capitalize">
+              <Swatch color={all[0]!.color} />
+              {all[0]!.timeClass}
             </span>
-          ))}
+          )}
           <button type="button" onClick={() => setTable((t) => !t)} aria-label={`Show rating as a ${table ? 'chart' : 'table'}`} className={TABLE_TOGGLE}>
             {table ? 'Chart' : 'Table'}
           </button>
@@ -166,7 +202,7 @@ export function RatingChart({ series: all, single }: { series: ReturnType<typeof
             <thead className="text-left text-xs text-ink-400">
               <tr>
                 <th className="py-1 font-normal">Date</th>
-                <th className="py-1 font-normal">Time control</th>
+                {chosen.length > 1 && <th className="py-1 font-normal">Time control</th>}
                 <th className="py-1 font-normal">Opponent</th>
                 <th className="py-1 text-right font-normal">Rating</th>
               </tr>
@@ -175,7 +211,7 @@ export function RatingChart({ series: all, single }: { series: ReturnType<typeof
               {rows.map((p) => (
                 <tr key={p.stat.gameId} className="border-t border-ink-800">
                   <td className="whitespace-nowrap py-1 pr-2 text-ink-300">{date(p.stat.playedAt)}</td>
-                  <td className="py-1 capitalize text-ink-300">{p.timeClass}</td>
+                  {chosen.length > 1 && <td className="py-1 capitalize text-ink-300">{p.timeClass}</td>}
                   <td className="max-w-[6rem] truncate py-1">{p.stat.opponent}</td>
                   <td className="py-1 text-right font-mono tabular">{p.rating}</td>
                 </tr>
@@ -221,7 +257,7 @@ export function RatingChart({ series: all, single }: { series: ReturnType<typeof
           )}
         </div>
       )}
-      {hidden > 0 && (
+      {hidden > 0 && !table && (
         <p className="mt-2 text-xs text-ink-400">
           Showing your {series.length} most-played time controls; pick one above to see the others.
         </p>

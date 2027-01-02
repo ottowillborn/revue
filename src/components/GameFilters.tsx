@@ -44,7 +44,8 @@ export function Select({ label, value, options, onChange, active, className = ''
   );
 }
 
-function Chips({ label, value, options, onChange }: { label: string; value: string; options: Options; onChange: (v: string) => void }) {
+/** Pick one of a few. */
+export function Chips({ label, value, options, onChange }: { label: string; value: string; options: readonly (readonly [value: string, label: ReactNode])[]; onChange: (v: string) => void }) {
   // One Tab stop; the arrow keys choose, as in any radio group.
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const by = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
