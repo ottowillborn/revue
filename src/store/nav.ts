@@ -2,6 +2,7 @@ import { useAccount, type View } from './account';
 import { useGame } from './game';
 import { useLadder } from './ladder';
 import { useLearn } from './learn';
+import { useMates } from './mates';
 import { listedId, reopen, useRecent } from './recent';
 import { loadOpened } from './saved';
 import { useTrain } from './train';
@@ -52,7 +53,7 @@ function currentRoute(): Route {
   const { view } = useAccount.getState();
   const learn = useLearn.getState();
   const inTrain = view === 'train';
-  const play = (inTrain && !!(useTrain.getState().session || learn.session)) || (view === 'ladder' && !!useLadder.getState().playing);
+  const play = (inTrain && !!(useTrain.getState().session || learn.session || useMates.getState().playing)) || (view === 'ladder' && !!useLadder.getState().playing);
   return {
     view,
     ...(inTrain && learn.opening ? { opening: { name: learn.opening.name, side: learn.side, from: learn.from } } : {}),
@@ -140,6 +141,7 @@ async function show(route: Route) {
   if (!route.play) {
     if (useTrain.getState().session) useTrain.getState().end();
     if (useLearn.getState().session) useLearn.getState().end();
+    if (useMates.getState().playing) useMates.getState().stop();
     if (useLadder.getState().playing) useLadder.getState().stop();
   }
   const learn = useLearn.getState();
@@ -207,7 +209,7 @@ export function initNav() {
     write(entry, 'replace');
   }
   window.addEventListener('popstate', onPop);
-  for (const store of [useAccount, useGame, useLearn, useTrain, useLadder] as { subscribe: (fn: () => void) => void }[]) store.subscribe(changed);
+  for (const store of [useAccount, useGame, useLearn, useTrain, useLadder, useMates] as { subscribe: (fn: () => void) => void }[]) store.subscribe(changed);
   // Saved soon after they change: an update made while the page unloads is lost.
   const remember = () => {
     if (goingBack || applying || queued) return;

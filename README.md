@@ -135,6 +135,12 @@ the WASM by name). No other Stockfish build is shipped.
   says about those shows there too, and the filters stay on for the next search. Moments are found from the moves and clocks
   (`src/lib/moments/detect.ts`); brilliant moves, and comebacks that don't show in
   material, only in games the engine has analyzed.
+- **Basic checkmates** (on Train)**:** two rooks, queen, rook, two bishops, and bishop and
+  knight, each against a king alone, from a new position every time. The king
+  answers by itself: of the engine's moves that hold out longest it takes the most
+  awkward one (attacking a loose piece, setting up a stalemate), and not always the
+  same. The **?** beside each says how it is done. Hints and take-backs are there,
+  but only a mate without them counts as your best (`src/lib/mates/mates.ts`).
 - **Ladder (signed in only):** 250 puzzles from the Lichess database, not from
   anyone's games, in 25 rungs of 10 from easy to hard. Solving one earns 100
   points plus up to 100 for speed: the full bonus within 5 seconds per move to

@@ -4,6 +4,7 @@ import { useAccount } from './account';
 import { useFeed } from './feed';
 import { useLadder } from './ladder';
 import { useLearn } from './learn';
+import { useMates } from './mates';
 import { useRecent } from './recent';
 import { trainPlayer, useTrain } from './train';
 
@@ -42,6 +43,9 @@ useLearn.subscribe((s, p) => {
 });
 useFeed.subscribe((s, p) => {
   if (s.player === p.player && s.progress.played > p.progress.played) count();
+});
+useMates.subscribe((s, p) => {
+  if (s.records !== p.records) count();
 });
 useLadder.subscribe((s, p) => {
   // `playing` tells a finished puzzle from results arriving with the account.

@@ -10,6 +10,9 @@ import { StreakText } from './StreakText';
 import { TrainSession } from './TrainSession';
 import { useLearn } from '../../store/learn';
 import { LearnPicker } from '../learn/LearnPicker';
+import { useMates } from '../../store/mates';
+import { MatePlay } from '../mates/MatePlay';
+import { Mates } from '../mates/Mates';
 import { OpeningPage } from '../learn/OpeningPage';
 import { CARD, PRIMARY, SECONDARY, gameLine, moveNo } from './shared';
 
@@ -160,6 +163,10 @@ export function TrainPage() {
 
   const opening = useLearn((s) => s.opening);
 
+  const mate = useMates((s) => s.playing);
+  const round = useMates((s) => s.round);
+
+  if (mate) return <MatePlay key={`${mate}-${round}`} id={mate} />;
   if (session) return <TrainSession />;
   if (opening) return <OpeningPage items={own} />;
 
@@ -194,6 +201,7 @@ export function TrainPage() {
               Find games
             </button>
           </div>
+          <Mates />
           <LearnPicker items={own} />
         </>
       ) : (
@@ -203,6 +211,7 @@ export function TrainPage() {
             <KindCard kind="opening" items={own} primary={false} />
           </div>
           <Themes items={own} />
+          <Mates />
           <LearnPicker items={own} />
           {own.length > 0 && (
             <section className="mt-6" aria-label="Recent puzzles">

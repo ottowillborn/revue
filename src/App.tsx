@@ -24,6 +24,7 @@ import { useTrain } from './store/train';
 import { useLadder } from './store/ladder';
 import { useDue } from './hooks/useDue';
 import { useLearn } from './store/learn';
+import { useMates } from './store/mates';
 
 const ReviewScreen = lazyPage(() => import('./components/ReviewScreen').then((m) => m.ReviewScreen));
 const Dashboard = lazyPage(() => import('./components/Dashboard').then((m) => m.Dashboard));
@@ -144,6 +145,7 @@ export default function App() {
     const learn = useLearn.getState();
     if (game) closeGame();
     else if (learn.session) learn.end();
+    else if (view === 'train' && useMates.getState().playing) useMates.getState().stop();
     else if (view === 'train' && useTrain.getState().session) useTrain.getState().end();
     else if (view === 'ladder' && useLadder.getState().playing) useLadder.getState().stop();
     else if (learn.opening && learn.from === 'train') learn.close();
